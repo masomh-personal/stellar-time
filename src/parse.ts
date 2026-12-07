@@ -1,0 +1,521 @@
+import { assertFiniteNumber, assertString } from "./internal/validation.js";
+
+/**
+ * Options for strict date parsing ({@link parsePlainDate} and {@link parsePlainDateTime}).
+ */
+export interface ParseDateOptions {
+    /**
+     * Base year added to two-digit `YY` tokens. Defaults to `2000` (`"26"` → `2026`).
+     */
+    readonly twoDigitYearBase?: number;
+}
+
+/**
+ * Options for RFC 9557 {@link parseZonedDateTime}.
+ */
+export interface ParseZonedDateTimeOptions {
+    /**
+     * How to handle an offset conflict between the numeric offset and the IANA time zone annotation.
+     * Defaults to `"reject"`.
+     */
+    readonly offset?: "ignore" | "use" | "prefer" | "reject";
+    /**
+     * How to resolve ambiguous or skipped local wall-clock times during DST transitions.
+     * Defaults to `"compatible"`.
+     */
+    readonly disambiguation?: "compatible" | "earlier" | "later" | "reject";
+}
+
+type ParseToken =
+    | "YYYY"
+    | "YY"
+    | "MM"
+    | "M"
+    | "DD"
+    | "D"
+    | "HH"
+    | "H"
+    | "hh"
+    | "h"
+    | "mm"
+    | "m"
+    | "ss"
+    | "s"
+    | "SSS"
+    | "A"
+    | "a";
+
+interface CompiledPattern {
+    readonly regex: RegExp;
+    readonly tokens: readonly ParseToken[];
+}
+
+interface ParsedFields {
+    year?: number;
+    month?: number;
+    day?: number;
+    hour24?: number;
+    hour12?: number;
+    minute?: number;
+    second?: number;
+    millisecond?: number;
+    meridiem?: "AM" | "PM";
+}
+
+const PARSE_TOKEN_REGEX =
+    /\[([^\]]*)\]|YYYY|YY|MM|M|DD|D|HH|H|hh|h|mm|m|ss|s|SSS|A|a/g;
+
+const TOKEN_CAPTURE: Record<ParseToken, string> = {
+    YYYY: "(-?\\d{4})",
+    YY: "(\\d{2})",
+    MM: "(\\d{2})",
+    M: "(\\d{1,2})",
+    DD: "(\\d{2})",
+    D: "(\\d{1,2})",
+    HH: "(\\d{2})",
+    H: "(\\d{1,2})",
+    hh: "(\\d{2})",
+    h: "(\\d{1,2})",
+    mm: "(\\d{2})",
+    m: "(\\d{1,2})",
+    ss: "(\\d{2})",
+    s: "(\\d{1,2})",
+    SSS: "(\\d{3})",
+    A: "(AM|PM)",
+    a: "(am|pm)",
+};
+
+const DATE_PARSE_TOKENS = new Set<ParseToken>([
+    "YYYY",
+    "YY",
+    "MM",
+    "M",
+    "DD",
+    "D",
+]);
+
+const TIME_PARSE_TOKENS = new Set<ParseToken>([
+    "HH",
+    "H",
+    "hh",
+    "h",
+    "mm",
+    "m",
+    "ss",
+    "s",
+    "SSS",
+    "A",
+    "a",
+]);
+
+const VALID_OFFSET_POLICIES = new Set(["ignore", "use", "prefer", "reject"]);
+const VALID_DISAMBIGUATION = new Set([
+    "compatible",
+    "earlier",
+    "later",
+    "reject",
+]);
+
+function escapeRegexLiteral(literal: string): string {
+    return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function validateBrackets(pattern: string): void {
+    let inEscape = false;
+    for (let i = 0; i < pattern.length; i += 1) {
+        const ch = pattern[i];
+        if (ch === "[" && !inEscape) {
+            inEscape = true;
+        } else if (ch === "]" && inEscape) {
+            inEscape = false;
+        }
+    }
+    if (inEscape) {
+        throw new RangeError(
+            `Unclosed escape bracket "[" in parse pattern: "${pattern}".`
+        );
+    }
+}
+
+function compilePattern(
+    pattern: string,
+    allowedTokens: Set<ParseToken>,
+    context: string
+): CompiledPattern {
+    validateBrackets(pattern);
+    const tokens: ParseToken[] = [];
+    let regexSource = "^";
+    let lastIndex = 0;
+
+    for (const match of pattern.matchAll(PARSE_TOKEN_REGEX)) {
+        const matchIndex = match.index;
+        if (matchIndex > lastIndex) {
+            regexSource += escapeRegexLiteral(
+                pattern.slice(lastIndex, matchIndex)
+            );
+        }
+        const escapedLiteral = match[1];
+        if (escapedLiteral !== undefined) {
+            regexSource += escapeRegexLiteral(escapedLiteral);
+        } else {
+            const token = match[0] as ParseToken;
+            if (!allowedTokens.has(token)) {
+                throw new RangeError(
+                    `Token "${token}" is not supported in ${context}.`
+                );
+            }
+            tokens.push(token);
+            regexSource += TOKEN_CAPTURE[token];
+        }
+        lastIndex = matchIndex + match[0].length;
+    }
+
+    if (lastIndex < pattern.length) {
+        regexSource += escapeRegexLiteral(pattern.slice(lastIndex));
+    }
+    regexSource += "$";
+
+    return { regex: new RegExp(regexSource), tokens };
+}
+
+function assignField<K extends keyof ParsedFields>(
+    fields: ParsedFields,
+    key: K,
+    value: NonNullable<ParsedFields[K]>
+): void {
+    if (fields[key] !== undefined && fields[key] !== value) {
+        throw new RangeError(
+            `Conflicting values parsed for "${String(key)}": ${String(fields[key])} vs ${String(value)}.`
+        );
+    }
+    fields[key] = value;
+}
+
+function extractFields(
+    input: string,
+    pattern: string,
+    compiled: CompiledPattern,
+    twoDigitYearBase: number
+): ParsedFields {
+    const match = compiled.regex.exec(input);
+    if (match === null) {
+        throw new RangeError(
+            `Input "${input}" does not match pattern "${pattern}".`
+        );
+    }
+
+    const fields: ParsedFields = {};
+    for (let i = 0; i < compiled.tokens.length; i += 1) {
+        const token = compiled.tokens[i] as ParseToken;
+        const raw = match[i + 1] as string;
+
+        switch (token) {
+            case "YYYY":
+                assignField(fields, "year", Number.parseInt(raw, 10));
+                break;
+            case "YY":
+                assignField(
+                    fields,
+                    "year",
+                    twoDigitYearBase + Number.parseInt(raw, 10)
+                );
+                break;
+            case "MM":
+            case "M":
+                assignField(fields, "month", Number.parseInt(raw, 10));
+                break;
+            case "DD":
+            case "D":
+                assignField(fields, "day", Number.parseInt(raw, 10));
+                break;
+            case "HH":
+            case "H":
+                assignField(fields, "hour24", Number.parseInt(raw, 10));
+                break;
+            case "hh":
+            case "h":
+                assignField(fields, "hour12", Number.parseInt(raw, 10));
+                break;
+            case "mm":
+            case "m":
+                assignField(fields, "minute", Number.parseInt(raw, 10));
+                break;
+            case "ss":
+            case "s":
+                assignField(fields, "second", Number.parseInt(raw, 10));
+                break;
+            case "SSS":
+                assignField(fields, "millisecond", Number.parseInt(raw, 10));
+                break;
+            case "A":
+            case "a":
+                assignField(
+                    fields,
+                    "meridiem",
+                    raw.toUpperCase() as "AM" | "PM"
+                );
+                break;
+        }
+    }
+
+    return fields;
+}
+
+function resolveTwoDigitYearBase(options?: ParseDateOptions): number {
+    const base = options?.twoDigitYearBase ?? 2000;
+    assertFiniteNumber(base, "options.twoDigitYearBase");
+    if (!Number.isSafeInteger(base)) {
+        throw new RangeError(
+            "Expected options.twoDigitYearBase to be an integer."
+        );
+    }
+    return base;
+}
+
+function resolveHour(fields: ParsedFields): number {
+    if (fields.hour24 !== undefined && fields.hour12 !== undefined) {
+        throw new RangeError(
+            "Pattern cannot combine 24-hour (HH/H) and 12-hour (hh/h) tokens."
+        );
+    }
+    if (fields.hour12 !== undefined) {
+        if (fields.meridiem === undefined) {
+            throw new RangeError(
+                '12-hour tokens ("hh"/"h") require a meridiem token ("A" or "a").'
+            );
+        }
+        if (fields.hour12 < 1 || fields.hour12 > 12) {
+            throw new RangeError(
+                `12-hour value must be between 1 and 12, received ${String(fields.hour12)}.`
+            );
+        }
+        if (fields.meridiem === "AM") {
+            return fields.hour12 === 12 ? 0 : fields.hour12;
+        }
+        return fields.hour12 === 12 ? 12 : fields.hour12 + 12;
+    }
+    if (fields.hour24 !== undefined) {
+        if (fields.meridiem !== undefined) {
+            const expected = fields.hour24 < 12 ? "AM" : "PM";
+            if (fields.meridiem !== expected) {
+                throw new RangeError(
+                    `24-hour value ${String(fields.hour24)} conflicts with meridiem "${fields.meridiem}".`
+                );
+            }
+        }
+        return fields.hour24;
+    }
+    throw new RangeError(
+        'Time pattern must include an hour token ("HH", "H", "hh", or "h").'
+    );
+}
+
+/**
+ * Strictly parses a date string into a `Temporal.PlainDate` using `pattern`.
+ *
+ * Rejects invalid calendar dates (such as `"2026-02-30"`) with `RangeError`
+ * rather than silently rolling over.
+ *
+ * @param input - Input string to parse.
+ * @param pattern - Pattern composed of `YYYY`, `YY`, `MM`, `M`, `DD`, `D`, and `[...]` literals.
+ * @param options - Optional `twoDigitYearBase` (default `2000`).
+ * @returns The parsed `Temporal.PlainDate`.
+ * @throws {TypeError} If `input` or `pattern` is not a string.
+ * @throws {RangeError} If `input` does not match `pattern`, required date fields are missing, or the calendar date is invalid.
+ * @example
+ * ```ts
+ * import { parsePlainDate } from "stellar-time/parse";
+ *
+ * parsePlainDate("2026-06-15", "YYYY-MM-DD");
+ * ```
+ */
+export function parsePlainDate(
+    input: string,
+    pattern: string,
+    options?: ParseDateOptions
+): Temporal.PlainDate {
+    assertString(input, "input");
+    assertString(pattern, "pattern");
+    const yearBase = resolveTwoDigitYearBase(options);
+    const compiled = compilePattern(
+        pattern,
+        DATE_PARSE_TOKENS,
+        "parsePlainDate"
+    );
+    const fields = extractFields(input, pattern, compiled, yearBase);
+
+    if (
+        fields.year === undefined ||
+        fields.month === undefined ||
+        fields.day === undefined
+    ) {
+        throw new RangeError(
+            "parsePlainDate pattern must include year, month, and day tokens."
+        );
+    }
+
+    return Temporal.PlainDate.from(
+        { year: fields.year, month: fields.month, day: fields.day },
+        { overflow: "reject" }
+    );
+}
+
+/**
+ * Strictly parses a time string into a `Temporal.PlainTime` using `pattern`.
+ *
+ * @param input - Input string to parse.
+ * @param pattern - Pattern composed of `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `SSS`, `A`, `a`, and `[...]` literals.
+ * @returns The parsed `Temporal.PlainTime`.
+ * @throws {TypeError} If `input` or `pattern` is not a string.
+ * @throws {RangeError} If `input` does not match `pattern` or time fields are invalid/ambiguous.
+ * @example
+ * ```ts
+ * import { parsePlainTime } from "stellar-time/parse";
+ *
+ * parsePlainTime("02:30 PM", "hh:mm A"); // 14:30:00
+ * ```
+ */
+export function parsePlainTime(
+    input: string,
+    pattern: string
+): Temporal.PlainTime {
+    assertString(input, "input");
+    assertString(pattern, "pattern");
+    const compiled = compilePattern(
+        pattern,
+        TIME_PARSE_TOKENS,
+        "parsePlainTime"
+    );
+    const fields = extractFields(input, pattern, compiled, 2000);
+    const hour = resolveHour(fields);
+
+    return Temporal.PlainTime.from(
+        {
+            hour,
+            minute: fields.minute ?? 0,
+            second: fields.second ?? 0,
+            millisecond: fields.millisecond ?? 0,
+        },
+        { overflow: "reject" }
+    );
+}
+
+const DATETIME_PARSE_TOKENS = new Set<ParseToken>([
+    ...DATE_PARSE_TOKENS,
+    ...TIME_PARSE_TOKENS,
+]);
+
+/**
+ * Strictly parses a date-time string into a `Temporal.PlainDateTime` using `pattern`.
+ *
+ * Rejects invalid calendar dates (such as `"2026-02-30 12:00"`) and invalid
+ * clock times with `RangeError`.
+ *
+ * @param input - Input string to parse.
+ * @param pattern - Pattern composed of date, time, and `[...]` literal tokens.
+ * @param options - Optional `twoDigitYearBase` (default `2000`).
+ * @returns The parsed `Temporal.PlainDateTime`.
+ * @throws {TypeError} If `input` or `pattern` is not a string.
+ * @throws {RangeError} If `input` does not match `pattern`, required fields are missing, or date/time fields are invalid.
+ * @example
+ * ```ts
+ * import { parsePlainDateTime } from "stellar-time/parse";
+ *
+ * parsePlainDateTime("2026-06-15 14:30:05", "YYYY-MM-DD HH:mm:ss");
+ * ```
+ */
+export function parsePlainDateTime(
+    input: string,
+    pattern: string,
+    options?: ParseDateOptions
+): Temporal.PlainDateTime {
+    assertString(input, "input");
+    assertString(pattern, "pattern");
+    const yearBase = resolveTwoDigitYearBase(options);
+    const compiled = compilePattern(
+        pattern,
+        DATETIME_PARSE_TOKENS,
+        "parsePlainDateTime"
+    );
+    const fields = extractFields(input, pattern, compiled, yearBase);
+
+    if (
+        fields.year === undefined ||
+        fields.month === undefined ||
+        fields.day === undefined
+    ) {
+        throw new RangeError(
+            "parsePlainDateTime pattern must include year, month, and day tokens."
+        );
+    }
+    const hour = resolveHour(fields);
+
+    return Temporal.PlainDateTime.from(
+        {
+            year: fields.year,
+            month: fields.month,
+            day: fields.day,
+            hour,
+            minute: fields.minute ?? 0,
+            second: fields.second ?? 0,
+            millisecond: fields.millisecond ?? 0,
+        },
+        { overflow: "reject" }
+    );
+}
+
+/**
+ * Safely parses an RFC 9557 string into a `Temporal.ZonedDateTime` with
+ * explicit `offset` and `disambiguation` policies.
+ *
+ * @param input - RFC 9557 string containing a bracketed time zone annotation (e.g., `"2026-06-15T12:00:00-04:00[America/New_York]"`).
+ * @param options - Optional `offset` (`"ignore" | "use" | "prefer" | "reject"`, default `"reject"`) and `disambiguation` (`"compatible" | "earlier" | "later" | "reject"`, default `"compatible"`).
+ * @returns The parsed `Temporal.ZonedDateTime`.
+ * @throws {TypeError} If `input` is not a string.
+ * @throws {RangeError} If `input` is not a valid RFC 9557 zoned date-time string or options are invalid.
+ * @example
+ * ```ts
+ * import { parseZonedDateTime } from "stellar-time/parse";
+ *
+ * parseZonedDateTime("2026-06-15T12:00:00-04:00[America/New_York]");
+ * ```
+ */
+export function parseZonedDateTime(
+    input: string,
+    options?: ParseZonedDateTimeOptions
+): Temporal.ZonedDateTime {
+    assertString(input, "input");
+    const offset = options?.offset ?? "reject";
+    if (!VALID_OFFSET_POLICIES.has(offset)) {
+        throw new RangeError(
+            `Invalid offset option "${String(offset)}". Expected "ignore", "use", "prefer", or "reject".`
+        );
+    }
+    const disambiguation = options?.disambiguation ?? "compatible";
+    if (!VALID_DISAMBIGUATION.has(disambiguation)) {
+        throw new RangeError(
+            `Invalid disambiguation option "${String(disambiguation)}". Expected "compatible", "earlier", "later", or "reject".`
+        );
+    }
+    return Temporal.ZonedDateTime.from(input, { offset, disambiguation });
+}
+
+/**
+ * Safely parses an RFC 9557 / ISO 8601 instant string (with `Z` or numeric
+ * UTC offset) into a `Temporal.Instant`.
+ *
+ * @param input - RFC 9557 / ISO 8601 instant string (e.g., `"2026-06-15T16:00:00Z"`).
+ * @returns The parsed `Temporal.Instant`.
+ * @throws {TypeError} If `input` is not a string.
+ * @throws {RangeError} If `input` is not a valid instant string.
+ * @example
+ * ```ts
+ * import { parseInstant } from "stellar-time/parse";
+ *
+ * parseInstant("2026-06-15T16:00:00Z");
+ * ```
+ */
+export function parseInstant(input: string): Temporal.Instant {
+    assertString(input, "input");
+    return Temporal.Instant.from(input);
+}

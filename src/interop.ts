@@ -1,0 +1,151 @@
+import {
+    assertFiniteNumber,
+    assertInstantOrZoned,
+} from "./internal/validation.js";
+
+const NANOSECONDS_PER_SECOND = 1_000_000_000n;
+
+/**
+ * Converts a legacy JavaScript `Date` into a `Temporal.Instant`.
+ *
+ * Uses `Temporal.Instant.fromEpochMilliseconds(date.getTime())` directly with
+ * zero reliance on `Date.prototype.toTemporalInstant`.
+ *
+ * @param date - A valid JavaScript `Date` instance.
+ * @returns The corresponding `Temporal.Instant`.
+ * @throws {TypeError} If `date` is not a `Date` instance.
+ * @throws {RangeError} If `date` represents an invalid (`NaN`) timestamp.
+ * @example
+ * ```ts
+ * import { fromDate } from "stellar-time/interop";
+ *
+ * const instant = fromDate(new Date("2026-06-15T12:00:00.000Z"));
+ * ```
+ */
+export function fromDate(date: Date): Temporal.Instant {
+    if (!(date instanceof Date)) {
+        throw new TypeError("Expected date to be an instance of Date.");
+    }
+    const ms = date.getTime();
+    if (!Number.isFinite(ms)) {
+        throw new RangeError("Expected date to represent a valid timestamp.");
+    }
+    return Temporal.Instant.fromEpochMilliseconds(ms);
+}
+
+/**
+ * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` into a legacy
+ * JavaScript `Date`.
+ *
+ * Sub-millisecond precision (microseconds and nanoseconds) is truncated to
+ * milliseconds, matching `Date` resolution.
+ *
+ * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @returns A `Date` representing the same epoch millisecond.
+ * @throws {TypeError} If `value` is not a `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { toDate } from "stellar-time/interop";
+ *
+ * const date = toDate(Temporal.Instant.from("2026-06-15T12:00:00Z"));
+ * ```
+ */
+export function toDate(value: Temporal.Instant | Temporal.ZonedDateTime): Date {
+    assertInstantOrZoned(value, "value");
+    return new Date(value.epochMilliseconds);
+}
+
+/**
+ * Converts Unix epoch seconds (integer or fractional) into a `Temporal.Instant`.
+ *
+ * @param seconds - Finite Unix timestamp in seconds.
+ * @returns The corresponding `Temporal.Instant`.
+ * @throws {TypeError} If `seconds` is not a number.
+ * @throws {RangeError} If `seconds` is not finite or exceeds `Temporal.Instant` bounds.
+ * @example
+ * ```ts
+ * import { fromUnixSeconds } from "stellar-time/interop";
+ *
+ * const instant = fromUnixSeconds(1700000000);
+ * ```
+ */
+export function fromUnixSeconds(seconds: number): Temporal.Instant {
+    assertFiniteNumber(seconds, "seconds");
+    if (Number.isInteger(seconds)) {
+        return Temporal.Instant.fromEpochNanoseconds(
+            BigInt(seconds) * NANOSECONDS_PER_SECOND
+        );
+    }
+    const wholeSeconds = Math.trunc(seconds);
+    const fractionalNanoseconds = Math.round((seconds - wholeSeconds) * 1e9);
+    return Temporal.Instant.fromEpochNanoseconds(
+        BigInt(wholeSeconds) * NANOSECONDS_PER_SECOND +
+            BigInt(fractionalNanoseconds)
+    );
+}
+
+/**
+ * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` into Unix epoch
+ * seconds.
+ *
+ * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @returns Unix timestamp in seconds (may include fractional milliseconds).
+ * @throws {TypeError} If `value` is not a `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { toUnixSeconds } from "stellar-time/interop";
+ *
+ * const seconds = toUnixSeconds(Temporal.Instant.from("2026-01-01T00:00:00Z"));
+ * ```
+ */
+export function toUnixSeconds(
+    value: Temporal.Instant | Temporal.ZonedDateTime
+): number {
+    assertInstantOrZoned(value, "value");
+    return value.epochMilliseconds / 1000;
+}
+
+/**
+ * Converts Unix epoch milliseconds into a `Temporal.Instant`.
+ *
+ * @param ms - Finite integer Unix timestamp in milliseconds.
+ * @returns The corresponding `Temporal.Instant`.
+ * @throws {TypeError} If `ms` is not a number.
+ * @throws {RangeError} If `ms` is not a finite integer or exceeds `Temporal.Instant` bounds.
+ * @example
+ * ```ts
+ * import { fromUnixMilliseconds } from "stellar-time/interop";
+ *
+ * const instant = fromUnixMilliseconds(1700000000000);
+ * ```
+ */
+export function fromUnixMilliseconds(ms: number): Temporal.Instant {
+    assertFiniteNumber(ms, "ms");
+    if (!Number.isInteger(ms)) {
+        throw new RangeError(
+            `Expected ms to be an integer, received ${String(ms)}.`
+        );
+    }
+    return Temporal.Instant.fromEpochMilliseconds(ms);
+}
+
+/**
+ * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` into Unix epoch
+ * milliseconds.
+ *
+ * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @returns Unix timestamp in milliseconds.
+ * @throws {TypeError} If `value` is not a `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { toUnixMilliseconds } from "stellar-time/interop";
+ *
+ * const ms = toUnixMilliseconds(Temporal.Instant.from("2026-01-01T00:00:00Z"));
+ * ```
+ */
+export function toUnixMilliseconds(
+    value: Temporal.Instant | Temporal.ZonedDateTime
+): number {
+    assertInstantOrZoned(value, "value");
+    return value.epochMilliseconds;
+}

@@ -1,0 +1,166 @@
+export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+const hasGlobalTemporal = (): boolean =>
+    typeof globalThis.Temporal === "object" && globalThis.Temporal !== null;
+
+export function isInstant(value: unknown): value is Temporal.Instant {
+    return hasGlobalTemporal() && value instanceof Temporal.Instant;
+}
+
+export function isZonedDateTime(
+    value: unknown
+): value is Temporal.ZonedDateTime {
+    return hasGlobalTemporal() && value instanceof Temporal.ZonedDateTime;
+}
+
+export function isPlainDate(value: unknown): value is Temporal.PlainDate {
+    return hasGlobalTemporal() && value instanceof Temporal.PlainDate;
+}
+
+export function isPlainDateTime(
+    value: unknown
+): value is Temporal.PlainDateTime {
+    return hasGlobalTemporal() && value instanceof Temporal.PlainDateTime;
+}
+
+export function isPlainTime(value: unknown): value is Temporal.PlainTime {
+    return hasGlobalTemporal() && value instanceof Temporal.PlainTime;
+}
+
+export function isPlainYearMonth(
+    value: unknown
+): value is Temporal.PlainYearMonth {
+    return hasGlobalTemporal() && value instanceof Temporal.PlainYearMonth;
+}
+
+export function isDuration(value: unknown): value is Temporal.Duration {
+    return hasGlobalTemporal() && value instanceof Temporal.Duration;
+}
+
+export function assertString(
+    value: unknown,
+    name: string
+): asserts value is string {
+    if (typeof value !== "string") {
+        throw new TypeError(`Expected ${name} to be a string.`);
+    }
+}
+
+export function assertFiniteNumber(
+    value: unknown,
+    name: string
+): asserts value is number {
+    if (typeof value !== "number") {
+        throw new TypeError(`Expected ${name} to be a number.`);
+    }
+    if (!Number.isFinite(value)) {
+        throw new RangeError(`Expected ${name} to be a finite number.`);
+    }
+}
+
+export function assertInstant(
+    value: unknown,
+    name: string
+): asserts value is Temporal.Instant {
+    if (!isInstant(value)) {
+        throw new TypeError(`Expected ${name} to be a Temporal.Instant.`);
+    }
+}
+
+export function assertZonedDateTime(
+    value: unknown,
+    name: string
+): asserts value is Temporal.ZonedDateTime {
+    if (!isZonedDateTime(value)) {
+        throw new TypeError(`Expected ${name} to be a Temporal.ZonedDateTime.`);
+    }
+}
+
+export function assertInstantOrZoned(
+    value: unknown,
+    name: string
+): asserts value is Temporal.Instant | Temporal.ZonedDateTime {
+    if (!isInstant(value) && !isZonedDateTime(value)) {
+        throw new TypeError(
+            `Expected ${name} to be a Temporal.Instant or Temporal.ZonedDateTime.`
+        );
+    }
+}
+
+export function assertPlainDate(
+    value: unknown,
+    name: string
+): asserts value is Temporal.PlainDate {
+    if (!isPlainDate(value)) {
+        throw new TypeError(`Expected ${name} to be a Temporal.PlainDate.`);
+    }
+}
+
+export function assertPlainYearMonth(
+    value: unknown,
+    name: string
+): asserts value is Temporal.PlainYearMonth {
+    if (!isPlainYearMonth(value)) {
+        throw new TypeError(
+            `Expected ${name} to be a Temporal.PlainYearMonth.`
+        );
+    }
+}
+
+export function assertDuration(
+    value: unknown,
+    name: string
+): asserts value is Temporal.Duration {
+    if (!isDuration(value)) {
+        throw new TypeError(`Expected ${name} to be a Temporal.Duration.`);
+    }
+}
+
+export function assertDayOfWeek(
+    value: unknown,
+    name: string
+): asserts value is DayOfWeek {
+    if (typeof value !== "number") {
+        throw new TypeError(`Expected ${name} to be a number between 1 and 7.`);
+    }
+    if (!Number.isInteger(value) || value < 1 || value > 7) {
+        throw new RangeError(
+            `Expected ${name} to be an integer between 1 (Monday) and 7 (Sunday), received ${String(value)}.`
+        );
+    }
+}
+
+export function checkValidTimeZone(id: unknown): id is string {
+    if (typeof id !== "string" || id.length === 0) {
+        return false;
+    }
+    try {
+        Temporal.Instant.fromEpochNanoseconds(0n).toZonedDateTimeISO(id);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function assertValidTimeZone(
+    id: unknown,
+    name = "timeZone"
+): asserts id is string {
+    assertString(id, name);
+    if (!checkValidTimeZone(id)) {
+        throw new RangeError(`Invalid time zone identifier: "${id}".`);
+    }
+}
+
+export function assertIterable<T>(
+    value: unknown,
+    name: string
+): asserts value is Iterable<T> {
+    if (
+        value === null ||
+        value === undefined ||
+        typeof (value as Iterable<T>)[Symbol.iterator] !== "function"
+    ) {
+        throw new TypeError(`Expected ${name} to be an iterable.`);
+    }
+}

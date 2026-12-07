@@ -1,0 +1,385 @@
+import { getOrCreateCached } from "./internal/cache.js";
+import {
+    assertString,
+    assertValidTimeZone,
+    isInstant,
+    isPlainDate,
+    isPlainDateTime,
+    isPlainTime,
+    isZonedDateTime,
+} from "./internal/validation.js";
+
+/**
+ * Union of `Temporal` types accepted by {@link format}.
+ */
+export type FormattableTemporal =
+    | Temporal.PlainDate
+    | Temporal.PlainTime
+    | Temporal.PlainDateTime
+    | Temporal.ZonedDateTime
+    | Temporal.Instant;
+
+/**
+ * Options for {@link format}.
+ */
+export interface FormatOptions {
+    /**
+     * BCP 47 locale tag for localized month, weekday, and time zone names. Defaults to `"en-US"`.
+     */
+    readonly locale?: string;
+    /**
+     * IANA time zone identifier. Required when formatting a `Temporal.Instant`;
+     * optional for `Temporal.ZonedDateTime` (converts to the specified zone before formatting).
+     */
+    readonly timeZone?: string;
+}
+
+const TOKEN_PATTERN =
+    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|dd|HH|H|hh|h|mm|m|ss|s|SSS|A|a|ZZ|Z|zzz/g;
+
+const DATE_TOKENS = new Set([
+    "YYYY",
+    "YY",
+    "MMMM",
+    "MMM",
+    "MM",
+    "M",
+    "DD",
+    "D",
+    "dddd",
+    "ddd",
+    "dd",
+]);
+
+const TIME_TOKENS = new Set([
+    "HH",
+    "H",
+    "hh",
+    "h",
+    "mm",
+    "m",
+    "ss",
+    "s",
+    "SSS",
+    "A",
+    "a",
+]);
+
+const ZONE_TOKENS = new Set(["Z", "ZZ", "zzz"]);
+
+const intlFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+function pad(n: number, width: number): string {
+    return String(n).padStart(width, "0");
+}
+
+function formatYear4(year: number): string {
+    if (year < 0) {
+        return `-${String(Math.abs(year)).padStart(4, "0")}`;
+    }
+    return String(year).padStart(4, "0");
+}
+
+function createUtcNoonDate(year: number, month: number, day: number): Date {
+    const date = new Date(Date.UTC(2000, month - 1, day, 12, 0, 0));
+    date.setUTCFullYear(year);
+    return date;
+}
+
+function formatLocalizedMonth(
+    year: number,
+    month: number,
+    locale: string,
+    style: "long" | "short"
+): string {
+    const key = `month|${locale}|${style}`;
+    const formatter = getOrCreateCached(
+        intlFormatCache,
+        key,
+        () =>
+            new Intl.DateTimeFormat(locale, {
+                month: style,
+                timeZone: "UTC",
+            })
+    );
+    return formatter.format(createUtcNoonDate(year, month, 15));
+}
+
+function formatLocalizedWeekday(
+    year: number,
+    month: number,
+    day: number,
+    locale: string,
+    style: "long" | "short" | "narrow"
+): string {
+    const key = `weekday|${locale}|${style}`;
+    const formatter = getOrCreateCached(
+        intlFormatCache,
+        key,
+        () =>
+            new Intl.DateTimeFormat(locale, {
+                weekday: style,
+                timeZone: "UTC",
+            })
+    );
+    return formatter.format(createUtcNoonDate(year, month, day));
+}
+
+function formatShortZoneName(
+    zdt: Temporal.ZonedDateTime,
+    locale: string
+): string {
+    const key = `tz|${locale}|${zdt.timeZoneId}`;
+    const formatter = getOrCreateCached(
+        intlFormatCache,
+        key,
+        () =>
+            new Intl.DateTimeFormat(locale, {
+                timeZone: zdt.timeZoneId,
+                timeZoneName: "short",
+            })
+    );
+    const parts = formatter.formatToParts(new Date(zdt.epochMilliseconds));
+    const tzPart = parts.find((part) => part.type === "timeZoneName");
+    return tzPart?.value ?? zdt.offset;
+}
+
+function validateBrackets(pattern: string): void {
+    let inEscape = false;
+    for (let i = 0; i < pattern.length; i += 1) {
+        const ch = pattern[i];
+        if (ch === "[" && !inEscape) {
+            inEscape = true;
+        } else if (ch === "]" && inEscape) {
+            inEscape = false;
+        }
+    }
+    if (inEscape) {
+        throw new RangeError(
+            `Unclosed escape bracket "[" in format pattern: "${pattern}".`
+        );
+    }
+}
+
+/**
+ * Formats a `Temporal` value using a token pattern string.
+ *
+ * Supported tokens:
+ * - Year: `YYYY`, `YY`
+ * - Month: `MMMM`, `MMM`, `MM`, `M`
+ * - Day: `DD`, `D`
+ * - Weekday: `dddd`, `ddd`, `dd`
+ * - Hour: `HH`, `H` (24-hour), `hh`, `h` (12-hour)
+ * - Minute: `mm`, `m`
+ * - Second: `ss`, `s`
+ * - Millisecond: `SSS`
+ * - Meridiem: `A` (`AM`/`PM`), `a` (`am`/`pm`)
+ * - Offset / Zone: `Z` (`+05:30`), `ZZ` (`+0530`), `zzz` (localized short zone name)
+ * - Escaped literal text: `[...]`
+ *
+ * Uses a bounded `Intl.DateTimeFormat` cache (max 64 entries) for localized
+ * month, weekday, and time zone names.
+ *
+ * @param value - A `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, or `Instant`.
+ * @param pattern - Format pattern string.
+ * @param options - Optional `locale` (default `"en-US"`) and `timeZone` (required for `Instant`).
+ * @returns The formatted string.
+ * @throws {TypeError} If `value` is not a formattable `Temporal` value, `pattern` is not a string, or option types are invalid.
+ * @throws {RangeError} If `pattern` has an unclosed `[`, if `Instant` is formatted without `options.timeZone`, if `timeZone` is invalid, or if a token is incompatible with `value`'s type.
+ * @example
+ * ```ts
+ * import { format } from "stellar-time/format";
+ *
+ * format(Temporal.PlainDate.from("2026-06-15"), "dddd, MMMM D, YYYY");
+ * // "Monday, June 15, 2026"
+ * ```
+ */
+export function format(
+    value: FormattableTemporal,
+    pattern: string,
+    options?: FormatOptions
+): string {
+    assertString(pattern, "pattern");
+    validateBrackets(pattern);
+
+    const locale = options?.locale ?? "en-US";
+    if (typeof locale !== "string") {
+        throw new TypeError("Expected options.locale to be a string.");
+    }
+
+    let resolved:
+        | Temporal.PlainDate
+        | Temporal.PlainTime
+        | Temporal.PlainDateTime
+        | Temporal.ZonedDateTime;
+
+    if (isInstant(value)) {
+        if (options?.timeZone === undefined) {
+            throw new RangeError(
+                "Formatting a Temporal.Instant requires options.timeZone."
+            );
+        }
+        assertValidTimeZone(options.timeZone, "options.timeZone");
+        resolved = value.toZonedDateTimeISO(options.timeZone);
+    } else if (isZonedDateTime(value)) {
+        if (options?.timeZone !== undefined) {
+            assertValidTimeZone(options.timeZone, "options.timeZone");
+            resolved = value.withTimeZone(options.timeZone);
+        } else {
+            resolved = value;
+        }
+    } else if (
+        isPlainDate(value) ||
+        isPlainTime(value) ||
+        isPlainDateTime(value)
+    ) {
+        if (options?.timeZone !== undefined) {
+            assertValidTimeZone(options.timeZone, "options.timeZone");
+        }
+        resolved = value;
+    } else {
+        throw new TypeError(
+            "Expected value to be a Temporal.PlainDate, Temporal.PlainTime, Temporal.PlainDateTime, Temporal.ZonedDateTime, or Temporal.Instant."
+        );
+    }
+
+    const hasDate = !isPlainTime(resolved);
+    const hasTime = !isPlainDate(resolved);
+    const hasZone = isZonedDateTime(resolved);
+
+    return pattern.replace(
+        TOKEN_PATTERN,
+        (token: string, escaped: string | undefined): string => {
+            if (escaped !== undefined) {
+                return escaped;
+            }
+            if (DATE_TOKENS.has(token) && !hasDate) {
+                throw new RangeError(
+                    `Date token "${token}" cannot be used when formatting Temporal.PlainTime.`
+                );
+            }
+            if (TIME_TOKENS.has(token) && !hasTime) {
+                throw new RangeError(
+                    `Time token "${token}" cannot be used when formatting Temporal.PlainDate.`
+                );
+            }
+            if (ZONE_TOKENS.has(token) && !hasZone) {
+                throw new RangeError(
+                    `Time zone token "${token}" requires a Temporal.ZonedDateTime or Temporal.Instant with options.timeZone.`
+                );
+            }
+
+            switch (token) {
+                case "YYYY":
+                    return formatYear4((resolved as Temporal.PlainDate).year);
+                case "YY":
+                    return pad(
+                        Math.abs((resolved as Temporal.PlainDate).year) % 100,
+                        2
+                    );
+                case "MMMM": {
+                    const d = resolved as Temporal.PlainDate;
+                    return formatLocalizedMonth(
+                        d.year,
+                        d.month,
+                        locale,
+                        "long"
+                    );
+                }
+                case "MMM": {
+                    const d = resolved as Temporal.PlainDate;
+                    return formatLocalizedMonth(
+                        d.year,
+                        d.month,
+                        locale,
+                        "short"
+                    );
+                }
+                case "MM":
+                    return pad((resolved as Temporal.PlainDate).month, 2);
+                case "M":
+                    return String((resolved as Temporal.PlainDate).month);
+                case "DD":
+                    return pad((resolved as Temporal.PlainDate).day, 2);
+                case "D":
+                    return String((resolved as Temporal.PlainDate).day);
+                case "dddd": {
+                    const d = resolved as Temporal.PlainDate;
+                    return formatLocalizedWeekday(
+                        d.year,
+                        d.month,
+                        d.day,
+                        locale,
+                        "long"
+                    );
+                }
+                case "ddd": {
+                    const d = resolved as Temporal.PlainDate;
+                    return formatLocalizedWeekday(
+                        d.year,
+                        d.month,
+                        d.day,
+                        locale,
+                        "short"
+                    );
+                }
+                case "dd": {
+                    const d = resolved as Temporal.PlainDate;
+                    return formatLocalizedWeekday(
+                        d.year,
+                        d.month,
+                        d.day,
+                        locale,
+                        "narrow"
+                    );
+                }
+                case "HH":
+                    return pad((resolved as Temporal.PlainTime).hour, 2);
+                case "H":
+                    return String((resolved as Temporal.PlainTime).hour);
+                case "hh": {
+                    const h12 =
+                        (resolved as Temporal.PlainTime).hour % 12 || 12;
+                    return pad(h12, 2);
+                }
+                case "h": {
+                    const h12 =
+                        (resolved as Temporal.PlainTime).hour % 12 || 12;
+                    return String(h12);
+                }
+                case "mm":
+                    return pad((resolved as Temporal.PlainTime).minute, 2);
+                case "m":
+                    return String((resolved as Temporal.PlainTime).minute);
+                case "ss":
+                    return pad((resolved as Temporal.PlainTime).second, 2);
+                case "s":
+                    return String((resolved as Temporal.PlainTime).second);
+                case "SSS":
+                    return pad((resolved as Temporal.PlainTime).millisecond, 3);
+                case "A":
+                    return (resolved as Temporal.PlainTime).hour < 12
+                        ? "AM"
+                        : "PM";
+                case "a":
+                    return (resolved as Temporal.PlainTime).hour < 12
+                        ? "am"
+                        : "pm";
+                case "Z":
+                    return (resolved as Temporal.ZonedDateTime).offset;
+                case "ZZ":
+                    return (resolved as Temporal.ZonedDateTime).offset.replace(
+                        /:/g,
+                        ""
+                    );
+                case "zzz":
+                    return formatShortZoneName(
+                        resolved as Temporal.ZonedDateTime,
+                        locale
+                    );
+                default:
+                    return token;
+            }
+        }
+    );
+}

@@ -1,0 +1,293 @@
+import { getOrCreateCached } from "./internal/cache.js";
+import {
+    assertInstant,
+    assertInstantOrZoned,
+    assertValidTimeZone,
+    assertZonedDateTime,
+    checkValidTimeZone,
+    isInstant,
+} from "./internal/validation.js";
+
+/**
+ * Time zone name formatting styles supported by {@link formatTimeZoneName}.
+ */
+export type TimeZoneNameStyle = "short" | "long" | "shortOffset" | "longOffset";
+
+/**
+ * Options for {@link formatTimeZoneName}.
+ */
+export interface FormatTimeZoneNameOptions {
+    /**
+     * BCP 47 locale tag (e.g., `"en-US"`, `"fr-FR"`). Defaults to `"en-US"`.
+     */
+    readonly locale?: string;
+    /**
+     * Output style for the time zone name. Defaults to `"short"`.
+     */
+    readonly style?: TimeZoneNameStyle;
+}
+
+const VALID_TZ_STYLES = new Set<string>([
+    "short",
+    "long",
+    "shortOffset",
+    "longOffset",
+]);
+
+const tzNameFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * Returns `true` if `id` is a valid IANA time zone identifier or offset string
+ * accepted by `Temporal`.
+ *
+ * @param id - Candidate time zone identifier.
+ * @returns `true` if `id` is valid, otherwise `false`.
+ * @example
+ * ```ts
+ * import { isValidTimeZone } from "stellar-time/timezone";
+ *
+ * isValidTimeZone("America/New_York"); // true
+ * isValidTimeZone("Mars/Olympus_Mons"); // false
+ * ```
+ */
+export function isValidTimeZone(id: string): boolean {
+    return checkValidTimeZone(id);
+}
+
+/**
+ * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` to the target IANA
+ * time zone, preserving the exact underlying instant.
+ *
+ * @param value - Source `Temporal.Instant` or `Temporal.ZonedDateTime`.
+ * @param timeZone - Target IANA time zone identifier (e.g., `"Europe/London"`).
+ * @returns A `Temporal.ZonedDateTime` in `timeZone`.
+ * @throws {TypeError} If `value` is not an `Instant`/`ZonedDateTime` or `timeZone` is not a string.
+ * @throws {RangeError} If `timeZone` is not a valid time zone identifier.
+ * @example
+ * ```ts
+ * import { inTimeZone } from "stellar-time/timezone";
+ *
+ * const zdt = inTimeZone(
+ *     Temporal.Instant.from("2026-06-15T12:00:00Z"),
+ *     "America/New_York"
+ * );
+ * ```
+ */
+export function inTimeZone(
+    value: Temporal.Instant | Temporal.ZonedDateTime,
+    timeZone: string
+): Temporal.ZonedDateTime {
+    assertInstantOrZoned(value, "value");
+    assertValidTimeZone(timeZone, "timeZone");
+    if (isInstant(value)) {
+        return value.toZonedDateTimeISO(timeZone);
+    }
+    return value.withTimeZone(timeZone);
+}
+
+/**
+ * Returns the UTC offset string (e.g., `"-05:00"`, `"+05:30"`, `"+00:00"`) for
+ * `timeZone` at the specified `Temporal.Instant`.
+ *
+ * @param timeZone - IANA time zone identifier.
+ * @param at - Instant at which to evaluate the offset. Defaults to `Temporal.Now.instant()`.
+ * @returns The formatted UTC offset string.
+ * @throws {TypeError} If `timeZone` is not a string or `at` is provided and not a `Temporal.Instant`.
+ * @throws {RangeError} If `timeZone` is not a valid time zone identifier.
+ * @example
+ * ```ts
+ * import { getTimeZoneOffset } from "stellar-time/timezone";
+ *
+ * getTimeZoneOffset(
+ *     "America/New_York",
+ *     Temporal.Instant.from("2026-01-15T12:00:00Z")
+ * ); // "-05:00"
+ * ```
+ */
+export function getTimeZoneOffset(
+    timeZone: string,
+    at?: Temporal.Instant
+): string {
+    assertValidTimeZone(timeZone, "timeZone");
+    if (at !== undefined) {
+        assertInstant(at, "at");
+    }
+    const instant = at ?? Temporal.Now.instant();
+    return instant.toZonedDateTimeISO(timeZone).offset;
+}
+
+/**
+ * Returns `true` if `zdt` is observing Daylight Saving Time (DST) at its
+ * instant in its time zone.
+ *
+ * Compares `zdt.offsetNanoseconds` against the standard (minimum) offset
+ * observed in `zdt.timeZoneId` across the same calendar year. Zones without DST
+ * transitions always return `false`.
+ *
+ * @param zdt - A `Temporal.ZonedDateTime`.
+ * @returns `true` if DST is active, otherwise `false`.
+ * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { isDST } from "stellar-time/timezone";
+ *
+ * isDST(Temporal.ZonedDateTime.from("2026-07-01T12:00[America/New_York]")); // true
+ * isDST(Temporal.ZonedDateTime.from("2026-01-01T12:00[America/New_York]")); // false
+ * ```
+ */
+export function isDST(zdt: Temporal.ZonedDateTime): boolean {
+    assertZonedDateTime(zdt, "zdt");
+    const tz = zdt.timeZoneId;
+    const jan = Temporal.PlainDateTime.from({
+        year: zdt.year,
+        month: 1,
+        day: 1,
+    }).toZonedDateTime(tz);
+    const jul = Temporal.PlainDateTime.from({
+        year: zdt.year,
+        month: 7,
+        day: 1,
+    }).toZonedDateTime(tz);
+    const standardOffset = Math.min(
+        jan.offsetNanoseconds,
+        jul.offsetNanoseconds
+    );
+    return zdt.offsetNanoseconds > standardOffset;
+}
+
+/**
+ * Returns the next UTC offset / DST transition after `zdt`, or `null` if none
+ * exists for `zdt.timeZoneId`.
+ *
+ * @param zdt - Reference `Temporal.ZonedDateTime`.
+ * @returns The next transition as a `Temporal.ZonedDateTime`, or `null`.
+ * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { nextDSTTransition } from "stellar-time/timezone";
+ *
+ * nextDSTTransition(
+ *     Temporal.ZonedDateTime.from("2026-01-01T00:00[America/New_York]")
+ * );
+ * ```
+ */
+export function nextDSTTransition(
+    zdt: Temporal.ZonedDateTime
+): Temporal.ZonedDateTime | null {
+    assertZonedDateTime(zdt, "zdt");
+    return zdt.getTimeZoneTransition("next");
+}
+
+/**
+ * Returns the previous UTC offset / DST transition before `zdt`, or `null` if
+ * none exists for `zdt.timeZoneId`.
+ *
+ * @param zdt - Reference `Temporal.ZonedDateTime`.
+ * @returns The previous transition as a `Temporal.ZonedDateTime`, or `null`.
+ * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime`.
+ * @example
+ * ```ts
+ * import { previousDSTTransition } from "stellar-time/timezone";
+ *
+ * previousDSTTransition(
+ *     Temporal.ZonedDateTime.from("2026-06-01T00:00[America/New_York]")
+ * );
+ * ```
+ */
+export function previousDSTTransition(
+    zdt: Temporal.ZonedDateTime
+): Temporal.ZonedDateTime | null {
+    assertZonedDateTime(zdt, "zdt");
+    return zdt.getTimeZoneTransition("previous");
+}
+
+/**
+ * Formats the localized time zone name of `zdt` using a bounded
+ * `Intl.DateTimeFormat` cache.
+ *
+ * @param zdt - A `Temporal.ZonedDateTime`.
+ * @param options - Optional `locale` (default `"en-US"`) and `style` (default `"short"`).
+ * @returns The localized time zone name (e.g., `"EDT"`, `"Eastern Daylight Time"`, `"GMT-4"`).
+ * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime` or `locale` is not a string.
+ * @throws {RangeError} If `style` is invalid or `locale` is not a valid BCP 47 tag.
+ * @example
+ * ```ts
+ * import { formatTimeZoneName } from "stellar-time/timezone";
+ *
+ * formatTimeZoneName(
+ *     Temporal.ZonedDateTime.from("2026-07-01T12:00[America/New_York]"),
+ *     { locale: "en-US", style: "short" }
+ * ); // "EDT"
+ * ```
+ */
+export function formatTimeZoneName(
+    zdt: Temporal.ZonedDateTime,
+    options?: FormatTimeZoneNameOptions
+): string {
+    assertZonedDateTime(zdt, "zdt");
+    const locale = options?.locale ?? "en-US";
+    if (typeof locale !== "string") {
+        throw new TypeError("Expected options.locale to be a string.");
+    }
+    const style = options?.style ?? "short";
+    if (!VALID_TZ_STYLES.has(style)) {
+        throw new RangeError(
+            `Invalid time zone name style "${String(style)}". Expected "short", "long", "shortOffset", or "longOffset".`
+        );
+    }
+
+    const cacheKey = `${locale}|${zdt.timeZoneId}|${style}`;
+    const formatter = getOrCreateCached(
+        tzNameFormatCache,
+        cacheKey,
+        () =>
+            new Intl.DateTimeFormat(locale, {
+                timeZone: zdt.timeZoneId,
+                timeZoneName: style,
+            })
+    );
+
+    const parts = formatter.formatToParts(new Date(zdt.epochMilliseconds));
+    const tzPart = parts.find((part) => part.type === "timeZoneName");
+    return tzPart?.value ?? zdt.offset;
+}
+
+/**
+ * Compares the UTC offsets of two time zones at a given instant and returns
+ * the difference in seconds (`offset(tzA) - offset(tzB)`).
+ *
+ * A positive result means `tzA` is ahead of `tzB` (east of `tzB`); a negative
+ * result means `tzA` is behind `tzB`; `0` means identical UTC offsets at `at`.
+ *
+ * @param tzA - First IANA time zone identifier.
+ * @param tzB - Second IANA time zone identifier.
+ * @param at - Instant at which to compare offsets. Defaults to `Temporal.Now.instant()`.
+ * @returns Offset difference in seconds (`offsetA - offsetB`).
+ * @throws {TypeError} If `tzA` or `tzB` is not a string, or `at` is provided and not a `Temporal.Instant`.
+ * @throws {RangeError} If `tzA` or `tzB` is not a valid time zone identifier.
+ * @example
+ * ```ts
+ * import { compareTimeZones } from "stellar-time/timezone";
+ *
+ * compareTimeZones(
+ *     "Europe/London",
+ *     "America/New_York",
+ *     Temporal.Instant.from("2026-01-15T12:00:00Z")
+ * ); // 18000 (5 hours)
+ * ```
+ */
+export function compareTimeZones(
+    tzA: string,
+    tzB: string,
+    at?: Temporal.Instant
+): number {
+    assertValidTimeZone(tzA, "tzA");
+    assertValidTimeZone(tzB, "tzB");
+    if (at !== undefined) {
+        assertInstant(at, "at");
+    }
+    const instant = at ?? Temporal.Now.instant();
+    const offsetA = instant.toZonedDateTimeISO(tzA).offsetNanoseconds;
+    const offsetB = instant.toZonedDateTimeISO(tzB).offsetNanoseconds;
+    return (offsetA - offsetB) / 1e9;
+}
