@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+*.tgz
+.env.local
+.vscode/
+
+# AI agent local config
+.cursor
+.claude
