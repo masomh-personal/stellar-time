@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import * as root from "../dist/index.js";
+import * as probe from "../dist/probe.js";
+import * as compare from "../dist/compare.js";
+import * as calendar from "../dist/calendar.js";
+import * as timezone from "../dist/timezone.js";
+import * as formatMod from "../dist/format.js";
+import * as parse from "../dist/parse.js";
+import * as relative from "../dist/relative.js";
+import * as interop from "../dist/interop.js";
+
+const subpaths = {
+    probe,
+    compare,
+    calendar,
+    timezone,
+    format: formatMod,
+    parse,
+    relative,
+    interop,
+};
+
+// 1. Verify root barrel re-exports match every subpath export by reference.
+for (const [name, mod] of Object.entries(subpaths)) {
+    for (const [exportName, value] of Object.entries(mod)) {
+        assert.strictEqual(
+            root[exportName],
+            value,
+            `Root export "${exportName}" does not match subpath "${name}" by reference.`
+        );
+    }
+}
+
+// 2. Exercise every subpath end-to-end.
+assert.strictEqual(probe.hasTemporalSupport(), true);
+probe.assertTemporalSupport();
+
+const d1 = parse.parsePlainDate("2026-06-15", "YYYY-MM-DD");
+const d2 = parse.parsePlainDate("2026-06-20", "YYYY-MM-DD");
+assert.strictEqual(compare.compareTemporal(d1, d2), -1);
+assert.strictEqual(compare.isBefore(d1, d2), true);
+assert.strictEqual(compare.isAfter(d2, d1), true);
+assert.strictEqual(compare.isEqual(d1, d1), true);
+assert.strictEqual(compare.isBetween(d1, d1, d2, "[]"), true);
+assert.strictEqual(compare.min([d2, d1]), d1);
+assert.strictEqual(compare.max([d2, d1]), d2);
+assert.strictEqual(compare.clamp(d2, d1, d1), d1);
+assert.deepStrictEqual(compare.sortAsc([d2, d1]), [d1, d2]);
+assert.deepStrictEqual(compare.sortDesc([d1, d2]), [d2, d1]);
+
+assert.strictEqual(calendar.startOfWeek(d1).toString(), "2026-06-15");
+assert.strictEqual(calendar.endOfMonth(d1).toString(), "2026-06-30");
+assert.strictEqual(calendar.quarterOfYear(d1), 2);
+assert.strictEqual(calendar.isLeapYear(2024), true);
+assert.strictEqual(
+    calendar.monthGrid(Temporal.PlainYearMonth.from("2026-06"), {
+        fixedWeeks: true,
+    }).length,
+    6
+);
+
+const inst = interop.fromDate(new Date("2026-06-15T16:00:00.000Z"));
+assert.strictEqual(
+    interop.toDate(inst).toISOString(),
+    "2026-06-15T16:00:00.000Z"
+);
+assert.strictEqual(
+    interop.fromUnixSeconds(interop.toUnixSeconds(inst)).toString(),
+    inst.toString()
+);
+assert.strictEqual(
+    interop.fromUnixMilliseconds(interop.toUnixMilliseconds(inst)).toString(),
+    inst.toString()
+);
+
+assert.strictEqual(timezone.isValidTimeZone("America/New_York"), true);
+assert.strictEqual(timezone.isValidTimeZone("Invalid/Zone"), false);
+const zdt = timezone.inTimeZone(inst, "America/New_York");
+assert.strictEqual(
+    timezone.getTimeZoneOffset("America/New_York", inst),
+    "-04:00"
+);
+assert.strictEqual(timezone.isDST(zdt), true);
+assert.notStrictEqual(timezone.nextDSTTransition(zdt), null);
+assert.notStrictEqual(timezone.previousDSTTransition(zdt), null);
+assert.strictEqual(
+    timezone.formatTimeZoneName(zdt, { locale: "en-US", style: "short" }),
+    "EDT"
+);
+assert.strictEqual(
+    timezone.compareTimeZones("UTC", "America/New_York", inst),
+    14400
+);
+
+assert.strictEqual(
+    formatMod.format(zdt, "YYYY-MM-DD HH:mm Z zzz", { locale: "en-US" }),
+    "2026-06-15 12:00 -04:00 EDT"
+);
+
+assert.strictEqual(
+    parse.parsePlainTime("02:30 PM", "hh:mm A").toString(),
+    "14:30:00"
+);
+assert.strictEqual(
+    parse.parsePlainDateTime("2026-06-15 14:30", "YYYY-MM-DD HH:mm").toString(),
+    "2026-06-15T14:30:00"
+);
+assert.strictEqual(
+    parse.parseZonedDateTime("2026-06-15T12:00:00-04:00[America/New_York]")
+        .offset,
+    "-04:00"
+);
+assert.strictEqual(
+    parse.parseInstant("2026-06-15T16:00:00Z").toString(),
+    "2026-06-15T16:00:00Z"
+);
+
+const later = Temporal.Instant.from("2026-06-15T19:00:00Z");
+assert.strictEqual(
+    relative.formatRelative(later, { now: inst, locale: "en-US" }),
+    "in 3 hours"
+);
+assert.strictEqual(
+    relative.formatDuration(Temporal.Duration.from({ hours: 2, minutes: 30 }), {
+        locale: "en-US",
+        style: "short",
+    }),
+    "2 hr, 30 min"
+);
+
+console.log(
+    `Node ESM smoke test passed on Node ${process.version} (all 8 subpaths + root barrel verified).`
+);

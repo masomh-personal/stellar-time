@@ -1,0 +1,144 @@
+import { describe, expect, test } from "bun:test";
+import {
+    compareTimeZones,
+    formatTimeZoneName,
+    getTimeZoneOffset,
+    inTimeZone,
+    isDST,
+    isValidTimeZone,
+    nextDSTTransition,
+    previousDSTTransition,
+} from "../src/timezone.js";
+
+describe("timezone", () => {
+    test("isValidTimeZone validates IANA identifiers", () => {
+        expect(isValidTimeZone("UTC")).toBe(true);
+        expect(isValidTimeZone("America/New_York")).toBe(true);
+        expect(isValidTimeZone("Australia/Lord_Howe")).toBe(true);
+        expect(isValidTimeZone("Pacific/Apia")).toBe(true);
+        expect(isValidTimeZone("Mars/Phobos")).toBe(false);
+        expect(isValidTimeZone("")).toBe(false);
+        expect(isValidTimeZone(123 as unknown as string)).toBe(false);
+    });
+
+    test("inTimeZone converts Instant and ZonedDateTime", () => {
+        const instant = Temporal.Instant.from("2026-06-15T16:00:00Z");
+        const ny = inTimeZone(instant, "America/New_York");
+        expect(ny.toString()).toBe(
+            "2026-06-15T12:00:00-04:00[America/New_York]"
+        );
+
+        const tokyo = inTimeZone(ny, "Asia/Tokyo");
+        expect(tokyo.toString()).toBe("2026-06-16T01:00:00+09:00[Asia/Tokyo]");
+    });
+
+    test("getTimeZoneOffset returns exact offset at instant", () => {
+        const winter = Temporal.Instant.from("2026-01-15T12:00:00Z");
+        const summer = Temporal.Instant.from("2026-07-15T12:00:00Z");
+
+        expect(getTimeZoneOffset("America/New_York", winter)).toBe("-05:00");
+        expect(getTimeZoneOffset("America/New_York", summer)).toBe("-04:00");
+        expect(getTimeZoneOffset("Asia/Kolkata", winter)).toBe("+05:30");
+        expect(getTimeZoneOffset("UTC", winter)).toBe("+00:00");
+    });
+
+    test("isDST detects DST across northern, southern, 30-min, and non-DST zones", () => {
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-01-15T12:00[America/New_York]"
+                )
+            )
+        ).toBe(false);
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-07-15T12:00[America/New_York]"
+                )
+            )
+        ).toBe(true);
+
+        // Southern hemisphere 30-min DST
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-01-15T12:00[Australia/Lord_Howe]"
+                )
+            )
+        ).toBe(true);
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-07-15T12:00[Australia/Lord_Howe]"
+                )
+            )
+        ).toBe(false);
+
+        // Non-DST zones
+        expect(
+            isDST(Temporal.ZonedDateTime.from("2026-07-15T12:00[UTC]"))
+        ).toBe(false);
+        expect(
+            isDST(Temporal.ZonedDateTime.from("2026-07-15T12:00[Asia/Tokyo]"))
+        ).toBe(false);
+    });
+
+    test("nextDSTTransition and previousDSTTransition", () => {
+        const nyJan = Temporal.ZonedDateTime.from(
+            "2026-01-15T12:00[America/New_York]"
+        );
+        const next = nextDSTTransition(nyJan);
+        expect(next).not.toBeNull();
+        expect(next?.toString()).toBe(
+            "2026-03-08T03:00:00-04:00[America/New_York]"
+        );
+
+        const prev = previousDSTTransition(nyJan);
+        expect(prev).not.toBeNull();
+        expect(prev?.toString()).toBe(
+            "2025-11-02T01:00:00-05:00[America/New_York]"
+        );
+
+        const utc = Temporal.ZonedDateTime.from("2026-01-15T12:00[UTC]");
+        expect(nextDSTTransition(utc)).toBeNull();
+        expect(previousDSTTransition(utc)).toBeNull();
+    });
+
+    test("formatTimeZoneName returns localized zone names", () => {
+        const nySummer = Temporal.ZonedDateTime.from(
+            "2026-07-15T12:00[America/New_York]"
+        );
+        expect(
+            formatTimeZoneName(nySummer, { locale: "en-US", style: "short" })
+        ).toBe("EDT");
+        expect(
+            formatTimeZoneName(nySummer, { locale: "en-US", style: "long" })
+        ).toBe("Eastern Daylight Time");
+        expect(
+            formatTimeZoneName(nySummer, {
+                locale: "en-US",
+                style: "shortOffset",
+            })
+        ).toBe("GMT-4");
+        expect(
+            formatTimeZoneName(nySummer, {
+                locale: "en-US",
+                style: "longOffset",
+            })
+        ).toBe("GMT-04:00");
+    });
+
+    test("compareTimeZones returns offset difference in seconds", () => {
+        const winter = Temporal.Instant.from("2026-01-15T12:00:00Z");
+        expect(
+            compareTimeZones("Europe/London", "America/New_York", winter)
+        ).toBe(18000);
+        expect(
+            compareTimeZones("America/New_York", "Europe/London", winter)
+        ).toBe(-18000);
+        expect(compareTimeZones("UTC", "Europe/London", winter)).toBe(0);
+
+        const summer = Temporal.Instant.from("2026-07-15T12:00:00Z");
+        expect(compareTimeZones("Europe/London", "UTC", summer)).toBe(3600);
+    });
+});
