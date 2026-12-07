@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-06
+
+### Added
+
+- `stellar-time/probe`: Stage 4 `Temporal` runtime detection (`hasTemporalSupport`, `assertTemporalSupport`).
+- `stellar-time/compare`: Type-safe comparisons, range checks, clamping, and non-mutating sorting (`compareTemporal`, `isBefore`, `isAfter`, `isEqual`, `isSameDay`, `isSameMonth`, `isSameYear`, `isBetween`, `min`, `max`, `clamp`, `sortAsc`, `sortDesc`).
+- `stellar-time/calendar`: Week/month/quarter/year boundaries, `quarterOfYear`, `isWeekend`, `isLeapYear`, lazy day iterators (`eachDayOfInterval`, `eachDayOfMonth`), and `monthGrid`.
+- `stellar-time/timezone`: IANA zone validation, conversion, offset lookup, DST detection & transitions, localized zone names, and offset comparison.
+- `stellar-time/format`: Zero-dependency token formatter with bounded `Intl.DateTimeFormat` caching.
+- `stellar-time/parse`: Strict pattern parsers (`parsePlainDate`, `parsePlainTime`, `parsePlainDateTime`) and RFC 9557 helpers (`parseZonedDateTime`, `parseInstant`).
+- `stellar-time/relative`: Deterministic relative time (`formatRelative`) and duration (`formatDuration`) formatting.
+- `stellar-time/interop`: Safe `Date` and Unix epoch conversion (`fromDate`, `toDate`, `fromUnixSeconds`, `toUnixSeconds`, `fromUnixMilliseconds`, `toUnixMilliseconds`).
+- Root barrel (`stellar-time`), Node native & polyfilled ESM smoke tests, subpath gzip size budgets, and GitHub Actions CI.

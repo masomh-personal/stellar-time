@@ -1,0 +1,122 @@
+# `stellar-time` v0.1.0 Specification
+
+This document defines the design contract, boundary validation rules, error semantics, calendar/DST invariants, token grammar, and caching constraints for `stellar-time` `v0.1.0`.
+
+---
+
+## 1. Architectural Invariants
+
+1. **Zero Runtime Dependencies:** `"dependencies": {}` and `"peerDependencies": {}`.
+2. **Native-First & Synchronous:** All public functions operate directly on `globalThis.Temporal` and native `Temporal.*` values. Zero top-level `await`, zero wrapper classes around Temporal's 8 built-in types, and zero in-library polyfill machinery.
+3. **Pure ESM & Tree-Shakeable:** `"type": "module"`, `"sideEffects": false`, one subpath export per module (`stellar-time/<module>`) plus root barrel (`stellar-time`).
+4. **TypeScript 7 Native Temporal Types:** Built with `"lib": ["ES2022", "ESNext.Temporal"]`, `"strict": true`, `"isolatedDeclarations": true`, `"erasableSyntaxOnly": true`, `"verbatimModuleSyntax": true`, `"noUncheckedIndexedAccess": true`, and `"exactOptionalPropertyTypes": true`.
+
+---
+
+## 2. Boundary Validation & Error Semantics
+
+All public functions validate untrusted inputs at the boundary:
+
+- **`TypeError`**: Thrown when an argument has the wrong runtime type (e.g., `null`, `undefined`, primitive where a `Temporal.*` object or `Date` is expected, non-string pattern or time zone ID, non-number epoch timestamp, or mismatched Temporal types in comparison functions).
+- **`RangeError`**: Thrown when a value has the right type but is out of domain or invalid (e.g., `NaN` / `Infinity` timestamps, `new Date(NaN)`, invalid IANA time zone ID, invalid calendar date such as `2026-02-30`, `min` > `max` in `clamp`, `start` > `end` in `eachDayOfInterval`, empty array in `min`/`max`, invalid `weekStartsOn` outside `1..7`, invalid `inclusivity`, formatting an `Instant` with local wall-clock tokens without supplying `timeZone`, or input not matching a strict parse pattern).
+- **`Error`**: Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, with an actionable message recommending a runtime upgrade or `temporal-polyfill/global`.
+
+---
+
+## 3. Module Contracts
+
+### 3.1 `stellar-time/probe`
+
+- `hasTemporalSupport(): boolean` — Checks `typeof globalThis.Temporal?.ZonedDateTime?.prototype?.getTimeZoneTransition === "function"`. Never checks shallow `typeof Temporal !== "undefined"` and never depends on `Date.prototype.toTemporalInstant`.
+- `assertTemporalSupport(): void` — Throws an actionable `Error` if `hasTemporalSupport()` returns `false`.
+
+### 3.2 `stellar-time/compare`
+
+Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTime`, `Temporal.PlainDate`, `Temporal.PlainDateTime`, `Temporal.PlainTime`, `Temporal.PlainYearMonth`, and `Temporal.Duration`.
+
+- Comparisons require both operands to be the same Temporal class; mixed types throw `TypeError`.
+- `Temporal.Duration` comparisons require `Temporal.Duration.compare(a, b)` to succeed (durations with calendar units like years/months/weeks require a `relativeTo` and will throw `RangeError` natively if omitted).
+- `compareTemporal<T>(a: T, b: T): -1 | 0 | 1` — Compatible with `Comparator<T>` (`stellar-ds/compare`).
+- `isBefore`, `isAfter`, `isEqual` — Boolean predicates over `compareTemporal`.
+- `isSameDay`, `isSameMonth`, `isSameYear` — Operate on date-bearing types (`PlainDate`, `PlainDateTime`, `ZonedDateTime`; `isSameMonth` and `isSameYear` also accept `PlainYearMonth`). Operands must be the same type; for `ZonedDateTime`, comparison uses each operand's own calendar date fields in its time zone.
+- `isBetween(value, start, end, inclusivity = "[]")` — `inclusivity` is `"[]"` | `"[)"` | `"(]"` | `"()"`. Throws `RangeError` if `start > end` or if `inclusivity` is invalid.
+- `min(values)`, `max(values)` — Accept `Iterable<T>`; throw `RangeError` on empty iterables.
+- `clamp(value, minVal, maxVal)` — Throws `RangeError` if `minVal > maxVal`.
+- `sortAsc(values)`, `sortDesc(values)` — Return a new sorted array without mutating the input.
+
+### 3.3 `stellar-time/calendar`
+
+- `DayOfWeek`: `1 | 2 | 3 | 4 | 5 | 6 | 7` (ISO-8601: `1` = Monday, `7` = Sunday).
+- `startOfWeek` / `endOfWeek`: Accept `PlainDate | PlainDateTime | ZonedDateTime` and optional `{ weekStartsOn?: DayOfWeek }` (default `1`). Return the same type:
+    - `PlainDate` → boundary `PlainDate`.
+    - `PlainDateTime` → boundary at `00:00:00` (`startOf*`) or `23:59:59.999999999` (`endOf*`).
+    - `ZonedDateTime` → boundary via `startOfDay()` (`startOf*`, DST-safe when `00:00` is skipped) or `23:59:59.999999999` on that calendar date (`endOf*`, using `disambiguation: "later"` / last nanosecond before next day's `startOfDay()`). Specifically, `endOf*` on `ZonedDateTime` computes `targetDate.add({ days: 1 }).toZonedDateTime({ timeZone }).startOfDay().subtract({ nanoseconds: 1 })` when that stays on `targetDate`, guaranteeing exactness even on 23-hour, 25-hour, or midnight-transition DST days.
+- `startOfMonth` / `endOfMonth`, `startOfQuarter` / `endOfQuarter`, `startOfYear` / `endOfYear`: Same type-preserving boundary semantics.
+- `quarterOfYear(value): 1 | 2 | 3 | 4` — Accepts `PlainDate | PlainDateTime | ZonedDateTime | PlainYearMonth`.
+- `isWeekend(value, options?: { weekendDays?: readonly DayOfWeek[] }): boolean` — Defaults to `[6, 7]` (Saturday, Sunday).
+- `isLeapYear(value: number | PlainDate | PlainDateTime | ZonedDateTime | PlainYearMonth): boolean` — For numbers, validates safe integer and computes ISO Gregorian leap year (`(y % 4 === 0 && y % 100 !== 0) || y % 400 === 0`); for Temporal values, delegates to `value.inLeapYear`.
+- `eachDayOfInterval(start: PlainDate, end: PlainDate): Generator<PlainDate>` — Inclusive lazy generator. Throws `RangeError` if `start > end`.
+- `eachDayOfMonth(yearMonth: PlainYearMonth): Generator<PlainDate>` — Lazy generator yielding day `1` through `daysInMonth`.
+- `monthGrid(yearMonth: PlainYearMonth, options?: { weekStartsOn?: DayOfWeek; fixedWeeks?: boolean }): Temporal.PlainDate[][]` — Returns week rows of 7 `PlainDate` entries starting on `weekStartsOn` (default `1`). When `fixedWeeks` is `true`, always returns 6 rows (42 days) for stable calendar picker layouts.
+
+### 3.4 `stellar-time/timezone`
+
+- `isValidTimeZone(id: string): boolean` — Returns `true` if `id` is a valid time zone accepted by `Temporal.ZonedDateTime` / `Intl.DateTimeFormat`, `false` otherwise (non-strings return `false`).
+- `inTimeZone(value: Instant | ZonedDateTime, timeZone: string): ZonedDateTime` — Converts to `timeZone`, validating `value` and `timeZone`.
+- `getTimeZoneOffset(timeZone: string, at?: Instant): string` — Returns the offset string (e.g., `"-05:00"`, `"+05:30"`, `"+00:00"`) at `at` (defaults to `Temporal.Now.instant()`).
+- `isDST(zdt: ZonedDateTime): boolean` — Determines whether `zdt` is currently in Daylight Saving Time by comparing `zdt.offsetNanoseconds` against the standard (minimum) offset observed for `zdt.timeZoneId` across the surrounding year (checking `Jan 1`, `Jul 1`, and adjacent transitions around `zdt`). Zones without DST transitions always return `false`.
+- `nextDSTTransition(zdt: ZonedDateTime): ZonedDateTime | null` — Delegates to `zdt.getTimeZoneTransition("next")`.
+- `previousDSTTransition(zdt: ZonedDateTime): ZonedDateTime | null` — Delegates to `zdt.getTimeZoneTransition("previous")`.
+- `formatTimeZoneName(zdt: ZonedDateTime, options?: { locale?: string; style?: "short" | "long" | "shortOffset" | "longOffset" }): string` — Formats the time zone name via a bounded `Intl.DateTimeFormat` cache (`formatToParts`, extracting `timeZoneName`).
+- `compareTimeZones(tzA: string, tzB: string, at?: Instant): number` — Returns `offsetSeconds(tzA) - offsetSeconds(tzB)` (positive when `tzA` is ahead of `tzB`) at `at` (defaults to `Temporal.Now.instant()`).
+
+### 3.5 `stellar-time/format`
+
+- `format(value: FormattableTemporal, pattern: string, options?: FormatOptions): string`
+- Supported input types: `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Instant`.
+- Formatting an `Instant` requires `options.timeZone` if any local date/time/offset/zone token is present (or always when converting `Instant` to local wall-clock fields); omitting `timeZone` for an `Instant` throws `RangeError`.
+- Requesting date tokens on `PlainTime` or time tokens on `PlainDate` or zone/offset tokens on plain types throws `RangeError` with an actionable message.
+- **Token Grammar** (longest-match, `[...]` escapes literal text; unclosed `[` throws `RangeError`):
+    - Year: `YYYY` (4-digit zero-padded, supports negative years), `YY` (last 2 digits)
+    - Month: `MMMM` (localized full), `MMM` (localized short), `MM` (2-digit `01`–`12`), `M` (`1`–`12`)
+    - Day of month: `DD` (`01`–`31`), `D` (`1`–`31`)
+    - Weekday: `dddd` (localized long), `ddd` (localized short), `dd` (localized narrow)
+    - Hour (24h): `HH` (`00`–`23`), `H` (`0`–`23`)
+    - Hour (12h): `hh` (`01`–`12`), `h` (`1`–`12`)
+    - Minute: `mm` (`00`–`59`), `m` (`0`–`59`)
+    - Second: `ss` (`00`–`59`), `s` (`0`–`59`)
+    - Millisecond: `SSS` (`000`–`999`)
+    - Meridiem: `A` (`AM`/`PM`), `a` (`am`/`pm`)
+    - Offset / Zone: `Z` (`+05:30` / `-05:00`), `ZZ` (`+0530` / `-0500`), `zzz` (localized short zone name via `Intl.DateTimeFormat`)
+- **Caching Constraint:** `Intl.DateTimeFormat` instances are stored in a bounded FIFO/LRU map (max 64 entries) to prevent unbounded memory growth.
+
+### 3.6 `stellar-time/parse`
+
+- Strict pattern parsing (no silent rollover, e.g., `2026-02-30` throws `RangeError`):
+    - `parsePlainDate(input: string, pattern: string, options?: ParseDateOptions): Temporal.PlainDate`
+    - `parsePlainTime(input: string, pattern: string): Temporal.PlainTime`
+    - `parsePlainDateTime(input: string, pattern: string, options?: ParseDateOptions): Temporal.PlainDateTime`
+    - Supported tokens: `YYYY`, `YY` (resolved via `twoDigitYearBase`, default `2000` meaning `00`–`99` → `2000`–`2099`, configurable), `MM`, `M`, `DD`, `D`, `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `SSS`, `A`, `a`, and escaped `[...]`.
+    - Entire `input` must match `pattern` (anchored start-to-end). Ambiguous or conflicting fields (e.g., 12-hour `hh` without `A`/`a`, or both `HH` and `hh`) throw `RangeError`.
+- Safe RFC 9557 helpers:
+    - `parseZonedDateTime(input: string, options?: { offset?: "ignore" | "use" | "prefer" | "reject"; disambiguation?: "compatible" | "earlier" | "later" | "reject" }): Temporal.ZonedDateTime`
+    - `parseInstant(input: string): Temporal.Instant`
+
+### 3.7 `stellar-time/relative`
+
+- `formatRelative(target: Instant | ZonedDateTime | PlainDate | PlainDateTime, options?: RelativeTimeOptions): string`
+    - Wraps `Intl.RelativeTimeFormat` (bounded cache, max 64 entries).
+    - Supports injectable `now` (matching type or `Instant`/`ZonedDateTime`) for 100% deterministic tests.
+    - Supports `locale`, `style` (`"long" | "short" | "narrow"`), `numeric` (`"always" | "auto"`), and optional explicit `unit` (`"year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second"`).
+    - Auto-unit selection picks the largest human-readable unit based on elapsed seconds (for instants/zoned/date-time) or calendar days (for `PlainDate`).
+- `formatDuration(duration: Temporal.Duration, options?: DurationFormatOptions): string`
+    - Wraps `Intl.DurationFormat` (bounded cache, max 64 entries) with `locale` and `style` (`"long" | "short" | "narrow" | "digital"`).
+
+### 3.8 `stellar-time/interop`
+
+- `fromDate(date: Date): Temporal.Instant` — Validates `date instanceof Date` and `Number.isFinite(date.getTime())`. Uses `Temporal.Instant.fromEpochMilliseconds(date.getTime())` (zero reliance on `Date.prototype.toTemporalInstant`).
+- `toDate(value: Temporal.Instant | Temporal.ZonedDateTime): Date` — Returns `new Date(value.epochMilliseconds)`.
+- `fromUnixSeconds(seconds: number): Temporal.Instant` — Validates finite number; converts via `Math.trunc(seconds * 1000)` or BigInt nanoseconds (`BigInt(Math.round(seconds * 1e9))` for sub-second precision, or exact `fromEpochNanoseconds` when integer seconds). Using exact `BigInt` for integers and nanosecond rounding for fractional seconds preserves precision cleanly.
+- `toUnixSeconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds / 1000`.
+- `fromUnixMilliseconds(ms: number): Temporal.Instant` — Validates finite integer (or finite number truncated/validated — specifically validates `Number.isFinite(ms)` and `Number.isInteger(ms)` or delegates to `Temporal.Instant.fromEpochMilliseconds`).
+- `toUnixMilliseconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds`.
