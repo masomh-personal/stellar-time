@@ -25,20 +25,23 @@ Shipping dynamic polyfill fallback inside a library causes four serious problems
 
 ## Where It Works (and Where It Doesn't Yet)
 
-| Environment | Native Support | Status | What You Need |
-| --- | --- | --- | --- |
-| **Chrome / Edge / Opera** | `>= 144` | Native | Nothing (0 kB) |
-| **Firefox (Desktop & Android)** | `>= 139` | Native | Nothing (0 kB) |
-| **Safari / iOS Safari / WebView** | `27.3` Beta (`<= 27.2` unsupported) | **Needs polyfill in stable** | Load `temporal-polyfill/global` |
-| **Node.js 26+** | `>= 26.0.0` | Native | Nothing (0 kB) |
-| **Node.js 22 & 24 LTS** | Unsupported unflagged | **Needs polyfill** | `node --import temporal-polyfill/global` |
-| **Bun** | `>= 1.4.0` | Native | Nothing (0 kB) |
-| **Deno** | `>= 2.7.0` | Native | Nothing (0 kB) |
-| **Cloudflare Workers** | `compatibility_date >= 2026-12-01` | Native | Nothing (or `temporal` compat flag) |
-| **React Native (Hermes)** | Unsupported | **Needs polyfill** | Import `temporal-polyfill/global` at app entry |
+| Environment                       | Native Support                      | Status                       | What You Need                                  |
+| --------------------------------- | ----------------------------------- | ---------------------------- | ---------------------------------------------- |
+| **Chrome / Edge / Opera**         | `>= 144`                            | Native                       | Nothing (0 kB)                                 |
+| **Firefox (Desktop & Android)**   | `>= 139`                            | Native                       | Nothing (0 kB)                                 |
+| **Safari / iOS Safari / WebView** | `27.3` Beta (`<= 27.2` unsupported) | **Needs polyfill in stable** | Load `temporal-polyfill/global`                |
+| **Node.js 26+**                   | `>= 26.0.0`                         | Native                       | Nothing (0 kB)                                 |
+| **Node.js 22 & 24 LTS**           | Unsupported unflagged               | **Needs polyfill**           | `node --import temporal-polyfill/global`       |
+| **Bun**                           | `>= 1.4.0`                          | Native                       | Nothing (0 kB)                                 |
+| **Deno**                          | `>= 2.7.0`                          | Native                       | Nothing (0 kB)                                 |
+| **Cloudflare Workers**            | `compatibility_date >= 2026-12-01`  | Native                       | Nothing (or `temporal` compat flag)            |
+| **React Native (Hermes)**         | Unsupported                         | **Needs polyfill**           | Import `temporal-polyfill/global` at app entry |
 
 <Aside type="caution" title="Which Polyfill Should I Use?">
-Always use **`temporal-polyfill`** (`v1.x`, ~19 kB min+gzip, native `BigInt`, Stage 4 compliant). **Do not use `@js-temporal/polyfill`** — it is stuck on a stale alpha, bundles `JSBI` (~45–52 kB gzipped), and lacks a clean ESM global shim.
+    Always use **`temporal-polyfill`** (`v1.x`, ~19 kB min+gzip, native
+    `BigInt`, Stage 4 compliant). **Do not use `@js-temporal/polyfill`** — it is
+    stuck on a stale alpha, bundles `JSBI` (~45–52 kB gzipped), and lacks a
+    clean ESM global shim.
 </Aside>
 
 ---
