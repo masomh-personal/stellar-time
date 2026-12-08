@@ -9,6 +9,7 @@ import * as parse from "../dist/parse.js";
 import * as relative from "../dist/relative.js";
 import * as interop from "../dist/interop.js";
 import * as interval from "../dist/interval.js";
+import * as business from "../dist/business.js";
 
 const subpaths = {
     probe,
@@ -20,6 +21,7 @@ const subpaths = {
     relative,
     interop,
     interval,
+    business,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -145,6 +147,22 @@ const slot = interval.instantInterval(inst, later);
 assert.strictEqual(interval.splitBy(slot, { hours: 1 }).length, 3);
 assert.strictEqual([...interval.eachHour(slot)].length, 3);
 
+const bizCal = business.createBusinessCalendar({
+    holidays: [
+        { kind: "fixed", month: 7, day: 4, observance: "nearestWeekday" },
+    ],
+});
+assert.strictEqual(
+    business.isBusinessDay(Temporal.PlainDate.from("2026-07-03"), bizCal),
+    false
+);
+assert.strictEqual(
+    business
+        .addBusinessDays(Temporal.PlainDate.from("2026-07-02"), 1, bizCal)
+        .toString(),
+    "2026-07-06"
+);
+
 console.log(
-    `Node ESM smoke test passed on Node ${process.version} (all 9 subpaths + root barrel verified).`
+    `Node ESM smoke test passed on Node ${process.version} (all 10 subpaths + root barrel verified).`
 );
