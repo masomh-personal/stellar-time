@@ -129,3 +129,9 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
 - Predicates & set operations: `isEmptyInterval`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (optional enclosing `bounds`), `clampInterval`, `splitBy`.
 - Lazy iterators: `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
+
+### 3.10 `stellar-time/business`
+
+- `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar supporting custom `weekendDays` (default `[6, 7]`), holiday rules (`date`, `fixed` with observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
+- Business-day operations: `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay`.
+- DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones.
