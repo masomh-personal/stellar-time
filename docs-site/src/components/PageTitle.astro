@@ -1,0 +1,90 @@
+---
+import { getApiMeta } from "../utils/api-meta.mjs";
+
+const { entry, id } = Astro.locals.starlightRoute;
+const { title } = entry.data;
+const apiMeta = getApiMeta(id);
+
+function getEyebrow(routeId: string): string | null {
+    if (routeId.startsWith("guides/")) return "Guides";
+    if (routeId.startsWith("examples/")) {
+        return apiMeta ? `Examples · ${apiMeta.category}` : "Examples";
+    }
+    if (routeId.startsWith("api/classes/")) return "API · Classes";
+    if (routeId.startsWith("api/functions/")) return "API · Functions";
+    if (routeId.startsWith("api/interfaces/")) return "API · Interfaces";
+    if (routeId.startsWith("api/type-aliases/")) return "API · Type Aliases";
+    if (routeId.startsWith("api/")) return "API Reference";
+    return null;
+}
+
+const eyebrow = getEyebrow(id);
+---
+
+<div class="stellar-page-title-group">
+    {eyebrow && <p class="stellar-page-eyebrow">{eyebrow}</p>}
+    <h1 id="_top">{title}</h1>
+    {
+        apiMeta && (
+            <div
+                class:list={[
+                    "stellar-api-meta",
+                    "not-content",
+                    `stellar-accent--${apiMeta.accent}`,
+                ]}
+            >
+                <span class="stellar-api-category">{apiMeta.category}</span>
+                <span class="stellar-recipe-subpath">{apiMeta.subpath}</span>
+                {apiMeta.links.length > 0 && (
+                    <div class="stellar-api-actions">
+                        {apiMeta.links.map((link) => (
+                            <a
+                                href={link.href}
+                                class="stellar-decision-link stellar-api-cookbook-link"
+                            >
+                                <span>{link.label}</span>
+                                <svg
+                                    class="stellar-decision-arrow"
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                                        stroke="currentColor"
+                                        stroke-width="1.75"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                            </a>
+                        ))}
+                    </div>
+                )}
+            </div>
+        )
+    }
+</div>
+
+<style>
+    .stellar-page-title-group {
+        margin-top: 0.5rem;
+    }
+
+    .stellar-page-eyebrow {
+        font-family: var(--sl-font-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--stellar-brand-accent);
+        margin: 0 0 0.5rem 0;
+        line-height: 1.4;
+    }
+
+    h1 {
+        margin-top: 0;
+    }
+</style>

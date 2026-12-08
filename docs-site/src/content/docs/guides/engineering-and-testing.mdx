@@ -1,0 +1,34 @@
+---
+title: Engineering & Testing
+description: Deterministic test suites, DST edge-case coverage, cross-runtime Node parity, bundle budgets, and automated docs verification.
+---
+
+## Verification Pipeline
+
+Every change is verified end-to-end by `bun run check`:
+
+```bash title="Terminal"
+bun run check
+```
+
+This single command executes 9 gates in sequence:
+
+1. **Formatting (`oxfmt --check .`)** — Enforces consistent formatting across source, tests, scripts, and docs.
+2. **Linting (`oxlint --deny-warnings`)** — Zero warnings allowed across `src`, `test`, `examples`, and `scripts`.
+3. **Typechecking (`tsc --noEmit`)** — TypeScript 7 strict mode with `isolatedDeclarations` and `ESNext.Temporal`.
+4. **Build (`tsc -p tsconfig.build.json`)** — Clean pure-ESM `.js` + `.d.ts` emit into `dist/`.
+5. **Unit & Edge-Case Tests (`bun test`)** — 77 deterministic tests (697 assertions) with **99.75% function / 98.97% line coverage**.
+6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises all 11 subpaths and root barrel reference equality on Node 26 native `Temporal`.
+7. **Node Polyfill Parity (`node --import temporal-polyfill/global scripts/smoke-node.mjs`)** — Verifies identical behavior on polyfilled Node 22/24/26.
+8. **Subpath Size Budgets (`node scripts/check-size.mjs`)** — Enforces per-subpath unminified gzipped byte limits in CI.
+9. **Documentation Example Verification (`node scripts/verify-docs-examples.mjs`)** — Typechecks and executes all 61 README/TSDoc examples plus all 11 standalone `examples/*.ts` files and asserts exact output parity with `docs-site` MDX pages.
+
+## DST & Calendar Edge-Case Suite
+
+All tests are 100% deterministic — never relying on host wall-clock time or local system time zone. Dedicated edge-case suites exercise:
+
+- `America/New_York` 23-hour spring-forward gap (`2026-03-08`) and 25-hour fall-back repeated hour (`2026-11-01`).
+- `Europe/London` GMT/BST transitions.
+- `Australia/Lord_Howe` 30-minute DST shift.
+- `Pacific/Apia` skipped calendar day (`2011-12-30`).
+- `UTC` fixed offset and leap day (`2024-02-29`).

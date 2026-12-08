@@ -1,0 +1,245 @@
+/* ============================================
+   Shared UI Primitives
+   Buttons, Action Chips, Subpath Pills, & Starlight Card Surfaces
+   ============================================ */
+
+/* Buttons — Cohesive with hamadeh.dev Button.tsx
+   Primary = Sky, Secondary = Emerald, Tertiary = Amber */
+.sl-link-button {
+    position: relative;
+    border-radius: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    font-family: var(--font-brand);
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    gap: 0.45rem;
+    transition:
+        color 200ms ease-out,
+        background-color 200ms ease-out,
+        border-color 200ms ease-out,
+        box-shadow 200ms ease-out,
+        transform 200ms ease-out;
+}
+
+.sl-link-button:hover {
+    transform: translateY(-1px);
+}
+
+.sl-link-button:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.sl-link-button:focus-visible {
+    outline: 2px solid var(--stellar-brand-accent);
+    outline-offset: 2px;
+}
+
+.sl-link-button.primary {
+    background-color: #2e6a8e;
+    border: 1px solid rgba(142, 202, 230, 0.45);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+.sl-link-button.primary:hover {
+    background-color: #265a79;
+    border-color: rgba(142, 202, 230, 0.8);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 0 0 1px rgba(142, 202, 230, 0.24),
+        0 0 20px -2px rgba(142, 202, 230, 0.42),
+        0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.sl-link-button.secondary {
+    background-color: #286e52;
+    border: 1px solid rgba(149, 213, 178, 0.45);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+.sl-link-button.secondary:hover {
+    background-color: #205b43;
+    border-color: rgba(149, 213, 178, 0.8);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 0 0 1px rgba(149, 213, 178, 0.24),
+        0 0 20px -2px rgba(149, 213, 178, 0.42),
+        0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.sl-link-button.stellar-btn--tertiary {
+    background-color: #9a5b13;
+    border: 1px solid rgba(242, 197, 124, 0.45);
+    color: #ffffff;
+    padding-inline: 1.25rem;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+.sl-link-button.stellar-btn--tertiary:hover {
+    background-color: #824c0f;
+    border-color: rgba(242, 197, 124, 0.8);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 0 0 1px rgba(242, 197, 124, 0.24),
+        0 0 20px -2px rgba(242, 197, 124, 0.42),
+        0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* Action chips shared across DecisionList, CookbookRecipe, and PageTitle */
+.stellar-decision-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.34rem 0.68rem;
+    border-radius: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--card-accent) 34%, transparent);
+    background-color: color-mix(in srgb, var(--card-accent) 11%, transparent);
+    color: var(--card-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease,
+        box-shadow 150ms ease;
+}
+
+.stellar-decision-link:hover {
+    background-color: color-mix(in srgb, var(--card-accent) 18%, transparent);
+    border-color: color-mix(in srgb, var(--card-accent) 65%, transparent);
+    box-shadow: 0 0 14px -4px
+        color-mix(in srgb, var(--card-accent) 35%, transparent);
+}
+
+.stellar-decision-link:focus-visible {
+    outline: 2px solid var(--card-accent);
+    outline-offset: 2px;
+}
+
+.stellar-decision-arrow {
+    flex-shrink: 0;
+    opacity: 0.85;
+    transition: transform 160ms ease;
+}
+
+.stellar-decision-link:hover .stellar-decision-arrow {
+    opacity: 1;
+    transform: translateX(2px);
+}
+
+/* Subpath chip shared across CookbookRecipe and PageTitle */
+.stellar-recipe-subpath {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.5rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--sl-color-hairline);
+    background-color: var(--stellar-code-bg);
+    font-family: var(--sl-font-mono);
+    font-size: 0.73rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    line-height: 1.2;
+}
+
+/* Solid elevated card surfaces (Starlight defaults & homepage pitch cards) */
+.card {
+    border-radius: 0.75rem;
+    transition:
+        border-color 180ms ease,
+        transform 180ms ease;
+}
+
+.card:hover {
+    border-color: var(--stellar-brand-accent);
+}
+
+.card,
+.sl-link-card,
+.stellar-metric {
+    background-color: var(--stellar-surface) !important;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .sl-link-card,
+:root[data-theme="light"] .stellar-metric {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 4px rgba(24, 25, 29, 0.07);
+}
+
+.sl-link-card,
+.stellar-metric {
+    transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 200ms ease;
+}
+
+.sl-link-card:hover,
+.stellar-metric:hover {
+    transform: translateY(-2px);
+    background-color: var(--stellar-surface-hover) !important;
+    border-color: color-mix(
+        in srgb,
+        var(--card-accent, var(--stellar-brand-accent)) 52%,
+        transparent
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        0 0 22px -6px
+            color-mix(
+                in srgb,
+                var(--card-accent, var(--stellar-brand-accent)) 26%,
+                transparent
+            ),
+        0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="light"] .sl-link-card:hover,
+:root[data-theme="light"] .stellar-metric:hover {
+    box-shadow:
+        0 4px 14px rgba(46, 106, 142, 0.12),
+        0 1px 4px rgba(24, 25, 29, 0.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sl-link-button,
+    .stellar-decision-link,
+    .stellar-decision-arrow,
+    .sl-link-card,
+    .stellar-metric {
+        transition: none;
+    }
+
+    .sl-link-button:hover,
+    .sl-link-button:active,
+    .stellar-decision-link:hover .stellar-decision-arrow,
+    .sl-link-card:hover,
+    .stellar-metric:hover {
+        transform: none;
+    }
+}

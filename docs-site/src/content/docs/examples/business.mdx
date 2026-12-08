@@ -1,0 +1,35 @@
+---
+title: "business: US Holiday Calendar & SLA Deadlines"
+description: Model weekends, observed holidays, and DST-safe working-hours SLA calculations.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/business.ts?raw";
+
+## The Problem
+
+Support SLAs, payroll cutoffs, and settlement dates must skip weekends, observed holidays (such as July 4 falling on a Saturday and being observed on Friday July 3), and non-working hours across IANA time zones. `stellar-time/business` composes immutable `BusinessCalendar` rules with bounded per-year holiday caching and DST-safe working-hours arithmetic.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/business.ts" />
+
+## Expected Output
+
+```text title="Output"
+2026-07-03 is business day: false
+Next business day after July 2: 2026-07-06
+4-hour SLA due: 2026-07-06T11:00:00-04:00[America/New_York]
+Elapsed business hours: PT4H
+```
+
+## Walkthrough & Tradeoffs
+
+- **Observance shifts (`observance: "nearestWeekday"`):** Automatically maps Saturday holidays to Friday and Sunday holidays to Monday (also supports `"followingMonday"`, `"precedingFriday"`, and `"none"`).
+- **Composable holiday rules:** Mix exact `date`, `fixed`, `nthWeekday` (including `-1` for last weekday of a month), and `custom` resolvers in one frozen calendar.
+- **DST-safe SLA math (`addBusinessHours` / `businessHoursBetween`):** In this example, a ticket opened Thursday 15:00 uses 2 hours before 17:00, skips observed Friday July 3 and the weekend, and finishes the remaining 2 hours on Monday July 6 at 11:00 EDT.
+
+<Aside type="tip" title="Lazy Business-Day Streams">
+    Use `eachBusinessDay(start, end, calendar)` to stream working dates lazily
+    across multi-year horizons.
+</Aside>

@@ -1,0 +1,364 @@
+/* ============================================
+   API Reference Pages (TypeDoc Pipeline)
+   Header Strip, Signature Blockquotes, Type Params,
+   Solid Member Cards, Source Chips, & Parameter Tables
+   ============================================ */
+
+/* TypeDoc method/constructor signature blockquotes */
+.sl-markdown-content blockquote:has(> p > strong) {
+    background-color: var(--stellar-code-bg);
+    border: 1px solid var(--stellar-code-border);
+    border-left: 3px solid var(--stellar-brand-accent);
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-x: auto;
+}
+
+.sl-markdown-content blockquote:has(> p > strong) p {
+    margin: 0;
+}
+
+.sl-markdown-content blockquote:has(> p > strong) code {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+    color: var(--stellar-brand-accent);
+    font-size: 1em;
+}
+
+/* Header metadata strip */
+.stellar-api-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.65rem;
+    margin-top: 0.9rem;
+}
+
+.stellar-api-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.18rem 0.58rem;
+    border-radius: 0.38rem;
+    border: 1px solid color-mix(in srgb, var(--card-accent) 34%, transparent);
+    background-color: color-mix(in srgb, var(--card-accent) 12%, transparent);
+    color: var(--card-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+}
+
+.stellar-api-category::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 9999px;
+    background-color: var(--card-accent);
+    flex-shrink: 0;
+}
+
+.stellar-api-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.stellar-api-cookbook-link {
+    padding: 0.2rem 0.62rem;
+    font-size: 0.74rem;
+}
+
+@media (min-width: 40rem) {
+    .stellar-api-actions {
+        margin-left: auto;
+    }
+}
+
+.stellar-api-top-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+}
+
+.stellar-api-source-label {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-3);
+}
+
+.stellar-api-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.16rem 0.52rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--sl-color-hairline);
+    background-color: var(--stellar-code-bg);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+    text-decoration: none !important;
+    line-height: 1.3;
+    transition:
+        color 150ms ease,
+        border-color 150ms ease,
+        background-color 150ms ease;
+}
+
+.stellar-api-source:hover {
+    color: var(--stellar-brand-accent);
+    border-color: var(--stellar-toc-active-border);
+    background-color: var(--stellar-toc-active-bg);
+}
+
+/* Compact Type Parameters card */
+.stellar-typeparam-list {
+    position: relative;
+    overflow: hidden;
+    margin-block: 0.75rem 1.5rem;
+    background-color: var(--stellar-surface);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] .stellar-typeparam-list {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 4px rgba(24, 25, 29, 0.07);
+}
+
+.stellar-typeparam-list::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 3px;
+    background-color: var(--stellar-violet);
+    opacity: 0.85;
+}
+
+.stellar-typeparam-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.82rem 1.15rem 0.82rem 1.35rem;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.stellar-typeparam-row:last-child {
+    border-bottom: 0;
+}
+
+@media (min-width: 40rem) {
+    .stellar-typeparam-row {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 1rem;
+    }
+}
+
+.stellar-typeparam-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+.stellar-typeparam-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.7rem;
+    padding: 0.14rem 0.5rem;
+    border-radius: 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--stellar-violet) 34%, transparent);
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-violet) 12%,
+        transparent
+    );
+    color: var(--stellar-violet);
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.stellar-typeparam-constraint {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+}
+
+.stellar-typeparam-desc {
+    font-size: 0.9rem;
+    color: var(--sl-color-gray-2);
+    line-height: 1.5;
+}
+
+/* Solid Member Cards (Constructors, Accessors, Methods, Properties) */
+.stellar-api-member {
+    position: relative;
+    overflow: hidden;
+    margin-block: 1rem 1.35rem !important;
+    background-color: var(--stellar-surface);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] .stellar-api-member {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 4px rgba(24, 25, 29, 0.07);
+}
+
+.stellar-api-member::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 3px;
+    background-color: var(--card-accent);
+    opacity: 0.85;
+}
+
+.stellar-api-member-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.8rem 1.15rem 0.75rem 1.35rem;
+    background-color: var(--stellar-table-head-bg);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+    margin: 0 !important;
+}
+
+.stellar-api-member-heading {
+    margin: 0 !important;
+    min-width: 0;
+}
+
+.stellar-api-member-heading .sl-heading-wrapper.level-h3 {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 !important;
+}
+
+.stellar-api-member-heading h3 {
+    margin: 0 !important;
+    font-family: var(--sl-font-mono);
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--sl-color-white);
+    line-height: 1.25;
+}
+
+.stellar-api-member-source {
+    margin: 0 !important;
+    flex-shrink: 0;
+}
+
+.stellar-api-member-body {
+    padding: 1rem 1.2rem 1.1rem 1.35rem;
+    margin: 0 !important;
+}
+
+.stellar-api-member-body > *:first-child {
+    margin-top: 0 !important;
+}
+
+.stellar-api-member-body blockquote:has(> p > strong) {
+    border-left-color: var(--card-accent);
+}
+
+.stellar-api-member-body .sl-heading-wrapper.level-h4,
+.stellar-api-member-body .sl-heading-wrapper.level-h5 {
+    margin-top: 1.1rem;
+    margin-bottom: 0.4rem;
+}
+
+.stellar-api-member-body .sl-heading-wrapper.level-h5 h5 {
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stellar-h4-color);
+}
+
+/* API Parameter & Property Tables (matching ComplexityTable standard) */
+.stellar-api-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+    border-radius: 0.65rem;
+    background-color: var(--stellar-code-bg);
+    border: 1px solid var(--sl-color-hairline);
+    margin-block: 0.75rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.stellar-api-table-wrap table {
+    margin: 0 !important;
+    width: 100%;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+}
+
+.stellar-api-page table {
+    border-radius: 0.65rem;
+    background-color: var(--stellar-code-bg);
+    border: 1px solid var(--sl-color-hairline);
+}
+
+.stellar-api-page th {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-2);
+    background-color: var(--stellar-table-head-bg);
+    text-align: left;
+    padding: 0.62rem 0.85rem;
+}
+
+.stellar-api-page td {
+    padding: 0.58rem 0.85rem;
+    font-size: 0.87rem;
+    vertical-align: top;
+    white-space: normal !important;
+}
+
+.stellar-api-page td:first-child {
+    font-family: var(--sl-font-mono);
+    font-weight: 600;
+    color: var(--sl-color-white);
+    white-space: nowrap !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stellar-api-source {
+        transition: none;
+    }
+}

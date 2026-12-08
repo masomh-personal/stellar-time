@@ -1,0 +1,36 @@
+---
+title: "calendar: Month Picker Grid & Quarter Bounds"
+description: Compute fiscal quarters, week boundaries, leap years, and fixed 6-week calendar picker grids.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/calendar.ts?raw";
+
+## The Problem
+
+Calendar UIs and reporting dashboards routinely compute week/month/quarter/year boundaries and 6x7 date-picker grids. Doing this with naive millisecond math breaks on 23-hour and 25-hour DST days and produces jittery picker heights between 5-week and 6-week months. `stellar-time/calendar` preserves exact `Temporal` types and handles DST midnight transitions safely.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/calendar.ts" />
+
+## Expected Output
+
+```text title="Output"
+Quarter: Q2
+Quarter bounds: 2026-04-01 .. 2026-06-30
+Week start (Mon): 2026-06-15
+2024 leap year: true, 2026 leap year: false
+June 2026 picker grid: 6 weeks x 7 days
+First cell: 2026-05-31, last cell: 2026-07-11
+```
+
+## Walkthrough & Tradeoffs
+
+- **Stable picker height (`fixedWeeks: true`):** Always returns 6 rows of 7 `PlainDate` cells (42 days) starting on `weekStartsOn` (ISO `1` = Monday, `7` = Sunday), preventing layout shift when paging months.
+- **Type-preserving boundaries:** `startOfWeek`, `endOfMonth`, `startOfQuarter`, and `endOfYear` return the exact `Temporal` type passed in (`PlainDate`, `PlainDateTime`, or `ZonedDateTime`).
+
+<Aside type="note" title="Lazy Iteration">
+    Use `eachDayOfInterval(start, end)` or `eachDayOfMonth(yearMonth)` to stream
+    calendar dates lazily without allocating intermediate arrays.
+</Aside>

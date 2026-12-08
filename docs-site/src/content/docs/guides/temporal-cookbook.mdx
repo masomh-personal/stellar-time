@@ -1,0 +1,230 @@
+---
+title: Temporal Cookbook
+description: Practical, copy-ready recipes combining stellar-time modules for real-world date, time, and scheduling workflows.
+---
+
+import CookbookRecipe from "../../../components/CookbookRecipe.astro";
+
+## Runtime Probing & Interop
+
+<CookbookRecipe
+    accent="sky"
+    subpaths={["stellar-time/probe", "stellar-time/interop"]}
+    apiLinks={[
+        { label: "probe API", href: "/api/functions/asserttemporalsupport/" },
+        { label: "interop Example", href: "/examples/interop/" },
+    ]}
+    useCases={[
+        "Fail-fast runtime checks",
+        "JWT Unix timestamps",
+        "Legacy DB Date drivers",
+    ]}
+>
+    <h3 slot="heading" id="runtime-probing-and-interop">
+        Guard Startup &amp; Convert Incoming Epoch Payloads
+    </h3>
+
+```ts
+import { assertTemporalSupport } from "stellar-time/probe";
+import { fromDate, fromUnixSeconds } from "stellar-time/interop";
+
+assertTemporalSupport();
+
+const fromJwtExp = fromUnixSeconds(1781541000);
+const fromDriver = fromDate(new Date("2026-06-15T16:30:00.000Z"));
+```
+
+</CookbookRecipe>
+
+## Comparisons & Clamping
+
+<CookbookRecipe
+    accent="sky"
+    subpaths={["stellar-time/compare"]}
+    apiLinks={[
+        { label: "clamp() API", href: "/api/functions/clamp/" },
+        { label: "compare Example", href: "/examples/compare/" },
+    ]}
+    useCases={[
+        "Reporting windows",
+        "Non-mutating timeline sort",
+        "Inclusive/half-open checks",
+    ]}
+>
+    <h3 slot="heading" id="comparisons-and-clamping">
+        Clamp User Date Selection to a Reporting Window
+    </h3>
+
+```ts
+import { clamp, sortAsc } from "stellar-time/compare";
+
+const start = Temporal.PlainDate.from("2026-06-01");
+const end = Temporal.PlainDate.from("2026-06-30");
+const picked = Temporal.PlainDate.from("2026-07-04");
+
+const safeDate = clamp(picked, start, end); // 2026-06-30
+const ordered = sortAsc([end, start, safeDate]);
+```
+
+</CookbookRecipe>
+
+## Formatting & Parsing
+
+<CookbookRecipe
+    accent="emerald"
+    subpaths={["stellar-time/parse", "stellar-time/format"]}
+    apiLinks={[
+        { label: "format() API", href: "/api/functions/format/" },
+        { label: "format Example", href: "/examples/format/" },
+    ]}
+    useCases={[
+        "Strict form ingress",
+        "Localized event labels",
+        "Structured log timestamps",
+    ]}
+>
+    <h3 slot="heading" id="formatting-and-parsing">
+        Parse Strictly at the API Boundary &amp; Format for Display
+    </h3>
+
+```ts
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+
+const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
+const label = format(date, "dddd, MMMM D, YYYY", { locale: "en-US" });
+// "Monday, June 15, 2026"
+```
+
+</CookbookRecipe>
+
+## Relative Time & Durations
+
+<CookbookRecipe
+    accent="emerald"
+    subpaths={["stellar-time/relative"]}
+    apiLinks={[
+        { label: "formatRelative() API", href: "/api/functions/formatrelative/" },
+        { label: "relative Example", href: "/examples/relative/" },
+    ]}
+    useCases={[
+        "Activity feeds",
+        "Deterministic SSR snapshots",
+        "Build & job durations",
+    ]}
+>
+    <h3 slot="heading" id="relative-time-and-durations">
+        Deterministic Activity Feed Timestamps
+    </h3>
+
+```ts
+import { formatDuration, formatRelative } from "stellar-time/relative";
+
+const now = Temporal.Instant.from("2026-06-15T16:00:00Z");
+const deployedAt = Temporal.Instant.from("2026-06-15T15:42:00Z");
+
+formatRelative(deployedAt, { now, locale: "en-US" }); // "18 minutes ago"
+formatDuration(Temporal.Duration.from({ minutes: 4, seconds: 18 }), {
+    locale: "en-US",
+    style: "short",
+}); // "4 min, 18 sec"
+```
+
+</CookbookRecipe>
+
+## Calendar Grids & DST Zones
+
+<CookbookRecipe
+    accent="violet"
+    subpaths={["stellar-time/calendar", "stellar-time/timezone"]}
+    apiLinks={[
+        { label: "monthGrid() API", href: "/api/functions/monthgrid/" },
+        { label: "timezone Example", href: "/examples/timezone/" },
+    ]}
+    useCases={[
+        "Fixed 6-week date pickers",
+        "Global meeting planners",
+        "DST transition alerts",
+    ]}
+>
+    <h3 slot="heading" id="calendar-grids-and-dst-zones">
+        Build a Fixed 6-Week Date Picker &amp; Inspect DST
+    </h3>
+
+```ts
+import { monthGrid } from "stellar-time/calendar";
+import { inTimeZone, isDST, nextDSTTransition } from "stellar-time/timezone";
+
+const weeks = monthGrid(Temporal.PlainYearMonth.from("2026-06"), {
+    weekStartsOn: 7,
+    fixedWeeks: true,
+});
+
+const ny = inTimeZone(
+    Temporal.Instant.from("2026-06-15T16:00:00Z"),
+    "America/New_York"
+);
+isDST(ny); // true
+nextDSTTransition(ny); // 2026-11-01T01:00:00-05:00[America/New_York]
+```
+
+</CookbookRecipe>
+
+## Intervals, SLAs & Recurrence
+
+<CookbookRecipe
+    accent="amber"
+    subpaths={[
+        "stellar-time/interval",
+        "stellar-time/business",
+        "stellar-time/recurrence",
+    ]}
+    apiLinks={[
+        { label: "merge() API", href: "/api/functions/merge/" },
+        { label: "recurrence Example", href: "/examples/recurrence/" },
+    ]}
+    useCases={[
+        "Free/busy room booking",
+        "Observed holiday SLAs",
+        "RFC 5545 RRULE sync",
+    ]}
+>
+    <h3 slot="heading" id="intervals-slas-and-recurrence">
+        Find Free Slots, Compute SLAs &amp; Round-Trip RRULEs
+    </h3>
+
+```ts
+import { gaps, instantInterval, merge } from "stellar-time/interval";
+import {
+    addBusinessHours,
+    createBusinessCalendar,
+} from "stellar-time/business";
+import { occurrences, parseRRule } from "stellar-time/recurrence";
+
+const day = instantInterval(
+    Temporal.Instant.from("2026-06-15T09:00:00Z"),
+    Temporal.Instant.from("2026-06-15T17:00:00Z")
+);
+const free = gaps(merge([]), day);
+
+const cal = createBusinessCalendar({
+    workingHours: {
+        start: Temporal.PlainTime.from("09:00"),
+        end: Temporal.PlainTime.from("17:00"),
+        timeZone: "America/New_York",
+    },
+});
+const due = addBusinessHours(
+    Temporal.ZonedDateTime.from("2026-06-15T15:00[America/New_York]"),
+    { hours: 4 },
+    cal
+);
+
+const rule = parseRRule(
+    "FREQ=MONTHLY;BYDAY=3TU;COUNT=3",
+    Temporal.ZonedDateTime.from("2026-01-01T09:00[America/New_York]")
+);
+const dates = [...occurrences(rule)];
+```
+
+</CookbookRecipe>

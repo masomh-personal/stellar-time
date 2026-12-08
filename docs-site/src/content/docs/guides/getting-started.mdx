@@ -1,0 +1,91 @@
+---
+title: Getting Started
+description: Install stellar-time, configure TypeScript ESNext.Temporal types, and run across native or polyfilled runtimes.
+---
+
+import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
+
+## Installation
+
+<Tabs syncKey="pkg">
+<TabItem label="bun">
+
+```bash title="Terminal"
+bun add stellar-time
+```
+
+</TabItem>
+<TabItem label="npm">
+
+```bash title="Terminal"
+npm install stellar-time
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```bash title="Terminal"
+pnpm add stellar-time
+```
+
+</TabItem>
+<TabItem label="yarn">
+
+```bash title="Terminal"
+yarn add stellar-time
+```
+
+</TabItem>
+</Tabs>
+
+## Runtime Requirements
+
+Native Stage 4 `Temporal` works out of the box with **0 kB polyfill overhead** on:
+
+- **Node.js** `>= 26`
+- **Bun** `>= 1.4`
+- **Deno** `>= 2.7`
+- **Chrome / Edge** `>= 144`, **Firefox** `>= 139`, **Safari** `>= 27.3`
+- **Cloudflare Workers** (`compatibility_date >= 2026-12-01`)
+
+For **Node.js 22 / 24 LTS**, **Safari ≤ 27.2**, or **React Native (Hermes)**, preload [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) (`v1.x`) once at application startup:
+
+```ts title="entry.ts"
+import "temporal-polyfill/global";
+```
+
+```bash title="Terminal"
+node --import temporal-polyfill/global ./app.mjs
+```
+
+## TypeScript Configuration
+
+`stellar-time` exposes native `Temporal.*` types directly in its `.d.ts` files. Include `ESNext.Temporal` (or `ESNext`) in your `tsconfig.json` on TypeScript 6+:
+
+```json title="tsconfig.json"
+{
+    "compilerOptions": {
+        "lib": ["ES2022", "ESNext.Temporal"]
+    }
+}
+```
+
+## Importing Subpaths
+
+Prefer direct subpath imports for minimal bundle size, or import from the tree-shakeable root barrel `stellar-time`:
+
+```ts title="app.ts"
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { monthGrid } from "stellar-time/calendar";
+
+const d = parsePlainDate("2026-06-15", "YYYY-MM-DD");
+console.log(format(d, "dddd, MMMM D, YYYY"));
+console.log(monthGrid(Temporal.PlainYearMonth.from("2026-06")).length);
+```
+
+<Aside type="tip" title="Startup Guard">
+    Call `assertTemporalSupport()` from `stellar-time/probe` at app boot if you
+    deploy to mixed Node versions and want an immediate, actionable error when
+    `temporal-polyfill/global` is missing.
+</Aside>

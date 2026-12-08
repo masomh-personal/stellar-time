@@ -1,0 +1,36 @@
+---
+title: "relative: Activity Feed & Build Duration Formatting"
+description: Render deterministic relative timestamps and localized durations with injectable now.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/relative.ts?raw";
+
+## The Problem
+
+Activity feeds, deploy dashboards, and build logs need human-friendly strings like `"18 minutes ago"`, `"tomorrow"`, and `"4 min, 18 sec"`, while tests need 100% deterministic output that never depends on wall-clock time. `stellar-time/relative` wraps `Intl.RelativeTimeFormat` and `Intl.DurationFormat` with injectable `now` and bounded caches.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/relative.ts" />
+
+## Expected Output
+
+```text title="Output"
+Deploy: 18 minutes ago
+Backup: in 3 hours
+Reminder: tomorrow
+Build (short): 4 min, 18 sec
+Build (digital): 0:04:18
+```
+
+## Walkthrough & Tradeoffs
+
+- **Deterministic tests (`now`):** Inject a fixed `Instant`, `ZonedDateTime`, `PlainDate`, or `PlainDateTime` matching `target` so snapshots never flake.
+- **Natural calendar phrasing (`numeric: "auto"`):** Produces `"tomorrow"` / `"yesterday"` instead of `"in 1 day"` when desired.
+- **Node 22 compatibility:** `formatDuration` automatically falls back to `Intl.NumberFormat` + `Intl.ListFormat` when `Intl.DurationFormat` is unavailable.
+
+<Aside type="tip" title="Explicit Units">
+    Pass `unit: "day"` or `unit: "hour"` to `formatRelative` when you want
+    consistent column alignment in tables instead of auto-selected units.
+</Aside>

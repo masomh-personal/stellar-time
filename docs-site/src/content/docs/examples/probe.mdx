@@ -1,0 +1,33 @@
+---
+title: "probe: Startup Stage 4 Temporal Guard"
+description: Detect Stage 4 Temporal support accurately at application startup with actionable errors.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/probe.ts?raw";
+
+## The Problem
+
+A shallow `typeof Temporal !== "undefined"` check can pass on stale pre-Stage-4 shims that are missing finalized methods like `getTimeZoneTransition`. `stellar-time/probe` verifies the finalized Stage 4 API surface directly and throws an actionable `Error` recommending either a modern runtime or `temporal-polyfill/global`.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/probe.ts" />
+
+## Expected Output
+
+```text title="Output"
+Stage 4 Temporal available: true
+Runtime assertion passed: ready for native Temporal operations.
+```
+
+## Walkthrough & Tradeoffs
+
+- **Feature probe (`hasTemporalSupport`):** Checks `typeof globalThis.Temporal?.ZonedDateTime?.prototype?.getTimeZoneTransition === "function"` in O(1) time without touching `Date.prototype`.
+- **Fail-fast boot guard (`assertTemporalSupport`):** Call once at application entry so misconfigured Node 22/24 deployments fail immediately with clear setup instructions.
+
+<Aside type="note" title="Node 22 / 24 LTS">
+    On Node 22 or 24 LTS, preload `temporal-polyfill/global` once at process
+    startup (`node --import temporal-polyfill/global app.mjs`) before importing
+    modules that call `assertTemporalSupport()`.
+</Aside>

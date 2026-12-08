@@ -1,0 +1,38 @@
+---
+title: "recurrence: DST-Safe Standup & RFC 5545 RRULE"
+description: Generate DST-safe recurring occurrences and round-trip RFC 5545 RRULE strings.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/recurrence.ts?raw";
+
+## The Problem
+
+Recurring meetings anchored to a local wall-clock time (such as "3rd Tuesday of every month at 09:00 `America/New_York`") must shift UTC offsets automatically across EST (`-05:00`) and EDT (`-04:00`) while staying at `09:00` local time, and often need to sync with external calendar apps via RFC 5545 `RRULE` strings. `stellar-time/recurrence` handles both lazily.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/recurrence.ts" />
+
+## Expected Output
+
+```text title="Output"
+Monthly 3rd-Tuesday standup (EST -> EDT):
+  2026-01-20T09:00:00-05:00[America/New_York]
+  2026-02-17T09:00:00-05:00[America/New_York]
+  2026-03-17T09:00:00-04:00[America/New_York]
+  2026-04-21T09:00:00-04:00[America/New_York]
+RFC 5545 RRULE: FREQ=MONTHLY;BYDAY=3TU;COUNT=4
+Round-tripped count: 4
+```
+
+## Walkthrough & Tradeoffs
+
+- **Wall-clock preservation across DST:** Notice January and February resolve to `-05:00` (EST) while March and April automatically resolve to `-04:00` (EDT), all at `09:00:00` local time.
+- **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` when a recurring wall-clock time lands inside a spring-forward gap or fall-back fold.
+- **Lazy query API:** `occurrences`, `occurrencesBetween`, `nextOccurrence`, and `previousOccurrence` never materialize unbounded infinite series.
+
+<Aside type="note" title="Exception Dates">
+    Pass `exdates: [Temporal.PlainDate.from("2026-03-17")]` to skip canceled
+    individual occurrences without mutating the base rule.
+</Aside>

@@ -1,0 +1,243 @@
+/* ============================================
+   Heading Hierarchy, Prose Links, Inline Code & Big-O
+   ============================================ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.hero h1 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+main h1#_top:not(.stellar-hero-title) {
+    font-size: clamp(1.95rem, 3.2vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--sl-color-white);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2,
+.sl-markdown-content > h2 {
+    margin-top: 1.75rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--stellar-heading-divider);
+}
+
+.sl-markdown-content h2 {
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--sl-color-white);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h3,
+.sl-markdown-content > h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.65rem;
+}
+
+.sl-markdown-content h3 {
+    font-size: 1.22rem;
+    font-weight: 650;
+    line-height: 1.32;
+    letter-spacing: -0.015em;
+    color: var(--stellar-h3-color);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h4,
+.sl-markdown-content > h4 {
+    margin-top: 1.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.sl-markdown-content h4 {
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stellar-h4-color);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h5,
+.sl-markdown-content > h5 {
+    margin-top: 1rem;
+    margin-bottom: 0.35rem;
+}
+
+.sl-markdown-content h5 {
+    font-family: var(--sl-font-mono);
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0;
+    color: var(--stellar-h5-color);
+}
+
+.sl-markdown-content h6 {
+    font-family: var(--sl-font-mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content :is(h2, h3) code {
+    font-size: 0.88em;
+    font-weight: 600;
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-brand-accent) 10%,
+        transparent
+    );
+    color: inherit;
+    padding: 0.08rem 0.35rem;
+}
+
+/* Color-matched Complete Catalog category headings */
+.sl-markdown-content h3.stellar-catalog-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--card-accent);
+    margin-top: 1.65rem;
+    margin-bottom: 0.75rem;
+}
+
+.sl-markdown-content h3.stellar-catalog-heading::before {
+    content: "";
+    display: inline-block;
+    width: 0.25rem;
+    height: 1.05em;
+    border-radius: 9999px;
+    background-color: var(--card-accent);
+    flex-shrink: 0;
+}
+
+.sl-markdown-content hr {
+    border: 0;
+    height: 1px;
+    margin-block: 2rem;
+    background: linear-gradient(
+        90deg,
+        var(--stellar-heading-divider),
+        color-mix(in srgb, var(--stellar-heading-divider) 40%, transparent) 65%,
+        transparent
+    );
+}
+
+/* Refined markdown links */
+.sl-markdown-content
+    a:not(.sl-link-button):not(.sl-anchor-link):not(.sl-link-card a) {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    text-decoration-color: color-mix(
+        in srgb,
+        var(--stellar-brand-accent) 45%,
+        transparent
+    );
+    transition:
+        color 150ms ease,
+        text-decoration-color 150ms ease;
+}
+
+.sl-markdown-content
+    a:not(.sl-link-button):not(.sl-anchor-link):not(.sl-link-card a):hover {
+    text-decoration-color: var(--stellar-brand-accent);
+}
+
+/* Inline code — refined, quiet monospace accent */
+.sl-markdown-content code:not(pre code) {
+    color: var(--stellar-inline-code-color);
+    background-color: var(--stellar-inline-code-bg);
+    border: 1px solid var(--stellar-inline-code-border);
+    border-radius: 0.3rem;
+    padding: 0.06rem 0.32rem;
+    font-size: 0.86em;
+    font-weight: 500;
+}
+
+/* Inline Big-O notation — quiet, borderless Hasklig mono with subtle tier tint */
+.stellar-bigo {
+    font-family: var(--sl-font-mono);
+    font-size: 0.88em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.stellar-bigo--fast {
+    color: var(--stellar-green);
+}
+
+.stellar-bigo--log {
+    color: var(--stellar-brand-accent);
+}
+
+.stellar-bigo--param {
+    color: var(--stellar-violet);
+}
+
+.stellar-bigo--linear {
+    color: var(--stellar-inline-code-color);
+}
+
+:is(h1, h2, h3, h4, h5, h6) .stellar-bigo {
+    color: inherit;
+    font-weight: inherit;
+}
+
+/* Heading arrival spotlight triggered by right-rail TOC clicks */
+@keyframes stellarHeadingSpotlight {
+    0% {
+        opacity: 0;
+        transform: translateX(-4px);
+    }
+    18% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(0);
+    }
+}
+
+.sl-markdown-content :is(h2, h3, h4).stellar-heading-spotlight {
+    position: relative;
+    isolation: isolate;
+}
+
+.sl-markdown-content :is(h2, h3, h4).stellar-heading-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: -0.3rem -0.65rem -0.2rem -0.65rem;
+    z-index: -1;
+    border-radius: 0.5rem;
+    border-left: 3px solid var(--stellar-brand-accent);
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--stellar-brand-accent) 20%, transparent),
+        color-mix(in srgb, var(--stellar-brand-accent) 6%, transparent) 55%,
+        transparent
+    );
+    box-shadow: 0 0 24px -6px
+        color-mix(in srgb, var(--stellar-brand-accent) 32%, transparent);
+    pointer-events: none;
+    animation: stellarHeadingSpotlight 1.5s cubic-bezier(0.22, 1, 0.36, 1)
+        forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sl-markdown-content :is(h2, h3, h4).stellar-heading-spotlight::before {
+        animation: none;
+        opacity: 0;
+    }
+}

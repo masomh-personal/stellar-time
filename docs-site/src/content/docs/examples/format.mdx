@@ -1,0 +1,35 @@
+---
+title: "format: Localized Event & Log Formatting"
+description: Format Temporal values with human-readable tokens, escaped literals, and bounded Intl caching.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/format.ts?raw";
+
+## The Problem
+
+`Intl.DateTimeFormat` is powerful for localized display, but building custom layouts like `YYYY-MM-DD HH:mm:ss.SSS Z` or `dddd, MMMM D, YYYY [at] hh:mm A zzz` by hand requires verbose `formatToParts()` glue. `stellar-time/format` provides a zero-dependency longest-match token formatter backed by a bounded 64-entry `Intl.DateTimeFormat` cache.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/format.ts" />
+
+## Expected Output
+
+```text title="Output"
+Monday, June 15, 2026 at 02:05 PM EDT
+2026-06-15 14:05:09.042 -04:00
+2026-06-16 03:05 GMT+9
+lundi, 15 juin 2026
+```
+
+## Walkthrough & Tradeoffs
+
+- **Type-aware validation:** Requesting time tokens on a `PlainDate`, date tokens on a `PlainTime`, or formatting an `Instant` without an explicit `timeZone` throws an actionable `RangeError`.
+- **Escaped literals (`[at]`):** Text inside square brackets is emitted verbatim; unclosed `[` brackets throw `RangeError`.
+- **Bounded memory:** Localized month, weekday, and zone-name formatters are cached up to 64 entries so long-running servers never leak memory across arbitrary locales.
+
+<Aside type="tip" title="Strict Reverse Parsing">
+    To parse formatted strings back into `Temporal` values without silent
+    calendar rollover, see [parse](/examples/parse/).
+</Aside>

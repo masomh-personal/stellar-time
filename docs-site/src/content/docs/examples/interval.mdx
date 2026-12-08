@@ -1,0 +1,39 @@
+---
+title: "interval: Room Availability, Merge & Gap Finder"
+description: Coalesce overlapping bookings, find free slots, and split intervals into fixed chunks.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/interval.ts?raw";
+
+## The Problem
+
+Booking systems, calendar free/busy views, and billing windows need to coalesce overlapping or abutting reservations, subtract busy blocks from a working day to find open slots, and split blocks into uniform increments. `stellar-time/interval` provides frozen `DateRange`, `InstantInterval`, and `ZonedInterval` value objects with full set math.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/interval.ts" />
+
+## Expected Output
+
+```text title="Output"
+Busy blocks after merge: 2
+  busy: 2026-06-15T09:30:00Z -> 2026-06-15T12:00:00Z
+  busy: 2026-06-15T13:00:00Z -> 2026-06-15T15:00:00Z
+Open slots in 09:00..17:00: 3
+  free: 2026-06-15T09:00:00Z -> 2026-06-15T09:30:00Z
+  free: 2026-06-15T12:00:00Z -> 2026-06-15T13:00:00Z
+  free: 2026-06-15T15:00:00Z -> 2026-06-15T17:00:00Z
+First busy block split into 60m slots: 3
+```
+
+## Walkthrough & Tradeoffs
+
+- **O(n log n) coalescing (`merge`):** Sorts unsorted intervals and collapses overlapping or abutting ranges without mutating the input array.
+- **Bounded gap discovery (`gaps(busy, day)`):** Returns all uncovered intervals inside the enclosing `day` window in a single linear pass after merging.
+- **Half-open defaults (`"[)"`):** `instantInterval` and `zonedInterval` default to half-open `[start, end)` so adjacent meetings (`09:30..11:00` and `11:00..12:00`) abut without overlapping; `dateRange` defaults to closed `"[]"`.
+
+<Aside type="note" title="Lazy Iteration">
+    Use `eachDay(range)` or `eachHour(interval)` to iterate lazily across large
+    ranges without materializing every tick upfront.
+</Aside>

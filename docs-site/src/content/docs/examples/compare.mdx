@@ -1,0 +1,36 @@
+---
+title: "compare: Release Window Clamping & Sorting"
+description: Sort, bound, and clamp Temporal values safely without mutating input arrays.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/compare.ts?raw";
+
+## The Problem
+
+JavaScript's relational operators (`<`, `>`) coerce objects to strings or primitives, which breaks silently across `Temporal` types and time zones. `stellar-time/compare` provides type-safe comparators, range predicates, clamping, and non-mutating sorting across all 7 comparable `Temporal` classes.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/compare.ts" />
+
+## Expected Output
+
+```text title="Output"
+Sorted: 2026-05-20, 2026-06-15, 2026-07-04
+Earliest: 2026-05-20
+Latest: 2026-07-04
+Clamped to June: 2026-06-01, 2026-06-15, 2026-06-30
+2026-06-15 in [June 1, June 30): true
+```
+
+## Walkthrough & Tradeoffs
+
+- **Non-mutating sort (`sortAsc` / `sortDesc`):** Returns a fresh array ordered in O(n log n) time without mutating the caller's input.
+- **Boundary validation (`clamp` / `isBetween`):** Throws `RangeError` if `min > max` or `start > end`, and throws `TypeError` if operands belong to different `Temporal` classes.
+- **Explicit inclusivity (`"[)"`, `"[]"`, `"(]"`, `"()"`):** Eliminates off-by-one ambiguity on date and timestamp windows.
+
+<Aside type="tip" title="Set Math Over Ranges">
+    If you need to merge overlapping windows, compute gaps, or split intervals
+    into fixed chunks, see [interval](/examples/interval/).
+</Aside>

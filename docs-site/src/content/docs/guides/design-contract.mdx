@@ -1,0 +1,27 @@
+---
+title: Design Contract
+description: Architectural invariants, boundary validation rules, error semantics, and caching limits of stellar-time.
+---
+
+## Architectural Invariants
+
+1. **Zero Runtime Dependencies:** `"dependencies": {}` and `"peerDependencies": {}`.
+2. **Native-First & 100% Synchronous:** Every function operates directly on `globalThis.Temporal` and native `Temporal.*` values. No wrapper classes, no top-level `await`, and no bundled polyfill machinery.
+3. **Pure ESM & Tree-Shakeable:** `"type": "module"`, `"sideEffects": false`, one subpath export per module (`stellar-time/<module>`) plus root barrel (`stellar-time`).
+4. **TypeScript 7 Native Types:** Compiled with `ESNext.Temporal`, `strict`, `isolatedDeclarations`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`.
+
+## Boundary Validation & Error Semantics
+
+All public functions validate untrusted inputs at the boundary:
+
+| Error Type   | When Thrown                                                                                                                                                                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TypeError`  | Wrong runtime type: `null`/`undefined`, primitives where a `Temporal.*` or `Date` is expected, non-string pattern or zone ID, or mismatched Temporal classes in comparisons/intervals.                                                                                                                         |
+| `RangeError` | Right type but out-of-domain: `NaN`/`Infinity`, `new Date(NaN)`, invalid IANA zone ID, impossible calendar dates (`2026-02-30`), inverted ranges (`start > end`), empty iterables in `min`/`max`, invalid `weekStartsOn` outside `1..7`, formatting an `Instant` without `timeZone`, or unclosed `[` brackets. |
+| `Error`      | Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, with actionable instructions.                                                                                                                                                                                                      |
+
+## Caching & Immutability
+
+- **Bounded `Intl` caches:** `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, and `Intl.DurationFormat` instances are stored in bounded 64-entry caches so servers handling arbitrary locales never leak memory.
+- **Frozen value objects:** Intervals (`DateRange`, `InstantInterval`, `ZonedInterval`), `BusinessCalendar`, and `RecurrenceRule` objects are frozen with `Object.freeze()` and never mutated by operations.
+- **Non-mutating helpers:** Sorting (`sortAsc`, `sortDesc`) and interval set math (`merge`, `gaps`, `subtract`) always return new arrays.

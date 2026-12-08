@@ -1,0 +1,26 @@
+---
+import Default from "@astrojs/starlight/components/Head.astro";
+import jetbrainsMonoLatin from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
+import outfitLatin from "@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url";
+import plusJakartaLatin from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
+
+// Preload the 3 above-the-fold variable font files so `font-display: optional`
+// resolves before first paint with zero FOUT or FOIT.
+const preloadedFonts = [plusJakartaLatin, outfitLatin, jetbrainsMonoLatin];
+---
+
+<Default><slot /></Default>
+{/* Hold Chrome Paint Holding until header, left sidebar, right TOC, and main content
+    are parsed so MPA navigation paints in one atomic frame with no partial blackout. */}
+<link rel="expect" href="#stellar-footer" blocking="render" />
+{
+    preloadedFonts.map((href) => (
+        <link
+            rel="preload"
+            as="font"
+            type="font/woff2"
+            href={href}
+            crossorigin
+        />
+    ))
+}

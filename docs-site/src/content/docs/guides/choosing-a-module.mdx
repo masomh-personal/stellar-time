@@ -1,0 +1,131 @@
+---
+title: Choosing a Module
+description: Decision guide for picking the right stellar-time subpath for your date, time, or scheduling problem.
+---
+
+import DecisionList from "../../../components/DecisionList.astro";
+
+Use this quick decision guide to map common date/time problems directly to the right `stellar-time` subpath.
+
+## Core & Interop
+
+<DecisionList
+    accent="sky"
+    items={[
+        {
+            need: "Verify Stage 4 Temporal exists at startup",
+            detail: "Checks finalized getTimeZoneTransition support with O(1) cost and actionable errors.",
+            targets: [
+                { label: "probe Example", href: "/examples/probe/" },
+                { label: "API", href: "/api/functions/hastemporalsupport/" },
+            ],
+        },
+        {
+            need: "Sort, clamp, or check range membership across Temporal types",
+            detail: "Type-safe comparators, min/max, clamp, and non-mutating sortAsc/sortDesc.",
+            targets: [
+                { label: "compare Example", href: "/examples/compare/" },
+                { label: "API", href: "/api/functions/comparetemporal/" },
+            ],
+        },
+        {
+            need: "Bridge legacy Date objects or Unix epoch timestamps",
+            detail: "Rejects NaN/Infinity and never depends on Date.prototype.toTemporalInstant.",
+            targets: [
+                { label: "interop Example", href: "/examples/interop/" },
+                { label: "API", href: "/api/functions/fromdate/" },
+            ],
+        },
+    ]}
+/>
+
+## Formatting & Parsing
+
+<DecisionList
+    accent="emerald"
+    items={[
+        {
+            need: "Format Temporal values with tokens like YYYY-MM-DD HH:mm zzz",
+            detail: "Longest-match tokens, [literal] escapes, and a 64-entry bounded Intl cache.",
+            targets: [
+                { label: "format Example", href: "/examples/format/" },
+                { label: "API", href: "/api/functions/format/" },
+            ],
+        },
+        {
+            need: "Parse user-entered dates strictly without Feb 30 rollover",
+            detail: "Anchored pattern parsing plus RFC 9557 ZonedDateTime and Instant helpers.",
+            targets: [
+                { label: "parse Example", href: "/examples/parse/" },
+                { label: "API", href: "/api/functions/parseplaindate/" },
+            ],
+        },
+        {
+            need: "Render '3 hours ago' or '4 min, 18 sec' deterministically",
+            detail: "Injectable now for deterministic tests plus automatic Node 22 duration fallback.",
+            targets: [
+                { label: "relative Example", href: "/examples/relative/" },
+                { label: "API", href: "/api/functions/formatrelative/" },
+            ],
+        },
+    ]}
+/>
+
+## Calendars & Time Zones
+
+<DecisionList
+    accent="violet"
+    items={[
+        {
+            need: "Compute week/quarter boundaries or 6x7 date-picker grids",
+            detail: "Type-preserving DST-safe boundaries, lazy day generators, and monthGrid.",
+            targets: [
+                { label: "calendar Example", href: "/examples/calendar/" },
+                { label: "API", href: "/api/functions/monthgrid/" },
+            ],
+        },
+        {
+            need: "Validate IANA zones, compare offsets, or inspect DST shifts",
+            detail: "isValidTimeZone, isDST, nextDSTTransition, and instant-exact offset diffs.",
+            targets: [
+                { label: "timezone Example", href: "/examples/timezone/" },
+                { label: "API", href: "/api/functions/intimezone/" },
+            ],
+        },
+    ]}
+/>
+
+## Scheduling & Recurrence
+
+<DecisionList
+    accent="amber"
+    items={[
+        {
+            need: "Merge overlapping bookings, find free gaps, or chunk ranges",
+            detail: "Frozen DateRange, InstantInterval, and ZonedInterval with O(n log n) merge.",
+            targets: [
+                { label: "interval Example", href: "/examples/interval/" },
+                { label: "API", href: "/api/functions/merge/" },
+            ],
+        },
+        {
+            need: "Skip weekends/holidays and compute working-hours SLAs",
+            detail: "Composable BusinessCalendar with observance shifts and DST-safe SLA math.",
+            targets: [
+                { label: "business Example", href: "/examples/business/" },
+                {
+                    label: "API",
+                    href: "/api/functions/createbusinesscalendar/",
+                },
+            ],
+        },
+        {
+            need: "Generate recurring meetings and sync RFC 5545 RRULE strings",
+            detail: "DST-safe lazy recurrence engine with exdates and parseRRule/toRRule.",
+            targets: [
+                { label: "recurrence Example", href: "/examples/recurrence/" },
+                { label: "API", href: "/api/functions/createrecurrencerule/" },
+            ],
+        },
+    ]}
+/>

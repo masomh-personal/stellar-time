@@ -1,0 +1,36 @@
+---
+title: "interop: Legacy Date & Unix Epoch Bridge"
+description: Convert safely between legacy Date instances, Unix timestamps, and Temporal.Instant.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/interop.ts?raw";
+
+## The Problem
+
+Existing database drivers, JWT payloads, and browser APIs still exchange legacy `Date` objects or numeric Unix seconds and milliseconds. `stellar-time/interop` converts at the boundary while rejecting `new Date(NaN)`, `NaN`, and `Infinity`, without relying on `Date.prototype.toTemporalInstant`.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/interop.ts" />
+
+## Expected Output
+
+```text title="Output"
+From Date: 2026-06-15T16:30:00Z
+Back to Date: 2026-06-15T16:30:00.000Z
+Unix seconds: 1781541000
+Unix ms: 1781541000000
+Round-trip seconds: 2026-06-15T16:30:00Z
+Round-trip ms: 2026-06-15T16:30:00Z
+```
+
+## Walkthrough & Tradeoffs
+
+- **Zero prototype coupling (`fromDate`):** Uses `Temporal.Instant.fromEpochMilliseconds(date.getTime())` after verifying `date instanceof Date` and `Number.isFinite(date.getTime())`.
+- **Precision preservation (`fromUnixSeconds`):** Uses exact `BigInt` nanoseconds for integer seconds and nanosecond rounding for fractional seconds.
+
+<Aside type="note" title="Zoned Output">
+    `toDate`, `toUnixSeconds`, and `toUnixMilliseconds` accept both
+    `Temporal.Instant` and `Temporal.ZonedDateTime`.
+</Aside>

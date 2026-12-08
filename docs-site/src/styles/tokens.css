@@ -1,0 +1,162 @@
+/* ============================================
+   stellar-time Theme Tokens — Observatory Chronometer
+   Deep Midnight Slate Dark + Warm Gold / Teal / Indigo / Rose
+   Crisp Warm Ivory Light + Burnished Amber / Deep Teal / Indigo / Rose
+   ============================================ */
+
+html {
+    font-size: 95%;
+    font-feature-settings:
+        "rlig" 1,
+        "calt" 1;
+    background-color: var(--sl-color-bg);
+    scrollbar-gutter: stable;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    scrollbar-width: thin;
+}
+
+::selection {
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-brand-accent) 26%,
+        transparent
+    );
+    color: var(--sl-color-white);
+}
+
+:root {
+    --sl-content-width: 58rem;
+    --sl-sidebar-width: 17rem;
+    --sl-font:
+        "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+    --sl-font-mono:
+        "JetBrains Mono Variable", ui-monospace, SFMono-Regular, "SF Mono",
+        Menlo, Consolas, monospace;
+    --font-heading: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-brand: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+
+    /* Dark Mode (Default) — Midnight Observatory Slate */
+    --sl-color-white: #f8fafc;
+    --sl-color-gray-1: #e2e8f0;
+    --sl-color-gray-2: #cbd5e1;
+    --sl-color-gray-3: #94a3b8;
+    --sl-color-gray-4: #475569;
+    --sl-color-gray-5: #283044;
+    --sl-color-gray-6: #1c2231;
+    --sl-color-black: #131722;
+
+    --sl-color-bg: #131722;
+    --sl-color-bg-nav: #191f2e;
+    --sl-color-bg-sidebar: #191f2e;
+    --sl-color-bg-inline-code: #202738;
+
+    --sl-color-accent-low: #382814;
+    --sl-color-accent: #c47e2c;
+    --sl-color-accent-high: #f5b971;
+
+    --sl-color-hairline-light: rgba(226, 232, 240, 0.09);
+    --sl-color-hairline: rgba(226, 232, 240, 0.13);
+    --sl-color-hairline-shade: rgba(0, 0, 0, 0.42);
+
+    --stellar-brand-text: #f8fafc;
+    --stellar-brand-accent: #f5b971;
+    --stellar-brand-hover-bg: rgba(245, 185, 113, 0.08);
+    --stellar-brand-hover-border: rgba(245, 185, 113, 0.18);
+    --stellar-inline-code-color: #fda4af;
+    --stellar-inline-code-bg: rgba(248, 250, 252, 0.055);
+    --stellar-inline-code-border: rgba(248, 250, 252, 0.11);
+    --stellar-code-bg: #0e111a;
+    --stellar-code-frame-bg: #1a2030;
+    --stellar-code-border: rgba(226, 232, 240, 0.12);
+    --stellar-green: #5eead4;
+    --stellar-violet: #a5b4fc;
+    --stellar-surface: #1d2436;
+    --stellar-surface-hover: #252e44;
+    --stellar-toc-active-bg: rgba(245, 185, 113, 0.14);
+    --stellar-toc-active-border: rgba(245, 185, 113, 0.42);
+    --stellar-toc-active-text: #f5b971;
+    --stellar-toc-active-glow: 0 0 16px -4px rgba(245, 185, 113, 0.35);
+    --stellar-toc-hover-bg: rgba(248, 250, 252, 0.05);
+    --stellar-toc-hover-border: rgba(248, 250, 252, 0.11);
+    --stellar-heading-divider: rgba(148, 163, 184, 0.25);
+    --stellar-h3-color: #fde0b6;
+    --stellar-h4-color: #94a3b8;
+    --stellar-h5-color: #fda4af;
+    --stellar-table-bg: rgba(29, 36, 54, 0.72);
+    --stellar-table-head-bg: rgba(248, 250, 252, 0.045);
+    --stellar-table-row-hover: rgba(245, 185, 113, 0.07);
+    --stellar-tree-rail: rgba(148, 163, 184, 0.26);
+    --stellar-tree-rail-hover: rgba(248, 250, 252, 0.55);
+}
+
+:root[data-theme="light"] {
+    --sl-color-white: #141824;
+    --sl-color-gray-1: #1e2436;
+    --sl-color-gray-2: #364156;
+    --sl-color-gray-3: #57637a;
+    --sl-color-gray-4: #76839b;
+    --sl-color-gray-5: #d9d6ce;
+    --sl-color-gray-6: #efede8;
+    --sl-color-gray-7: #f8f6f2;
+    --sl-color-black: #fcfbf9;
+
+    --sl-color-bg: #fcfbf9;
+    --sl-color-bg-nav: #f4f1ea;
+    --sl-color-bg-sidebar: #f4f1ea;
+    --sl-color-bg-inline-code: #eeebe3;
+
+    --sl-color-accent-low: #fae8cf;
+    --sl-color-accent: #b26b17;
+    --sl-color-accent-high: #7c460c;
+
+    --sl-color-hairline-light: rgba(20, 24, 36, 0.08);
+    --sl-color-hairline: rgba(20, 24, 36, 0.14);
+    --sl-color-hairline-shade: rgba(20, 24, 36, 0.16);
+
+    --stellar-brand-text: #141824;
+    --stellar-brand-accent: #a66213;
+    --stellar-brand-hover-bg: rgba(166, 98, 19, 0.08);
+    --stellar-brand-hover-border: rgba(166, 98, 19, 0.2);
+    --stellar-inline-code-color: #b4234e;
+    --stellar-inline-code-bg: rgba(20, 24, 36, 0.045);
+    --stellar-inline-code-border: rgba(20, 24, 36, 0.11);
+    --stellar-code-bg: #ffffff;
+    --stellar-code-frame-bg: #f1eee7;
+    --stellar-code-border: rgba(20, 24, 36, 0.12);
+    --stellar-green: #0f766e;
+    --stellar-violet: #4338ca;
+    --stellar-surface: #ffffff;
+    --stellar-surface-hover: #f7f4ee;
+    --stellar-toc-active-bg: rgba(166, 98, 19, 0.1);
+    --stellar-toc-active-border: rgba(166, 98, 19, 0.36);
+    --stellar-toc-active-text: #7c460c;
+    --stellar-toc-active-glow: 0 0 14px -4px rgba(166, 98, 19, 0.22);
+    --stellar-toc-hover-bg: rgba(20, 24, 36, 0.04);
+    --stellar-toc-hover-border: rgba(20, 24, 36, 0.1);
+    --stellar-heading-divider: rgba(20, 24, 36, 0.14);
+    --stellar-h3-color: #7c460c;
+    --stellar-h4-color: #57637a;
+    --stellar-h5-color: #b4234e;
+    --stellar-table-bg: rgba(248, 246, 242, 0.9);
+    --stellar-table-head-bg: rgba(20, 24, 36, 0.04);
+    --stellar-table-row-hover: rgba(166, 98, 19, 0.055);
+    --stellar-tree-rail: rgba(20, 24, 36, 0.22);
+    --stellar-tree-rail-hover: rgba(20, 24, 36, 0.52);
+}
+
+/* Shared 4-accent semantic tokens across cards, headings, tables, API, and footer */
+.stellar-accent--sky {
+    --card-accent: var(--stellar-brand-accent);
+}
+
+.stellar-accent--emerald {
+    --card-accent: var(--stellar-green);
+}
+
+.stellar-accent--amber {
+    --card-accent: var(--stellar-inline-code-color);
+}
+
+.stellar-accent--violet {
+    --card-accent: var(--stellar-violet);
+}

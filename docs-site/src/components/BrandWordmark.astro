@@ -1,0 +1,135 @@
+---
+interface Props {
+    size?: "header" | "hero" | "heading";
+}
+
+const { size = "header" } = Astro.props;
+---
+
+<span class:list={["stellar-brand", `stellar-brand--${size}`]}>
+    <svg
+        class="stellar-brand-icon"
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <!-- Four-accent observatory chronometer dial -->
+        <circle
+            cx="18"
+            cy="18"
+            r="14.5"
+            stroke="var(--stellar-brand-accent)"
+            stroke-opacity="0.32"
+            stroke-width="2"></circle>
+        <path
+            d="M18 3.5A14.5 14.5 0 0 1 32.5 18"
+            stroke="var(--stellar-green)"
+            stroke-width="2.8"
+            stroke-linecap="round"></path>
+        <path
+            d="M18 32.5A14.5 14.5 0 0 1 3.5 18"
+            stroke="var(--stellar-violet)"
+            stroke-width="2.8"
+            stroke-linecap="round"></path>
+        <path
+            d="M18 9.2V18L24.5 21.8"
+            stroke="var(--stellar-brand-accent)"
+            stroke-width="2.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"></path>
+        <circle cx="18" cy="18" r="2.5" fill="var(--stellar-inline-code-color)"
+        ></circle>
+    </svg>
+    <span class="stellar-wordmark">
+        <span class="stellar-name">stellar</span><span
+            class="stellar-sep"
+            aria-hidden="true">·</span
+        ><span class="stellar-suffix">time</span>
+    </span>
+</span>
+
+<style>
+    .stellar-brand {
+        display: inline-flex;
+        align-items: center;
+        line-height: 1;
+    }
+
+    .stellar-brand--header {
+        gap: 0.4rem;
+    }
+
+    .stellar-brand--hero {
+        gap: 0.6rem;
+    }
+
+    .stellar-brand--heading {
+        gap: 0.24em;
+        vertical-align: -0.06em;
+    }
+
+    .stellar-brand-icon {
+        flex-shrink: 0;
+        transition: transform 200ms ease;
+    }
+
+    .stellar-brand--header .stellar-brand-icon {
+        width: 1.7rem;
+        height: 1.7rem;
+    }
+
+    .stellar-brand--hero .stellar-brand-icon {
+        width: clamp(2.55rem, 5vw, 3.45rem);
+        height: clamp(2.55rem, 5vw, 3.45rem);
+    }
+
+    .stellar-brand--heading .stellar-brand-icon {
+        width: 0.9em;
+        height: 0.9em;
+    }
+
+    .stellar-wordmark {
+        display: inline-flex;
+        align-items: baseline;
+    }
+
+    .stellar-brand--header .stellar-wordmark {
+        font-size: 1.35rem;
+    }
+
+    .stellar-brand--hero .stellar-wordmark {
+        font-size: clamp(2.4rem, 5vw, 3.5rem);
+    }
+
+    .stellar-brand--heading .stellar-wordmark {
+        font-size: 1em;
+    }
+
+    .stellar-name {
+        font-family: var(--font-brand);
+        font-weight: 600;
+        color: var(--stellar-brand-text);
+        letter-spacing: -0.02em;
+    }
+
+    .stellar-sep {
+        font-family: var(--font-brand);
+        font-weight: 700;
+        color: var(--stellar-brand-text);
+        margin-inline: 0.08em;
+    }
+
+    .stellar-suffix {
+        font-family: var(--sl-font-mono);
+        font-weight: 700;
+        color: var(--stellar-brand-accent);
+        font-size: 0.86em;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .stellar-brand-icon {
+            transition: none;
+        }
+    }
+</style>

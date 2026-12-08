@@ -1,0 +1,30 @@
+---
+import type { TocItem } from "@astrojs/starlight/utils/generateToC";
+
+interface Props {
+    toc: TocItem[];
+    depth?: number;
+}
+
+const { toc, depth = 0 } = Astro.props;
+---
+
+<ul class="stellar-toc-list" data-depth={depth}>
+    {
+        toc.map((heading, index) => (
+            <li>
+                <a
+                    href={`#${heading.slug}`}
+                    class="stellar-toc-link"
+                    style={`--toc-depth: ${depth};`}
+                    aria-current={depth === 0 && index === 0 ? "true" : undefined}
+                >
+                    <span>{heading.text}</span>
+                </a>
+                {heading.children.length > 0 && (
+                    <Astro.self toc={heading.children} depth={depth + 1} />
+                )}
+            </li>
+        ))
+    }
+</ul>

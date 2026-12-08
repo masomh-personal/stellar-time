@@ -1,0 +1,296 @@
+---
+title: stellar-time
+description: Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal.
+template: splash
+hero:
+    tagline: Zero-dependency, pure-ESM TypeScript date and time utilities built directly on Stage 4 Temporal. 11 tree-shakeable modules for formatting, strict parsing, DST-safe calendars, intervals, SLAs, and recurrence.
+    actions:
+        - text: Getting Started
+          link: /guides/getting-started/
+          icon: right-arrow
+        - text: Temporal Cookbook
+          link: /guides/temporal-cookbook/
+          icon: document
+          variant: secondary
+        - text: API Reference
+          link: /api/functions/format/
+          icon: open-book
+          variant: minimal
+---
+
+import { CardGrid, TabItem, Tabs } from "@astrojs/starlight/components";
+import BrandWordmark from "../../components/BrandWordmark.astro";
+import CatalogCard from "../../components/CatalogCard.astro";
+import FeatureCard from "../../components/FeatureCard.astro";
+
+<div class="stellar-metrics">
+    <a href="#complete-catalog" class="stellar-metric stellar-metric--sky">
+        <span class="stellar-metric-value">11</span>
+        <span class="stellar-metric-title">Focused Modules</span>
+        <span class="stellar-metric-label">
+            Formatting, strict parsing, DST time zones, intervals, SLAs, and
+            RRULE recurrence.
+        </span>
+        <span class="stellar-metric-cta">Explore catalog →</span>
+    </a>
+    <a
+        href="/guides/design-contract/"
+        class="stellar-metric stellar-metric--emerald"
+    >
+        <span class="stellar-metric-value">0 deps</span>
+        <span class="stellar-metric-title">Native Temporal First</span>
+        <span class="stellar-metric-label">
+            Zero wrapper classes, zero polyfill bloat, 100% synchronous pure
+            ESM.
+        </span>
+        <span class="stellar-metric-cta">Read contract →</span>
+    </a>
+    <a
+        href="/guides/engineering-and-testing/"
+        class="stellar-metric stellar-metric--amber"
+    >
+        <span class="stellar-metric-value">99.7%</span>
+        <span class="stellar-metric-title">Function Coverage</span>
+        <span class="stellar-metric-label">
+            Deterministic DST suites across Node 22/24/26, Bun, and verified
+            docs examples.
+        </span>
+        <span class="stellar-metric-cta">See verification →</span>
+    </a>
+    <a
+        href="/guides/getting-started/"
+        class="stellar-metric stellar-metric--violet"
+    >
+        <span class="stellar-metric-value">&lt;= 5.6 KB</span>
+        <span class="stellar-metric-title">Per-Subpath Gzipped</span>
+        <span class="stellar-metric-label">
+            Import only the exact subpath you need with CI-enforced byte
+            budgets.
+        </span>
+        <span class="stellar-metric-cta">Quick setup →</span>
+    </a>
+</div>
+
+## Quick Start
+
+<div class="stellar-quickstart">
+<div>
+
+Install with your package manager and import only the modules you need:
+
+<Tabs syncKey="pkg">
+<TabItem label="bun">
+
+```bash title="Terminal"
+bun add stellar-time
+```
+
+</TabItem>
+<TabItem label="npm">
+
+```bash title="Terminal"
+npm install stellar-time
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```bash title="Terminal"
+pnpm add stellar-time
+```
+
+</TabItem>
+<TabItem label="yarn">
+
+```bash title="Terminal"
+yarn add stellar-time
+```
+
+</TabItem>
+</Tabs>
+
+Every module ships as an independent pure-ESM subpath (such as `stellar-time/format` or `stellar-time/recurrence`) alongside a tree-shakeable root barrel.
+
+</div>
+<div>
+
+```ts title="quickstart.ts"
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { inTimeZone, nextDSTTransition } from "stellar-time/timezone";
+import { parseRRule, occurrences } from "stellar-time/recurrence";
+
+const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
+format(date, "dddd, MMMM D, YYYY"); // "Monday, June 15, 2026"
+
+const ny = inTimeZone(
+    Temporal.Instant.from("2026-06-15T16:00:00Z"),
+    "America/New_York"
+);
+nextDSTTransition(ny); // 2026-11-01T01:00:00-05:00[America/New_York]
+
+// DST-safe 3rd Tuesday at 09:00 America/New_York
+const rule = parseRRule("FREQ=MONTHLY;BYDAY=3TU;COUNT=3", ny);
+[...occurrences(rule)];
+```
+
+</div>
+</div>
+
+<h2 id="why-stellar-time" class="stellar-brand-heading">
+    <span>Why</span>
+    <span class="stellar-brand-heading-tail">
+        <BrandWordmark size="heading" />?
+    </span>
+</h2>
+
+<CardGrid>
+    <FeatureCard title="Direct Native Temporal" icon="contract" accent="sky">
+        Operates directly on native `Temporal.*` values with zero wrapper
+        classes, zero top-level `await`, and zero hidden polyfills.
+    </FeatureCard>
+    <FeatureCard
+        title="Strict Boundary Validation"
+        icon="shield"
+        accent="emerald"
+    >
+        Rejects `new Date(NaN)`, invalid IANA zones, inverted intervals, and
+        impossible calendar dates like `2026-02-30` with actionable `TypeError`
+        and `RangeError` messages.
+    </FeatureCard>
+    <FeatureCard title="TypeScript 7 Native" icon="code" accent="violet">
+        Built with `ESNext.Temporal`, strict typing, isolated declarations, and
+        erasable syntax for crisp IDE tooltips and zero-drift API docs.
+    </FeatureCard>
+    <FeatureCard title="DST-Safe Scheduling" icon="bolt" accent="amber">
+        Handles 23-hour spring-forward days, 25-hour fall-back folds, 30-minute
+        offsets, business-day SLAs, and RFC 5545 `RRULE` recurrence cleanly.
+    </FeatureCard>
+</CardGrid>
+
+## Complete Catalog
+
+<h3 id="core-and-interop" class="stellar-catalog-heading stellar-accent--sky">
+    Core &amp; Interop
+</h3>
+
+<CardGrid>
+    <CatalogCard
+        title="probe"
+        subpath="stellar-time/probe"
+        badge="O(1) guard"
+        description="Accurate Stage 4 Temporal runtime detection and actionable startup assertion without touching Date.prototype."
+        href="/examples/probe/"
+        accent="sky"
+    />
+    <CatalogCard
+        title="compare"
+        subpath="stellar-time/compare"
+        badge="7 Temporal types"
+        description="Type-safe comparisons, range checks with explicit inclusivity, clamping, min/max, and non-mutating sorting."
+        href="/examples/compare/"
+        accent="sky"
+    />
+    <CatalogCard
+        title="interop"
+        subpath="stellar-time/interop"
+        badge="Date / Unix"
+        description="Validated conversion between legacy Date instances, Unix seconds/milliseconds, and Temporal.Instant."
+        href="/examples/interop/"
+        accent="sky"
+    />
+</CardGrid>
+
+<h3
+    id="formatting-and-parsing"
+    class="stellar-catalog-heading stellar-accent--emerald"
+>
+    Formatting &amp; Parsing
+</h3>
+
+<CardGrid>
+    <CatalogCard
+        title="format"
+        subpath="stellar-time/format"
+        badge="Bounded cache"
+        description="Zero-dependency token formatter with escaped literals and a 64-entry bounded Intl.DateTimeFormat cache."
+        href="/examples/format/"
+        accent="emerald"
+    />
+    <CatalogCard
+        title="parse"
+        subpath="stellar-time/parse"
+        badge="No rollover"
+        description="Strict anchored pattern parsers rejecting impossible calendar dates, plus RFC 9557 ZonedDateTime and Instant helpers."
+        href="/examples/parse/"
+        accent="emerald"
+    />
+    <CatalogCard
+        title="relative"
+        subpath="stellar-time/relative"
+        badge="Deterministic"
+        description="Injectable-now relative time formatting and localized durations with automatic Node 22 fallback."
+        href="/examples/relative/"
+        accent="emerald"
+    />
+</CardGrid>
+
+<h3
+    id="calendars-and-time-zones"
+    class="stellar-catalog-heading stellar-accent--violet"
+>
+    Calendars &amp; Time Zones
+</h3>
+
+<CardGrid>
+    <CatalogCard
+        title="calendar"
+        subpath="stellar-time/calendar"
+        badge="DST-safe"
+        description="Type-preserving week, month, quarter, and year boundaries, lazy day generators, and fixed 6-week picker grids."
+        href="/examples/calendar/"
+        accent="violet"
+    />
+    <CatalogCard
+        title="timezone"
+        subpath="stellar-time/timezone"
+        badge="IANA + DST"
+        description="IANA validation, zone conversion, offset queries, DST detection and transitions, and localized zone names."
+        href="/examples/timezone/"
+        accent="violet"
+    />
+</CardGrid>
+
+<h3
+    id="scheduling-and-recurrence"
+    class="stellar-catalog-heading stellar-accent--amber"
+>
+    Scheduling &amp; Recurrence
+</h3>
+
+<CardGrid>
+    <CatalogCard
+        title="interval"
+        subpath="stellar-time/interval"
+        badge="O(n log n) merge"
+        description="Frozen DateRange, InstantInterval, and ZonedInterval value objects with set math, gaps, splitBy, and lazy iterators."
+        href="/examples/interval/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="business"
+        subpath="stellar-time/business"
+        badge="Holidays & SLA"
+        description="Composable BusinessCalendar with observance shifts, business-day arithmetic, and DST-safe working-hours SLAs."
+        href="/examples/business/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="recurrence"
+        subpath="stellar-time/recurrence"
+        badge="RFC 5545 RRULE"
+        description="DST-safe daily/weekly/monthly/yearly recurrence engine with exdates, lazy queries, and RRULE round-tripping."
+        href="/examples/recurrence/"
+        accent="amber"
+    />
+</CardGrid>

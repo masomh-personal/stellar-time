@@ -1,0 +1,870 @@
+---
+import rootPkg from "../../../package.json";
+import TableOfContentsList from "./TableOfContentsList.astro";
+
+const { toc } = Astro.locals.starlightRoute;
+const version = `v${rootPkg.version}`;
+---
+
+{
+    toc && (
+        <stellar-toc>
+            <nav
+                aria-labelledby="starlight__on-this-page"
+                class="stellar-toc-nav"
+            >
+                <h2 id="starlight__on-this-page" class="stellar-toc-eyebrow">
+                    {Astro.locals.t("tableOfContents.onThisPage")}
+                </h2>
+                <TableOfContentsList toc={toc.items} />
+            </nav>
+            <div class="stellar-toc-footer">
+                <div class="stellar-rail-install">
+                    <div class="stellar-rail-install-head">
+                        <span class="stellar-toc-eyebrow stellar-rail-eyebrow">
+                            Quick Install
+                        </span>
+                        <span class="stellar-rail-version">{version}</span>
+                    </div>
+                    <div class="stellar-rail-cmd">
+                        <code>bun add stellar-time</code>
+                        <button
+                            type="button"
+                            class="stellar-rail-copy"
+                            data-copy-cmd="bun add stellar-time"
+                            aria-label="Copy install command"
+                        >
+                            Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="stellar-rail-resources">
+                    <h2 class="stellar-toc-eyebrow stellar-rail-eyebrow stellar-rail-eyebrow--emerald">
+                        Resources
+                    </h2>
+                    <ul class="stellar-rail-res-list">
+                        <li>
+                            <a
+                                href="https://github.com/masomh-personal/stellar-time"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="stellar-rail-res-link"
+                            >
+                                <svg
+                                    class="stellar-rail-res-icon"
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                                <span>Star on GitHub</span>
+                                <svg
+                                    class="stellar-rail-res-arrow"
+                                    width="11"
+                                    height="11"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                        stroke="currentColor"
+                                        stroke-width="1.6"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a
+                                href="https://www.npmjs.com/package/stellar-time"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="stellar-rail-res-link"
+                            >
+                                <svg
+                                    class="stellar-rail-res-icon"
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                                <span>View on npm</span>
+                                <svg
+                                    class="stellar-rail-res-arrow"
+                                    width="11"
+                                    height="11"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                        stroke="currentColor"
+                                        stroke-width="1.6"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a
+                                href="https://github.com/masomh-personal/stellar-time/issues"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="stellar-rail-res-link"
+                            >
+                                <svg
+                                    class="stellar-rail-res-icon"
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <circle
+                                        cx="12"
+                                        cy="12"
+                                        r="10"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                    />
+                                    <path
+                                        d="M12 8v4M12 16h.01"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linecap="round"
+                                    />
+                                </svg>
+                                <span>Report an Issue</span>
+                                <svg
+                                    class="stellar-rail-res-arrow"
+                                    width="11"
+                                    height="11"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                        stroke="currentColor"
+                                        stroke-width="1.6"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a
+                                href="https://github.com/masomh-personal/stellar-time/releases"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="stellar-rail-res-link"
+                            >
+                                <svg
+                                    class="stellar-rail-res-icon"
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                                <span>Release Notes</span>
+                                <svg
+                                    class="stellar-rail-res-arrow"
+                                    width="11"
+                                    height="11"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                        stroke="currentColor"
+                                        stroke-width="1.6"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    />
+                                </svg>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="stellar-portfolio-card">
+                    <div class="stellar-portfolio-banner">
+                        <a
+                            href="https://hamadeh.dev"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="stellar-portfolio-brand"
+                            aria-label="hamadeh.dev"
+                        >
+                            <svg
+                                class="stellar-portfolio-icon"
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M2 12C2 7.29 2 4.93 3.46 3.46C4.93 2 7.29 2 12 2C16.71 2 19.07 2 20.54 3.46C22 4.93 22 7.29 22 12C22 16.71 22 19.07 20.54 20.54C19.07 22 16.71 22 12 22C7.29 22 4.93 22 3.46 20.54C2 19.07 2 16.71 2 12Z"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                />
+                                <path
+                                    d="M17 15H12"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                    stroke-linecap="round"
+                                />
+                                <path
+                                    d="M7 10L7.23 10.2C8.52 11.26 9.16 11.8 9.16 12.5C9.16 13.2 8.52 13.74 7.23 14.8L7 15"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                    stroke-linecap="round"
+                                />
+                            </svg>
+                            <span class="stellar-portfolio-wordmark">
+                                <span class="stellar-portfolio-name"
+                                    >hamadeh</span
+                                ><span class="stellar-portfolio-tld">.dev</span>
+                            </span>
+                        </a>
+                        <span class="stellar-portfolio-sub"
+                            >TypeScript &amp; Systems</span
+                        >
+                    </div>
+                    <div class="stellar-portfolio-body">
+                        <p class="stellar-portfolio-desc">
+                            Zero-dependency TypeScript libraries, deep-dive
+                            engineering articles, and interactive web tools.
+                        </p>
+                        <a
+                            href="https://hamadeh.dev"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="stellar-portfolio-cta"
+                        >
+                            <span>Visit Portfolio</span>
+                            <svg
+                                class="stellar-portfolio-arrow"
+                                width="13"
+                                height="13"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </stellar-toc>
+    )
+}
+
+<script>
+    class StellarTOC extends HTMLElement {
+        #links: HTMLAnchorElement[] = [];
+        #entries: Array<{ id: string; link: HTMLAnchorElement }> = [];
+        #current: HTMLAnchorElement | null = null;
+        #clickLockUntil = 0;
+        #rafId: number | null = null;
+        #spotlightTimer: number | undefined;
+
+        connectedCallback(): void {
+            this.#links = Array.from(
+                this.querySelectorAll<HTMLAnchorElement>("a[href^='#']")
+            );
+            this.#current =
+                this.querySelector<HTMLAnchorElement>(
+                    'a[href^="#"][aria-current="true"]'
+                ) ?? null;
+            this.#entries = this.#links
+                .map((link) => {
+                    const hash = link.getAttribute("href") ?? "";
+                    const id = decodeURIComponent(hash.slice(1));
+                    return { id, link };
+                })
+                .filter((entry) => entry.id.length > 0);
+
+            if (this.#entries.length === 0) {
+                return;
+            }
+
+            for (const entry of this.#entries) {
+                entry.link.addEventListener("click", (event) =>
+                    this.#handleClick(event, entry.id, entry.link)
+                );
+            }
+
+            window.addEventListener("scroll", this.#scheduleResolve, {
+                passive: true,
+            });
+            window.addEventListener("resize", this.#scheduleResolve, {
+                passive: true,
+            });
+            window.addEventListener("scrollend", this.#handleScrollEnd, {
+                passive: true,
+            });
+
+            const copyBtn = this.querySelector<HTMLButtonElement>(
+                "[data-copy-cmd]"
+            );
+            if (copyBtn) {
+                let copyTimer: number | undefined;
+                copyBtn.addEventListener("click", () => {
+                    const cmd = copyBtn.dataset.copyCmd ?? "";
+                    if (cmd && navigator.clipboard) {
+                        void navigator.clipboard.writeText(cmd);
+                    }
+                    copyBtn.textContent = "Copied";
+                    copyBtn.dataset.copied = "true";
+                    window.clearTimeout(copyTimer);
+                    copyTimer = window.setTimeout(() => {
+                        copyBtn.textContent = "Copy";
+                        delete copyBtn.dataset.copied;
+                    }, 1400);
+                });
+            }
+
+            // Initialize active item from current hash or scroll position.
+            const initialHash = decodeURIComponent(
+                window.location.hash.slice(1)
+            );
+            const hashEntry = initialHash
+                ? this.#entries.find((e) => e.id === initialHash)
+                : undefined;
+            if (hashEntry) {
+                this.#setCurrent(hashEntry.link);
+            } else {
+                this.#resolveActiveHeading();
+            }
+        }
+
+        disconnectedCallback(): void {
+            window.removeEventListener("scroll", this.#scheduleResolve);
+            window.removeEventListener("resize", this.#scheduleResolve);
+            window.removeEventListener("scrollend", this.#handleScrollEnd);
+            if (this.#rafId !== null) {
+                window.cancelAnimationFrame(this.#rafId);
+                this.#rafId = null;
+            }
+            if (this.#spotlightTimer !== undefined) {
+                window.clearTimeout(this.#spotlightTimer);
+                this.#spotlightTimer = undefined;
+            }
+        }
+
+        #setCurrent(link: HTMLAnchorElement): void {
+            if (link === this.#current) {
+                return;
+            }
+            if (this.#current) {
+                this.#current.removeAttribute("aria-current");
+            }
+            link.setAttribute("aria-current", "true");
+            this.#current = link;
+        }
+
+        #handleClick(
+            event: MouseEvent,
+            headingId: string,
+            link: HTMLAnchorElement
+        ): void {
+            const target = document.getElementById(headingId);
+            if (!target) {
+                return;
+            }
+
+            event.preventDefault();
+            this.#clickLockUntil = Date.now() + 900;
+            this.#setCurrent(link);
+            window.history.replaceState(null, "", `#${headingId}`);
+
+            const reducedMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches;
+
+            target.scrollIntoView({
+                behavior: reducedMotion ? "auto" : "smooth",
+                block: "start",
+            });
+
+            if (reducedMotion || headingId === "_top") {
+                return;
+            }
+
+            target.classList.remove("stellar-heading-spotlight");
+            // Force reflow so rapid consecutive clicks replay the arrival flash.
+            void target.offsetWidth;
+            target.classList.add("stellar-heading-spotlight");
+
+            if (this.#spotlightTimer !== undefined) {
+                window.clearTimeout(this.#spotlightTimer);
+            }
+            this.#spotlightTimer = window.setTimeout(() => {
+                target.classList.remove("stellar-heading-spotlight");
+                this.#spotlightTimer = undefined;
+            }, 1600);
+        }
+
+        #scheduleResolve = (): void => {
+            if (this.#rafId !== null) {
+                return;
+            }
+            this.#rafId = window.requestAnimationFrame(() => {
+                this.#rafId = null;
+                this.#resolveActiveHeading();
+            });
+        };
+
+        #handleScrollEnd = (): void => {
+            this.#clickLockUntil = 0;
+            this.#scheduleResolve();
+        };
+
+        #resolveActiveHeading(): void {
+            if (Date.now() < this.#clickLockUntil) {
+                return;
+            }
+
+            const firstEntry = this.#entries[0];
+            if (!firstEntry) {
+                return;
+            }
+
+            const atBottom =
+                window.innerHeight + window.scrollY >=
+                document.documentElement.scrollHeight - 32;
+            if (atBottom && window.scrollY > 0) {
+                const lastEntry = this.#entries[this.#entries.length - 1];
+                if (lastEntry) {
+                    this.#setCurrent(lastEntry.link);
+                    return;
+                }
+            }
+
+            const headerHeight =
+                document.querySelector("header")?.getBoundingClientRect()
+                    .height ?? 64;
+            const threshold = headerHeight + 56;
+
+            let activeLink = firstEntry.link;
+            for (const entry of this.#entries) {
+                const el = document.getElementById(entry.id);
+                if (!el) {
+                    continue;
+                }
+                if (el.getBoundingClientRect().top <= threshold) {
+                    activeLink = entry.link;
+                } else {
+                    break;
+                }
+            }
+
+            this.#setCurrent(activeLink);
+        }
+    }
+
+    if (!customElements.get("stellar-toc")) {
+        customElements.define("stellar-toc", StellarTOC);
+    }
+</script>
+
+<style>
+    .stellar-toc-footer {
+        margin-top: 1.4rem;
+        padding-top: 1.2rem;
+        border-top: 1px solid var(--sl-color-hairline-light);
+        display: flex;
+        flex-direction: column;
+        gap: 1.1rem;
+    }
+
+    .stellar-rail-eyebrow {
+        margin: 0 0 0.5rem 0;
+    }
+
+    .stellar-rail-eyebrow--emerald {
+        color: var(--stellar-green);
+    }
+
+    .stellar-rail-install {
+        background-color: var(--stellar-surface);
+        border: 1px solid var(--sl-color-hairline);
+        border-radius: 0.7rem;
+        padding: 0.72rem 0.8rem 0.78rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.05),
+            0 2px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    :global(:root[data-theme="light"]) .stellar-rail-install {
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            0 1px 4px rgba(24, 25, 29, 0.06);
+    }
+
+    .stellar-rail-install-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .stellar-rail-install-head .stellar-rail-eyebrow {
+        margin: 0;
+    }
+
+    .stellar-rail-version {
+        font-family: var(--sl-font-mono);
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--stellar-inline-code-color);
+    }
+
+    .stellar-rail-cmd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+        padding: 0.36rem 0.42rem 0.36rem 0.55rem;
+        border-radius: 0.45rem;
+        background-color: var(--stellar-code-bg);
+        border: 1px solid var(--sl-color-hairline-light);
+    }
+
+    .stellar-rail-cmd code {
+        font-family: var(--sl-font-mono);
+        font-size: 0.73rem;
+        font-weight: 500;
+        color: var(--sl-color-gray-1);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .stellar-rail-copy {
+        flex-shrink: 0;
+        padding: 0.18rem 0.45rem;
+        border-radius: 0.32rem;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        color: var(--sl-color-gray-2);
+        font-family: var(--sl-font-mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+            color 150ms ease,
+            border-color 150ms ease,
+            background-color 150ms ease;
+    }
+
+    .stellar-rail-copy:hover {
+        color: var(--stellar-brand-accent);
+        border-color: var(--stellar-toc-active-border);
+        background-color: var(--stellar-toc-active-bg);
+    }
+
+    .stellar-rail-copy[data-copied="true"] {
+        color: var(--stellar-green);
+        border-color: color-mix(in srgb, var(--stellar-green) 42%, transparent);
+        background-color: color-mix(
+            in srgb,
+            var(--stellar-green) 12%,
+            transparent
+        );
+    }
+
+    .stellar-rail-res-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+
+    .stellar-rail-res-link {
+        display: flex;
+        align-items: center;
+        gap: 0.48rem;
+        padding: 0.32rem 0.45rem;
+        margin-inline: -0.45rem;
+        border-radius: 0.38rem;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--sl-color-gray-3);
+        text-decoration: none;
+        transition:
+            color 150ms ease,
+            background-color 150ms ease;
+    }
+
+    .stellar-rail-res-link:hover {
+        color: var(--sl-color-white);
+        background-color: var(--stellar-toc-hover-bg);
+    }
+
+    .stellar-rail-res-icon {
+        flex-shrink: 0;
+        color: color-mix(
+            in srgb,
+            var(--stellar-green) 78%,
+            var(--sl-color-gray-3)
+        );
+        transition: color 150ms ease;
+    }
+
+    .stellar-rail-res-link:hover .stellar-rail-res-icon {
+        color: var(--stellar-green);
+    }
+
+    .stellar-rail-res-arrow {
+        margin-left: auto;
+        flex-shrink: 0;
+        opacity: 0.6;
+        transition:
+            transform 160ms ease,
+            opacity 160ms ease;
+    }
+
+    .stellar-rail-res-link:hover .stellar-rail-res-arrow {
+        opacity: 1;
+        transform: translate(1.5px, -1.5px);
+    }
+
+    .stellar-portfolio-card {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.06),
+            0 4px 16px rgba(0, 0, 0, 0.22);
+        transition:
+            border-color 180ms ease,
+            box-shadow 180ms ease;
+    }
+
+    :global(:root[data-theme="light"]) .stellar-portfolio-card {
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            0 2px 10px rgba(24, 25, 29, 0.06);
+    }
+
+    .stellar-portfolio-card:hover {
+        border-color: var(--stellar-toc-active-border);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            var(--stellar-toc-active-glow),
+            0 6px 20px rgba(0, 0, 0, 0.26);
+    }
+
+    .stellar-portfolio-banner {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.45rem;
+        padding: 0.85rem 0.95rem 0.8rem;
+        border-bottom: 1px solid var(--sl-color-hairline-light);
+        background-color: var(--stellar-code-bg);
+        background-image:
+            radial-gradient(
+                ellipse 90% 80% at 85% 0%,
+                color-mix(in srgb, var(--stellar-brand-accent) 18%, transparent),
+                transparent 70%
+            ),
+            radial-gradient(
+                ellipse 70% 70% at 15% 100%,
+                color-mix(in srgb, var(--stellar-green) 14%, transparent),
+                transparent 70%
+            ),
+            radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+        background-size:
+            100% 100%,
+            100% 100%,
+            14px 14px;
+    }
+
+    :global(:root[data-theme="light"]) .stellar-portfolio-banner {
+        background-image:
+            radial-gradient(
+                ellipse 90% 80% at 85% 0%,
+                rgba(46, 106, 142, 0.12),
+                transparent 70%
+            ),
+            radial-gradient(
+                ellipse 70% 70% at 15% 100%,
+                rgba(40, 110, 82, 0.1),
+                transparent 70%
+            ),
+            radial-gradient(rgba(24, 25, 29, 0.07) 1px, transparent 1px);
+    }
+
+    .stellar-portfolio-sub {
+        font-family: var(--sl-font-mono);
+        font-size: 0.68rem;
+        font-weight: 500;
+        color: var(--sl-color-gray-3);
+        letter-spacing: 0.02em;
+    }
+
+    .stellar-portfolio-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        line-height: 1;
+        text-decoration: none;
+    }
+
+    .stellar-portfolio-icon {
+        flex-shrink: 0;
+        color: var(--stellar-brand-accent);
+    }
+
+    .stellar-portfolio-wordmark {
+        display: inline-flex;
+        align-items: baseline;
+        font-size: 1.12rem;
+    }
+
+    .stellar-portfolio-name {
+        font-family: var(--font-brand);
+        font-weight: 600;
+        color: var(--stellar-brand-text);
+        letter-spacing: -0.015em;
+    }
+
+    .stellar-portfolio-tld {
+        font-family: var(--sl-font-mono);
+        font-weight: 700;
+        font-size: 0.88em;
+        color: var(--stellar-brand-accent);
+        margin-left: -0.04em;
+    }
+
+    .stellar-portfolio-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.72rem;
+        padding: 0.82rem 0.95rem 0.9rem;
+    }
+
+    .stellar-portfolio-desc {
+        margin: 0;
+        font-size: 0.77rem;
+        line-height: 1.5;
+        color: var(--sl-color-gray-2);
+    }
+
+    .stellar-portfolio-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        width: 100%;
+        padding: 0.52rem 0.75rem;
+        border-radius: 0.45rem;
+        border: 1px solid rgba(142, 202, 230, 0.45);
+        background-color: #2e6a8e;
+        color: #ffffff;
+        font-family: var(--font-brand);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-decoration: none;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.16),
+            0 1px 3px rgba(0, 0, 0, 0.3);
+        transition:
+            background-color 200ms ease-out,
+            border-color 200ms ease-out,
+            box-shadow 200ms ease-out,
+            transform 200ms ease-out;
+    }
+
+    .stellar-portfolio-cta:hover {
+        transform: translateY(-1px);
+        background-color: #265a79;
+        border-color: rgba(142, 202, 230, 0.8);
+        color: #ffffff;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.22),
+            0 0 0 1px rgba(142, 202, 230, 0.24),
+            0 0 18px -2px rgba(142, 202, 230, 0.4),
+            0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .stellar-portfolio-arrow {
+        transition: transform 180ms ease;
+    }
+
+    .stellar-portfolio-cta:hover .stellar-portfolio-arrow {
+        transform: translate(2px, -2px);
+    }
+
+    .stellar-rail-copy:focus-visible,
+    .stellar-rail-res-link:focus-visible,
+    .stellar-portfolio-cta:focus-visible {
+        outline: 2px solid var(--stellar-brand-accent);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .stellar-portfolio-card,
+        .stellar-portfolio-cta,
+        .stellar-portfolio-arrow {
+            transition: none;
+        }
+
+        .stellar-portfolio-cta:hover .stellar-portfolio-arrow {
+            transform: none;
+        }
+    }
+</style>

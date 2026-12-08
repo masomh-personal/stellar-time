@@ -1,0 +1,713 @@
+---
+import rootPkg from "../../../package.json";
+import BrandWordmark from "./BrandWordmark.astro";
+
+const year = new Date().getFullYear();
+const version = `v${rootPkg.version}`;
+---
+
+<footer id="stellar-footer" class="stellar-footer not-content">
+    <div class="stellar-footer-grid">
+        <div class="stellar-footer-brand">
+            <a
+                href="/"
+                class="stellar-footer-brand-link"
+                aria-label="stellar-time Home"
+            >
+                <BrandWordmark size="header" />
+            </a>
+            <p class="stellar-footer-tagline">
+                Zero-dependency, pure-ESM TypeScript date and time utilities
+                built directly on Stage 4 Temporal.
+            </p>
+            <div class="stellar-footer-badges">
+                <span class="stellar-footer-pill stellar-footer-pill--emerald">
+                    Native Temporal
+                </span>
+                <span class="stellar-footer-pill stellar-footer-pill--sky">
+                    0 Runtime Deps
+                </span>
+            </div>
+        </div>
+
+        <nav
+            class="stellar-footer-col stellar-accent--violet"
+            aria-label="Documentation"
+        >
+            <h2 class="stellar-footer-heading">Docs</h2>
+            <ul class="stellar-footer-list">
+                <li><a href="/guides/getting-started/">Getting Started</a></li>
+                <li>
+                    <a href="/guides/choosing-a-module/">Choosing a Module</a>
+                </li>
+                <li>
+                    <a href="/guides/temporal-cookbook/">Temporal Cookbook</a>
+                </li>
+                <li><a href="/examples/format/">Examples</a></li>
+                <li><a href="/guides/design-contract/">Design Contract</a></li>
+                <li>
+                    <a href="/guides/engineering-and-testing/"
+                        >Engineering &amp; Testing</a
+                    >
+                </li>
+            </ul>
+        </nav>
+
+        <nav
+            class="stellar-footer-col stellar-accent--emerald"
+            aria-label="Project"
+        >
+            <h2 class="stellar-footer-heading">Project</h2>
+            <ul class="stellar-footer-list">
+                <li>
+                    <a href="/api/functions/format/">
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                        <span>API Reference</span>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://github.com/masomh-personal/stellar-time"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                            ></path>
+                        </svg>
+                        <span>GitHub</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://www.npmjs.com/package/stellar-time"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linejoin="round"></path>
+                            <path
+                                d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                        <span>npm Package</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://github.com/masomh-personal/stellar-time/releases"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                        <span>Releases</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <nav
+            class="stellar-footer-col stellar-accent--sky"
+            aria-label="Author"
+        >
+            <h2 class="stellar-footer-heading">Author</h2>
+            <ul class="stellar-footer-list">
+                <li>
+                    <a
+                        href="https://hamadeh.dev"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M2 12C2 7.29 2 4.93 3.46 3.46C4.93 2 7.29 2 12 2C16.71 2 19.07 2 20.54 3.46C22 4.93 22 7.29 22 12C22 16.71 22 19.07 20.54 20.54C19.07 22 16.71 22 12 22C7.29 22 4.93 22 3.46 20.54C2 19.07 2 16.71 2 12Z"
+                                stroke="currentColor"
+                                stroke-width="2.1"></path>
+                            <path
+                                d="M17 15H12"
+                                stroke="currentColor"
+                                stroke-width="2.1"
+                                stroke-linecap="round"></path>
+                            <path
+                                d="M7 10L7.23 10.2C8.52 11.26 9.16 11.8 9.16 12.5C9.16 13.2 8.52 13.74 7.23 14.8L7 15"
+                                stroke="currentColor"
+                                stroke-width="2.1"
+                                stroke-linecap="round"></path>
+                        </svg>
+                        <span>Portfolio</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://hamadeh.dev/blog"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                        <span>Engineering Blog</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://stellar-ds.hamadeh.dev"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M8.5 8L4.5 12L8.5 16M15.5 8L19.5 12L15.5 16M13.5 5.5L10.5 18.5"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                        <span>stellar-ds</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://github.com/masomh-personal"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <svg
+                            class="stellar-footer-icon"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                            ></path>
+                        </svg>
+                        <span>GitHub Profile</span>
+                        <svg
+                            class="stellar-footer-ext"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.65"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"></path>
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+
+    <div class="stellar-footer-bottom">
+        <div class="stellar-footer-meta">
+            <a
+                href="https://github.com/masomh-personal/stellar-time/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="stellar-footer-version"
+            >
+                {version}
+            </a>
+            <span class="stellar-footer-sep" aria-hidden="true">&middot;</span>
+            <span class="stellar-footer-copy">&copy; {year} stellar-time</span>
+            <span class="stellar-footer-sep" aria-hidden="true">&middot;</span>
+            <a
+                href="https://github.com/masomh-personal/stellar-time/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="stellar-footer-legal-link"
+            >
+                MIT License
+            </a>
+        </div>
+        <a
+            href="https://hamadeh.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="stellar-footer-author-chip"
+        >
+            <span class="stellar-footer-built-by">Built by</span>
+            <span class="stellar-footer-author-name"
+                >hamadeh<span class="stellar-footer-author-tld">.dev</span></span
+            >
+            <svg
+                class="stellar-footer-ext"
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+            >
+                <path
+                    d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"></path>
+            </svg>
+        </a>
+    </div>
+</footer>
+
+<style>
+    .stellar-footer {
+        margin-top: 3rem;
+        padding-top: 2.25rem;
+        border-top: 1px solid var(--sl-color-hairline);
+    }
+
+    .stellar-footer-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem 1.75rem;
+    }
+
+    @media (min-width: 44rem) {
+        .stellar-footer-grid {
+            grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .stellar-footer-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.7rem;
+    }
+
+    .stellar-footer-brand-link {
+        display: inline-flex;
+        text-decoration: none;
+    }
+
+    .stellar-footer-tagline {
+        margin: 0;
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: var(--sl-color-gray-3);
+        max-width: 26ch;
+    }
+
+    .stellar-footer-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.15rem;
+    }
+
+    .stellar-footer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.14rem 0.5rem;
+        border-radius: 0.35rem;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        font-family: var(--sl-font-mono);
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--sl-color-gray-2);
+        line-height: 1.3;
+    }
+
+    .stellar-footer-pill::before {
+        content: "";
+        width: 0.38rem;
+        height: 0.38rem;
+        border-radius: 9999px;
+        background-color: var(--pill-accent, var(--stellar-brand-accent));
+        flex-shrink: 0;
+    }
+
+    .stellar-footer-pill--emerald {
+        --pill-accent: var(--stellar-green);
+    }
+
+    .stellar-footer-pill--sky {
+        --pill-accent: var(--stellar-brand-accent);
+    }
+
+    .stellar-footer-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+    }
+
+    .stellar-footer-heading {
+        margin: 0;
+        font-family: var(--sl-font-mono);
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--card-accent, var(--stellar-brand-accent));
+        line-height: 1.4;
+    }
+
+    .stellar-footer-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.48rem;
+    }
+
+    .stellar-footer-list a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        font-size: 0.85rem;
+        font-weight: 450;
+        color: var(--sl-color-gray-3);
+        text-decoration: none;
+        line-height: 1.4;
+        transition: color 150ms ease;
+    }
+
+    .stellar-footer-icon {
+        flex-shrink: 0;
+        color: color-mix(
+            in srgb,
+            var(--card-accent, var(--stellar-brand-accent)) 72%,
+            var(--sl-color-gray-3)
+        );
+        transition: color 150ms ease;
+    }
+
+    .stellar-footer-list a:hover {
+        color: var(--sl-color-white);
+    }
+
+    .stellar-footer-list a:hover .stellar-footer-icon {
+        color: var(--card-accent, var(--stellar-brand-accent));
+    }
+
+    .stellar-footer-ext {
+        flex-shrink: 0;
+        opacity: 0.7;
+        transition:
+            transform 160ms ease,
+            opacity 160ms ease;
+    }
+
+    .stellar-footer a:hover .stellar-footer-ext {
+        opacity: 1;
+        transform: translate(1.5px, -1.5px);
+    }
+
+    .stellar-footer-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+        margin-top: 2rem;
+        padding-top: 1.15rem;
+        border-top: 1px solid var(--sl-color-hairline-light);
+    }
+
+    .stellar-footer-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.3rem 0.35rem;
+    }
+
+    .stellar-footer-version {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.16rem 0.52rem;
+        border-radius: 9999px;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        font-family: var(--sl-font-mono);
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--sl-color-gray-2);
+        text-decoration: none;
+        line-height: 1.3;
+        transition:
+            color 150ms ease,
+            border-color 150ms ease,
+            background-color 150ms ease;
+    }
+
+    .stellar-footer-version::before {
+        content: "";
+        width: 0.38rem;
+        height: 0.38rem;
+        border-radius: 9999px;
+        background-color: var(--stellar-inline-code-color);
+        flex-shrink: 0;
+    }
+
+    .stellar-footer-version:hover {
+        color: var(--stellar-inline-code-color);
+        border-color: color-mix(
+            in srgb,
+            var(--stellar-inline-code-color) 45%,
+            transparent
+        );
+    }
+
+    .stellar-footer-sep {
+        color: var(--sl-color-gray-4);
+        font-size: 0.8rem;
+    }
+
+    .stellar-footer-copy {
+        font-size: 0.78rem;
+        color: var(--sl-color-gray-3);
+    }
+
+    .stellar-footer-legal-link {
+        font-size: 0.78rem;
+        color: var(--sl-color-gray-3);
+        text-decoration: none;
+        transition: color 150ms ease;
+    }
+
+    .stellar-footer-legal-link:hover {
+        color: var(--sl-color-white);
+    }
+
+    .stellar-footer-author-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.65rem;
+        border-radius: 0.45rem;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        color: var(--sl-color-gray-2);
+        text-decoration: none;
+        font-size: 0.8rem;
+        line-height: 1.25;
+        transition:
+            border-color 150ms ease,
+            background-color 150ms ease,
+            color 150ms ease;
+    }
+
+    .stellar-footer-author-chip:hover {
+        border-color: var(--stellar-toc-active-border);
+        background-color: var(--stellar-surface-hover);
+        color: var(--sl-color-white);
+    }
+
+    .stellar-footer-built-by {
+        font-size: 0.76rem;
+        color: var(--sl-color-gray-3);
+    }
+
+    .stellar-footer-author-name {
+        font-family: var(--font-brand);
+        font-weight: 600;
+        color: var(--sl-color-white);
+    }
+
+    .stellar-footer-author-tld {
+        font-family: var(--sl-font-mono);
+        font-weight: 700;
+        font-size: 0.88em;
+        color: var(--stellar-brand-accent);
+        margin-left: -0.04em;
+    }
+
+    .stellar-footer-list a:focus-visible,
+    .stellar-footer-version:focus-visible,
+    .stellar-footer-legal-link:focus-visible,
+    .stellar-footer-author-chip:focus-visible {
+        outline: 2px solid var(--stellar-brand-accent);
+        outline-offset: 2px;
+        border-radius: 0.35rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .stellar-footer-list a,
+        .stellar-footer-ext,
+        .stellar-footer-author-chip {
+            transition: none;
+        }
+
+        .stellar-footer a:hover .stellar-footer-ext {
+            transform: none;
+        }
+    }
+</style>

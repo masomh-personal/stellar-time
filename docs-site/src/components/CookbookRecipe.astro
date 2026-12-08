@@ -1,0 +1,249 @@
+---
+export interface ApiLink {
+    label: string;
+    href: string;
+}
+
+interface Props {
+    accent: "sky" | "emerald" | "violet" | "amber";
+    subpaths: string[];
+    apiLinks: ApiLink[];
+    useCases: string[];
+}
+
+const { accent, subpaths, apiLinks, useCases } = Astro.props;
+---
+
+<section class:list={["stellar-recipe-card", `stellar-accent--${accent}`]}>
+    <header class="stellar-recipe-header">
+        <div class="stellar-recipe-title-group">
+            <div class="stellar-recipe-heading">
+                <slot name="heading" />
+            </div>
+            <div class="stellar-recipe-subpaths not-content">
+                {
+                    subpaths.map((subpath) => (
+                        <span class="stellar-recipe-subpath">{subpath}</span>
+                    ))
+                }
+            </div>
+        </div>
+        <div class="stellar-recipe-actions not-content">
+            {
+                apiLinks.map((link) => (
+                    <a href={link.href} class="stellar-decision-link">
+                        <span>{link.label}</span>
+                        <svg
+                            class="stellar-decision-arrow"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            />
+                        </svg>
+                    </a>
+                ))
+            }
+        </div>
+    </header>
+    <div class="stellar-recipe-body">
+        <div class="stellar-recipe-summary">
+            <slot name="summary" />
+        </div>
+        <div class="stellar-recipe-uses not-content">
+            <span class="stellar-recipe-uses-label">Best for</span>
+            <ul class="stellar-recipe-tags">
+                {
+                    useCases.map((useCase) => (
+                        <li class="stellar-recipe-tag">{useCase}</li>
+                    ))
+                }
+            </ul>
+        </div>
+        <div class="stellar-recipe-code">
+            <slot />
+        </div>
+    </div>
+</section>
+
+<style>
+    .stellar-recipe-card {
+        position: relative;
+        overflow: hidden;
+        margin-block: 1.15rem 1.5rem !important;
+        background-color: var(--stellar-surface);
+        border: 1px solid var(--sl-color-hairline);
+        border-radius: 0.75rem;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.06),
+            0 2px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    :global(:root[data-theme="light"]) .stellar-recipe-card {
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            0 1px 4px rgba(24, 25, 29, 0.07);
+    }
+
+    .stellar-recipe-card::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        left: 0;
+        width: 3px;
+        background-color: var(--card-accent);
+        opacity: 0.85;
+    }
+
+    .stellar-recipe-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 0.95rem 1.25rem 0.9rem 1.4rem;
+        background-color: var(--stellar-table-head-bg);
+        border-bottom: 1px solid var(--sl-color-hairline-light);
+        margin: 0 !important;
+    }
+
+    @media (min-width: 44rem) {
+        .stellar-recipe-header {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+    }
+
+    .stellar-recipe-title-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem 0.65rem;
+        min-width: 0;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-heading {
+        display: inline-flex;
+        align-items: center;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-heading :global(.sl-heading-wrapper.level-h3) {
+        display: inline-flex;
+        align-items: center;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-heading :global(.sl-anchor-link) {
+        display: none;
+    }
+
+    .stellar-recipe-heading :global(h3) {
+        margin: 0 !important;
+        padding: 0 !important;
+        font-family: var(--sl-font-mono);
+        font-size: 1.08rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--sl-color-white);
+        line-height: 1.2;
+    }
+
+    .stellar-recipe-subpaths {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        flex-shrink: 0;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+        padding: 1.05rem 1.25rem 1.2rem 1.4rem;
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-summary {
+        margin: 0 !important;
+    }
+
+    .stellar-recipe-summary :global(p) {
+        margin: 0 !important;
+        font-size: 0.93rem;
+        line-height: 1.58;
+        color: var(--sl-color-gray-2);
+    }
+
+    .stellar-recipe-uses {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem 0.6rem;
+    }
+
+    .stellar-recipe-uses-label {
+        font-family: var(--sl-font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--card-accent);
+        flex-shrink: 0;
+    }
+
+    .stellar-recipe-tags {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.38rem;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .stellar-recipe-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.18rem 0.55rem;
+        border-radius: 9999px;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-table-head-bg);
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--sl-color-gray-2);
+        line-height: 1.35;
+    }
+
+    .stellar-recipe-code {
+        margin: 0 !important;
+        min-width: 0;
+    }
+
+    .stellar-recipe-code > :global(*:first-child) {
+        margin-top: 0 !important;
+    }
+
+    .stellar-recipe-code :global(.expressive-code) {
+        margin: 0 !important;
+    }
+</style>

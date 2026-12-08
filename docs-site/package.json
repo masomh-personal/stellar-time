@@ -1,0 +1,25 @@
+{
+    "name": "stellar-time-docs",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "clean": "rm -rf .astro dist src/content/docs/api node_modules/.vite",
+        "dev": "bun run clean && astro dev",
+        "build": "bun run clean && astro build",
+        "preview": "bun run build && astro preview"
+    },
+    "dependencies": {
+        "@astrojs/starlight": "^0.43.2",
+        "@fontsource-variable/jetbrains-mono": "^5.2.5",
+        "@fontsource-variable/outfit": "^5.2.5",
+        "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
+        "astro": "^7.4.14"
+    },
+    "devDependencies": {
+        "starlight-typedoc": "^0.23.3",
+        "temporal-polyfill": "^1.0.9",
+        "typedoc": "^0.28.20",
+        "typescript": "^5.9.3"
+    }
+}

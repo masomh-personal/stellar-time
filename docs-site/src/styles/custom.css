@@ -1,0 +1,16 @@
+/* ============================================
+   stellar-time Docs Stylesheet Entrypoint
+   Ordered cascade: fonts -> tokens -> typography -> primitives ->
+   chrome -> markdown -> tables -> api -> pages.
+   Component-only styles live in colocated Astro <style> blocks.
+   ============================================ */
+
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./typography.css";
+@import "./primitives.css";
+@import "./chrome.css";
+@import "./markdown.css";
+@import "./tables.css";
+@import "./api.css";
+@import "./pages.css";

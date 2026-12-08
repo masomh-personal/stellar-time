@@ -1,0 +1,37 @@
+---
+title: "timezone: Global Meeting & DST Inspector"
+description: Validate IANA zones, convert instants across zones, compare offsets, and inspect DST transitions.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/timezone.ts?raw";
+
+## The Problem
+
+Scheduling across global teams requires validating untrusted IANA zone IDs, computing exact offsets at a specific instant (not just "today"), checking whether a zone is in DST, and locating upcoming spring-forward or fall-back transitions. `stellar-time/timezone` exposes all of these on top of native `Temporal.ZonedDateTime`.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/timezone.ts" />
+
+## Expected Output
+
+```text title="Output"
+Valid Europe/London: true
+Valid Mars/Olympus: false
+New York: 2026-06-15T12:00:00 EDT (-04:00)
+Tokyo: 2026-06-16T01:00:00 (+09:00)
+NY in DST: true, Tokyo in DST: false
+Tokyo ahead of NY by: 13 hours
+Next NY DST transition: 2026-11-01T01:00:00-05:00[America/New_York]
+```
+
+## Walkthrough & Tradeoffs
+
+- **Instant-exact comparisons (`compareTimeZones`):** Evaluates offset differences at the exact `at` instant (e.g., `+46800` seconds = 13 hours in June vs. 14 hours in January).
+- **Accurate `isDST`:** Compares `zdt.offsetNanoseconds` against the zone's standard offset across surrounding transitions — handling northern/southern hemisphere zones, 30-minute shifts (`Australia/Lord_Howe`), and non-DST zones (`Asia/Tokyo`, `UTC`).
+
+<Aside type="tip" title="DST-Safe Recurring Schedules">
+    To schedule repeating meetings that preserve wall-clock time across DST
+    transitions, see [recurrence](/examples/recurrence/).
+</Aside>

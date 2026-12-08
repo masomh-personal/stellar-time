@@ -1,0 +1,22 @@
+---
+import { splitBigO } from "../utils/bigo.mjs";
+
+interface Props {
+    text: string;
+}
+
+const { text } = Astro.props;
+const tokens = splitBigO(text);
+---
+
+{
+    tokens.map((token) =>
+        token.tier ? (
+            <span class:list={["stellar-bigo", `stellar-bigo--${token.tier}`]}>
+                {token.value}
+            </span>
+        ) : (
+            token.value
+        )
+    )
+}

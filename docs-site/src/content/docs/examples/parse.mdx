@@ -1,0 +1,36 @@
+---
+title: "parse: Strict Pattern & RFC 9557 Parsing"
+description: Parse custom date/time strings strictly without silent rollover, plus RFC 9557 helpers.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/parse.ts?raw";
+
+## The Problem
+
+Legacy `new Date("2026-02-30")` silently rolls over to March 2, and permissive parsers accept trailing junk or ambiguous 12-hour times. `stellar-time/parse` anchors patterns start-to-end, rejects impossible calendar dates with `RangeError`, and wraps RFC 9557 parsing for `ZonedDateTime` and `Instant`.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/parse.ts" />
+
+## Expected Output
+
+```text title="Output"
+PlainDate: 2026-06-15
+PlainTime: 14:45:00
+PlainDateTime: 2026-06-15T14:45:00
+ZonedDateTime: America/New_York (-04:00)
+Instant: 2026-06-15T18:45:00Z
+Invalid date rejected: RangeError
+```
+
+## Walkthrough & Tradeoffs
+
+- **Zero silent rollover:** `parsePlainDate("2026-02-30", "YYYY-MM-DD")` throws `RangeError` rather than shifting into March.
+- **Ambiguity protection:** Using 12-hour `hh` without `A`/`a`, or combining `HH` and `hh` in the same pattern, throws `RangeError`.
+- **Explicit DST/offset policies:** `parseZonedDateTime` exposes RFC 9557 `offset` (`"reject" | "use" | "prefer" | "ignore"`) and `disambiguation` options directly.
+
+<Aside type="note" title="Two-Digit Years">
+When using `YY`, pass `{ twoDigitYearBase: 1900 }` (default `2000`) to control century resolution explicitly.
+</Aside>

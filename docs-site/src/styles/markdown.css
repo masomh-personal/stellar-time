@@ -1,0 +1,297 @@
+/* ============================================
+   Markdown Content: Code Blocks, Tabs, Asides, & Default Tables
+   ============================================ */
+
+/* Code blocks — Tailwind v4 inspired double-bezel frame & clean copy button */
+.expressive-code {
+    --ec-brdCol: var(--stellar-code-border);
+    --ec-brdRad: 0.5rem;
+    --ec-frm-frameBoxShdCssVal: none;
+    --ec-frm-edBg: var(--stellar-code-bg);
+    --ec-frm-trmBg: var(--stellar-code-bg);
+}
+
+.expressive-code .frame {
+    background-color: var(--stellar-code-frame-bg) !important;
+    border: 1px solid var(--sl-color-hairline) !important;
+    border-radius: 0.75rem !important;
+    padding: 0.35rem !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2) !important;
+}
+
+:root[data-theme="light"] .expressive-code .frame {
+    box-shadow: 0 2px 10px rgba(24, 25, 29, 0.06) !important;
+}
+
+.expressive-code .frame .header {
+    background: transparent !important;
+    border: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 0.25rem 2.5rem 0.45rem 0.65rem !important;
+    min-height: 2rem;
+}
+
+.expressive-code .frame:not(.has-title):not(.is-terminal) .header {
+    display: none !important;
+}
+
+.expressive-code .frame .header::before,
+.expressive-code .frame .header::after,
+.expressive-code .frame.is-terminal .header::before,
+.expressive-code .frame.is-terminal .header::after {
+    display: none !important;
+    content: none !important;
+}
+
+.expressive-code .frame .header .title {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-family: var(--sl-font);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    text-align: left;
+}
+
+.expressive-code .frame .header .title::after {
+    display: none !important;
+}
+
+.expressive-code .frame pre {
+    background-color: var(--stellar-code-bg) !important;
+    border: 1px solid var(--stellar-code-border) !important;
+    border-radius: 0.5rem !important;
+}
+
+.expressive-code .copy {
+    inset-block-start: 0.72rem !important;
+    inset-inline-end: 0.72rem !important;
+}
+
+.expressive-code .frame.has-title .copy,
+.expressive-code .frame.is-terminal .copy {
+    inset-block-start: 0.38rem !important;
+    inset-inline-end: 0.45rem !important;
+}
+
+.expressive-code .copy button {
+    opacity: 0.62 !important;
+    width: 1.9rem !important;
+    height: 1.9rem !important;
+    border-radius: 0.4rem !important;
+    background: transparent !important;
+    color: var(--sl-color-gray-2) !important;
+    transition:
+        opacity 150ms ease,
+        background-color 150ms ease,
+        color 150ms ease !important;
+}
+
+.expressive-code .copy button::before {
+    border-color: transparent !important;
+}
+
+.expressive-code .copy button:hover,
+.expressive-code .copy button:focus-visible {
+    opacity: 1 !important;
+    background-color: var(--stellar-toc-hover-bg) !important;
+    color: var(--sl-color-white) !important;
+}
+
+.expressive-code .copy button:hover::before,
+.expressive-code .copy button:focus-visible::before {
+    border-color: var(--stellar-toc-hover-border) !important;
+}
+
+/* Underline-style package manager Tabs (Tailwind v4 inspired) */
+starlight-tabs [role="tablist"] {
+    border-bottom: 1px solid var(--sl-color-hairline);
+    gap: 0.25rem;
+}
+
+starlight-tabs [role="tab"] {
+    font-family: var(--sl-font-mono);
+    font-size: 0.94rem;
+    font-weight: 600;
+    padding: 0.5rem 0.85rem;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    color: var(--sl-color-gray-3);
+    transition:
+        color 150ms ease,
+        border-color 150ms ease;
+}
+
+starlight-tabs [role="tab"]:hover:not([aria-selected="true"]) {
+    color: var(--sl-color-white);
+    border-bottom-color: var(--stellar-tree-rail-hover);
+}
+
+starlight-tabs [role="tab"][aria-selected="true"] {
+    color: var(--stellar-brand-accent);
+    border-bottom-color: var(--stellar-brand-accent);
+}
+
+/* Starlight Aside Callouts (Solid Surface System) */
+.starlight-aside {
+    position: relative;
+    overflow: hidden;
+    padding: 1rem 1.2rem 1rem 1.35rem;
+    border: 1px solid
+        color-mix(
+            in srgb,
+            var(--aside-accent, var(--stellar-brand-accent)) 30%,
+            transparent
+        );
+    border-inline-start: 0;
+    border-radius: 0.75rem;
+    background-color: color-mix(
+        in srgb,
+        var(--aside-accent, var(--stellar-brand-accent)) 10%,
+        var(--stellar-surface)
+    );
+    color: var(--sl-color-gray-1);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] .starlight-aside {
+    background-color: color-mix(
+        in srgb,
+        var(--aside-accent, var(--stellar-brand-accent)) 7%,
+        #ffffff
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 4px rgba(24, 25, 29, 0.06);
+}
+
+.starlight-aside::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 3px;
+    background-color: var(--aside-accent, var(--stellar-brand-accent));
+    opacity: 0.9;
+}
+
+.starlight-aside--note {
+    --aside-accent: var(--stellar-brand-accent);
+}
+
+.starlight-aside--tip {
+    --aside-accent: var(--stellar-green);
+}
+
+.starlight-aside--caution {
+    --aside-accent: var(--stellar-inline-code-color);
+}
+
+.starlight-aside--danger {
+    --aside-accent: #f87171;
+}
+
+:root[data-theme="light"] .starlight-aside--danger {
+    --aside-accent: #b91c1c;
+}
+
+.starlight-aside__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--aside-accent, var(--stellar-brand-accent));
+}
+
+.starlight-aside__icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--aside-accent, var(--stellar-brand-accent));
+}
+
+.starlight-aside__content {
+    margin-top: 0.45rem;
+    font-size: 0.9rem;
+    line-height: 1.58;
+    color: var(--sl-color-gray-2);
+}
+
+.starlight-aside__content p {
+    margin: 0;
+}
+
+/* Responsive, Readable Tables (site-wide markdown default) */
+.sl-markdown-content table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-collapse: collapse;
+    border-spacing: 0;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.65rem;
+    background-color: var(--stellar-table-bg);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 50rem) {
+    .sl-markdown-content table {
+        display: table;
+        border-collapse: separate;
+        overflow: hidden;
+    }
+}
+
+.sl-markdown-content th {
+    background-color: var(--stellar-table-head-bg);
+    color: var(--sl-color-white);
+    font-family: var(--font-heading);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.sl-markdown-content td {
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+    vertical-align: middle;
+    line-height: 1.45;
+}
+
+.sl-markdown-content td:last-child,
+.sl-markdown-content th:last-child {
+    white-space: nowrap;
+}
+
+.sl-markdown-content tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.sl-markdown-content tbody tr:hover td {
+    background-color: var(--stellar-table-row-hover);
+}
+
+.sl-markdown-content td[align="right"],
+.sl-markdown-content th[align="right"] {
+    white-space: nowrap;
+}
+
+.sl-markdown-content td code {
+    white-space: nowrap;
+    font-size: 0.84em;
+}

@@ -1,0 +1,97 @@
+---
+import rootPkg from "../../../package.json";
+import BrandWordmark from "./BrandWordmark.astro";
+
+const href = Astro.locals.starlightRoute?.siteTitleHref ?? "/";
+const version = `v${rootPkg.version}`;
+---
+
+<div class="stellar-header-brand">
+    <a href={href} class="stellar-logo-link" aria-label="stellar-time Home">
+        <BrandWordmark size="header" />
+    </a>
+    <a
+        href="https://github.com/masomh-personal/stellar-time/releases"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="stellar-header-version"
+        title={`stellar-time ${version} release notes`}
+    >
+        {version}
+    </a>
+</div>
+
+<style>
+    .stellar-header-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.12rem;
+    }
+
+    .stellar-logo-link {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.5rem;
+        margin-left: -0.5rem;
+        border-radius: 0.5rem;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition:
+            background-color 180ms ease,
+            border-color 180ms ease,
+            transform 180ms ease;
+    }
+
+    .stellar-logo-link:hover {
+        background-color: var(--stellar-brand-hover-bg);
+        border-color: var(--stellar-brand-hover-border);
+    }
+
+    .stellar-logo-link:active {
+        transform: scale(0.98);
+    }
+
+    .stellar-logo-link:hover :global(.stellar-brand-icon) {
+        transform: scale(1.06);
+    }
+
+    .stellar-header-version {
+        display: none;
+        align-items: center;
+        padding: 0.14rem 0.48rem;
+        border-radius: 9999px;
+        border: 1px solid var(--sl-color-hairline);
+        background-color: var(--stellar-surface);
+        font-family: var(--sl-font-mono);
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--sl-color-gray-3);
+        line-height: 1.3;
+        text-decoration: none;
+        transition:
+            color 150ms ease,
+            border-color 150ms ease,
+            background-color 150ms ease;
+    }
+
+    @media (min-width: 30rem) {
+        .stellar-header-version {
+            display: inline-flex;
+        }
+    }
+
+    .stellar-header-version:hover {
+        color: var(--stellar-brand-accent);
+        border-color: var(--stellar-toc-active-border);
+        background-color: var(--stellar-toc-active-bg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .stellar-logo-link,
+        .stellar-logo-link:hover :global(.stellar-brand-icon),
+        .stellar-header-version {
+            transition: none;
+            transform: none;
+        }
+    }
+</style>

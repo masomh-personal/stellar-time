@@ -1,0 +1,345 @@
+/* ============================================
+   Shared Data Tables: Complexity, Benchmarks, Contract, & Testing
+   Used by ComplexityTable.astro, BenchmarkTable.astro, and MDX guides
+   ============================================ */
+
+.stellar-complexity-frame {
+    margin-block: 1.25rem 2rem;
+    background-color: var(--stellar-surface);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 2px 12px rgba(0, 0, 0, 0.24);
+}
+
+:root[data-theme="light"] .stellar-complexity-frame {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 4px rgba(24, 25, 29, 0.07);
+}
+
+.stellar-complexity-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.stellar-complexity-table {
+    width: 100%;
+    min-width: 42rem;
+    border-collapse: collapse;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.stellar-complexity-table thead th {
+    background-color: var(--stellar-table-head-bg);
+    color: var(--sl-color-gray-2);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+    padding: 0.78rem 0.95rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.stellar-complexity-group th {
+    padding: 0.52rem 0.95rem;
+    background-color: color-mix(
+        in srgb,
+        var(--card-accent) 7%,
+        var(--sl-color-bg)
+    );
+    color: var(--card-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    border-top: 1px solid var(--sl-color-hairline);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.stellar-complexity-table tbody tr.stellar-complexity-group:first-child th {
+    border-top: 0;
+}
+
+.stellar-complexity-group-dot {
+    display: inline-block;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 9999px;
+    background-color: var(--card-accent);
+    margin-right: 0.5rem;
+    vertical-align: 0.06em;
+}
+
+.stellar-complexity-row td {
+    padding: 0.72rem 0.95rem;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+    vertical-align: top;
+    transition: background-color 140ms ease;
+}
+
+.stellar-complexity-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.stellar-complexity-row:hover td {
+    background-color: var(--stellar-surface-hover);
+}
+
+.stellar-cx-name-cell {
+    white-space: nowrap;
+    width: 24%;
+}
+
+.stellar-cx-name-link {
+    display: inline-block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration: none;
+    padding-top: 0.12rem;
+    transition: color 150ms ease;
+}
+
+.stellar-cx-name-link:hover {
+    color: var(--card-accent);
+}
+
+.stellar-cx-name-link:focus-visible {
+    outline: 2px solid var(--card-accent);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+}
+
+.stellar-cx-member {
+    display: inline-block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    padding-top: 0.1rem;
+}
+
+.stellar-cx-desc {
+    font-size: 0.87rem;
+    color: var(--sl-color-gray-2);
+    line-height: 1.5;
+    white-space: normal !important;
+}
+
+/* Benchmark tables (reusing ComplexityTable frame & tokens) */
+.stellar-bench-table {
+    min-width: 34rem;
+}
+
+.stellar-bench-table .stellar-complexity-row td {
+    vertical-align: middle;
+}
+
+.stellar-bench-table th.stellar-bench-num,
+.stellar-bench-table td.stellar-bench-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.stellar-bench-name-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.14rem;
+}
+
+.stellar-bench-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.14rem;
+}
+
+.stellar-bench-time {
+    font-family: var(--font-brand);
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.stellar-bench-time--best {
+    font-weight: 700;
+    color: var(--sl-color-white);
+}
+
+.stellar-bench-metric .stellar-cx-methods {
+    font-family: var(--font-brand);
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.stellar-bench-table .stellar-cx-badge {
+    font-family: var(--font-brand);
+    font-size: 0.86rem;
+    font-weight: 700;
+    padding: 0.12rem 0.52rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.stellar-bench-row--baseline .stellar-cx-member,
+.stellar-bench-row--baseline .stellar-bench-time {
+    color: var(--sl-color-gray-3);
+}
+
+.stellar-bench-baseline {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.48rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--sl-color-hairline);
+    background-color: var(--stellar-table-head-bg);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    line-height: 1.3;
+}
+
+.stellar-bench-footer {
+    justify-content: space-between;
+}
+
+.stellar-cx-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.stellar-cx-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.22rem;
+}
+
+.stellar-cx-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.48rem;
+    border-radius: 0.35rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.77rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.stellar-cx-badge--fast {
+    color: var(--stellar-green);
+    background-color: color-mix(in srgb, var(--stellar-green) 12%, transparent);
+    border-color: color-mix(in srgb, var(--stellar-green) 28%, transparent);
+}
+
+.stellar-cx-badge--log {
+    color: var(--stellar-brand-accent);
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-brand-accent) 12%,
+        transparent
+    );
+    border-color: color-mix(
+        in srgb,
+        var(--stellar-brand-accent) 28%,
+        transparent
+    );
+}
+
+.stellar-cx-badge--param {
+    color: var(--stellar-violet);
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-violet) 12%,
+        transparent
+    );
+    border-color: color-mix(in srgb, var(--stellar-violet) 28%, transparent);
+}
+
+.stellar-cx-badge--linear {
+    color: var(--stellar-inline-code-color);
+    background-color: color-mix(
+        in srgb,
+        var(--stellar-inline-code-color) 11%,
+        transparent
+    );
+    border-color: color-mix(
+        in srgb,
+        var(--stellar-inline-code-color) 26%,
+        transparent
+    );
+}
+
+.stellar-cx-methods {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 450;
+    color: var(--sl-color-gray-3);
+    line-height: 1.35;
+}
+
+.stellar-cx-none {
+    display: inline-block;
+    padding-top: 0.14rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.85rem;
+    color: var(--sl-color-gray-4);
+}
+
+.stellar-complexity-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 1.2rem;
+    padding: 0.78rem 1rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    background-color: var(--stellar-table-head-bg);
+    font-size: 0.77rem;
+    color: var(--sl-color-gray-3);
+    line-height: 1.4;
+}
+
+.stellar-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.stellar-legend-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.3rem;
+    padding: 0.06rem 0.34rem;
+    border-radius: 0.28rem;
+    border: 1px solid var(--sl-color-hairline);
+    background-color: var(--stellar-surface);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stellar-complexity-row td,
+    .stellar-cx-name-link {
+        transition: none;
+    }
+}
