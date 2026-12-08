@@ -71,6 +71,10 @@
         "./interop": {
             "types": "./dist/interop.d.ts",
             "import": "./dist/interop.js"
+        },
+        "./interval": {
+            "types": "./dist/interval.d.ts",
+            "import": "./dist/interval.js"
         }
     },
     "scripts": {
