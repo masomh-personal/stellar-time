@@ -130,3 +130,20 @@ export {
     type NthWeekday,
     type WorkingHours,
 } from "./business.js";
+export {
+    createRecurrenceRule,
+    nextOccurrence,
+    occurrences,
+    occurrencesBetween,
+    parseRRule,
+    previousOccurrence,
+    toRRule,
+    type NthWeekdaySelector,
+    type OccurrenceBoundaryOptions,
+    type ParseRRuleOptions,
+    type RecurrenceDisambiguation,
+    type RecurrenceFrequency,
+    type RecurrenceNth,
+    type RecurrenceRule,
+    type RecurrenceRuleOptions,
+} from "./recurrence.js";

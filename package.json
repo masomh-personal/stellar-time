@@ -79,6 +79,10 @@
         "./business": {
             "types": "./dist/business.d.ts",
             "import": "./dist/business.js"
+        },
+        "./recurrence": {
+            "types": "./dist/recurrence.d.ts",
+            "import": "./dist/recurrence.js"
         }
     },
     "scripts": {
