@@ -49,6 +49,9 @@ jobs:
             - name: Subpath bundle-size check
               run: node scripts/check-size.mjs
 
+            - name: Verify documentation examples
+              run: bun run docs:verify-examples
+
     smoke-node:
         runs-on: ubuntu-24.04
         strategy:

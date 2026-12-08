@@ -95,7 +95,8 @@
         "smoke:node": "node scripts/smoke-node.mjs",
         "smoke:node:polyfill": "node --import temporal-polyfill/global scripts/smoke-node.mjs",
         "check:size": "node scripts/check-size.mjs",
-        "check": "bun run format:check && bun run lint && bun run typecheck && bun run build && bun run test && bun run smoke:node && bun run smoke:node:polyfill && bun run check:size"
+        "docs:verify-examples": "node scripts/verify-docs-examples.mjs",
+        "check": "bun run format:check && bun run lint && bun run typecheck && bun run build && bun run test && bun run smoke:node && bun run smoke:node:polyfill && bun run check:size && bun run docs:verify-examples"
     },
     "dependencies": {},
     "devDependencies": {

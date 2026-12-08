@@ -117,7 +117,7 @@ All exports are also available from the root entry `stellar-time`.
 
 ```bash
 bun install
-bun run check       # format:check, lint, typecheck, build, test, smoke:node, smoke:node:polyfill, check:size
+bun run check       # format:check, lint, typecheck, build, test, smoke:node, smoke:node:polyfill, check:size, docs:verify-examples
 npx --yes publint   # validate package.json exports and types
 ```
 
