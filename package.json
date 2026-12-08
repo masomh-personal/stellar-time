@@ -19,7 +19,15 @@
         "typescript",
         "zero-dependency"
     ],
+    "homepage": "https://github.com/masomh-personal/stellar-time#readme",
+    "bugs": {
+        "url": "https://github.com/masomh-personal/stellar-time/issues"
+    },
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/masomh-personal/stellar-time.git"
+    },
     "files": [
         "dist",
         "README.md",
