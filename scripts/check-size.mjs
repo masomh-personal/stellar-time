@@ -14,6 +14,7 @@ const BUDGETS = [
     { file: "dist/relative.js", maxGzipBytes: 3072 },
     { file: "dist/interval.js", maxGzipBytes: 6144 },
     { file: "dist/business.js", maxGzipBytes: 5120 },
+    { file: "dist/recurrence.js", maxGzipBytes: 6144 },
     { file: "dist/index.js", maxGzipBytes: 1024 },
 ];
 

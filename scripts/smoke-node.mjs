@@ -10,6 +10,7 @@ import * as relative from "../dist/relative.js";
 import * as interop from "../dist/interop.js";
 import * as interval from "../dist/interval.js";
 import * as business from "../dist/business.js";
+import * as recurrence from "../dist/recurrence.js";
 
 const subpaths = {
     probe,
@@ -22,6 +23,7 @@ const subpaths = {
     interop,
     interval,
     business,
+    recurrence,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -163,6 +165,13 @@ assert.strictEqual(
     "2026-07-06"
 );
 
+const rrule = recurrence.parseRRule(
+    "FREQ=MONTHLY;BYDAY=3TU;COUNT=3",
+    Temporal.ZonedDateTime.from("2026-01-01T09:00[America/New_York]")
+);
+assert.strictEqual([...recurrence.occurrences(rrule)].length, 3);
+assert.strictEqual(recurrence.toRRule(rrule), "FREQ=MONTHLY;BYDAY=3TU;COUNT=3");
+
 console.log(
-    `Node ESM smoke test passed on Node ${process.version} (all 10 subpaths + root barrel verified).`
+    `Node ESM smoke test passed on Node ${process.version} (all 11 subpaths + root barrel verified).`
 );
