@@ -126,4 +126,61 @@ describe("relative", () => {
             "2:30:05"
         );
     });
+
+    test("formatDuration falls back cleanly when Intl.DurationFormat is unavailable", () => {
+        const intlObj = Intl as unknown as { DurationFormat?: unknown };
+        const original = intlObj.DurationFormat;
+        intlObj.DurationFormat = undefined;
+        try {
+            const dur = Temporal.Duration.from({
+                hours: 2,
+                minutes: 30,
+                seconds: 5,
+            });
+            expect(
+                formatDuration(dur, { locale: "en-US", style: "long" })
+            ).toBe("2 hours, 30 minutes, 5 seconds");
+            expect(
+                formatDuration(dur, { locale: "en-US", style: "short" })
+            ).toBe("2 hr, 30 min, 5 sec");
+            expect(
+                formatDuration(dur, { locale: "en-US", style: "narrow" })
+            ).toBe("2h 30m 5s");
+            expect(
+                formatDuration(dur, { locale: "en-US", style: "digital" })
+            ).toBe("2:30:05");
+
+            const neg = Temporal.Duration.from({ hours: -1, minutes: -5 });
+            expect(
+                formatDuration(neg, { locale: "en-US", style: "short" })
+            ).toBe("-1 hr, 5 min");
+            expect(
+                formatDuration(neg, { locale: "en-US", style: "digital" })
+            ).toBe("-1:05:00");
+
+            const withDaysAndSubsec = Temporal.Duration.from({
+                days: 2,
+                hours: 3,
+                minutes: 4,
+                seconds: 5,
+                milliseconds: 250,
+            });
+            expect(
+                formatDuration(withDaysAndSubsec, {
+                    locale: "en-US",
+                    style: "digital",
+                })
+            ).toBe("2 days, 3:04:05.25");
+
+            const zero = Temporal.Duration.from({ seconds: 0 });
+            expect(
+                formatDuration(zero, { locale: "en-US", style: "long" })
+            ).toBe("0 seconds");
+            expect(
+                formatDuration(zero, { locale: "en-US", style: "digital" })
+            ).toBe("0:00:00");
+        } finally {
+            intlObj.DurationFormat = original;
+        }
+    });
 });

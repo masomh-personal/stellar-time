@@ -110,7 +110,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - Supports `locale`, `style` (`"long" | "short" | "narrow"`), `numeric` (`"always" | "auto"`), and optional explicit `unit` (`"year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second"`).
     - Auto-unit selection picks the largest human-readable unit based on elapsed seconds (for instants/zoned/date-time) or calendar days (for `PlainDate`).
 - `formatDuration(duration: Temporal.Duration, options?: DurationFormatOptions): string`
-    - Wraps `Intl.DurationFormat` (bounded cache, max 64 entries) with `locale` and `style` (`"long" | "short" | "narrow" | "digital"`).
+    - Wraps `Intl.DurationFormat` (bounded cache, max 64 entries) with `locale` and `style` (`"long" | "short" | "narrow" | "digital"`), falling back to `Intl.NumberFormat` + `Intl.ListFormat` on runtimes without `Intl.DurationFormat` (e.g., Node 22).
 
 ### 3.8 `stellar-time/interop`
 

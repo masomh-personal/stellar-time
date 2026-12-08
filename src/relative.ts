@@ -127,6 +127,77 @@ type DurationFormatConstructor = new (
 
 const durationFormatCache = new Map<string, DurationFormatterLike>();
 
+const DURATION_UNITS = [
+    "year",
+    "month",
+    "week",
+    "day",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+    "microsecond",
+    "nanosecond",
+] as const;
+
+function createFallbackDurationFormatter(
+    locale: string,
+    style: DurationFormatStyle
+): DurationFormatterLike {
+    const listFormat = new Intl.ListFormat(locale, {
+        style: style === "digital" ? "short" : style,
+        type: "unit",
+    });
+    const unitDisplay = style === "digital" ? "short" : style;
+    const fmtUnit = (value: number, unit: (typeof DURATION_UNITS)[number]) =>
+        new Intl.NumberFormat(locale, {
+            style: "unit",
+            unit,
+            unitDisplay,
+        }).format(value);
+
+    return {
+        format(duration: Temporal.Duration): string {
+            const parts: string[] = [];
+            let signed = false;
+            const limit = style === "digital" ? 4 : DURATION_UNITS.length;
+            for (let i = 0; i < limit; i++) {
+                const unit = DURATION_UNITS[i]!;
+                const raw = duration[`${unit}s`];
+                if (raw !== 0) {
+                    parts.push(fmtUnit(signed ? Math.abs(raw) : raw, unit));
+                    signed = true;
+                }
+            }
+            if (style === "digital") {
+                const twoDigit = new Intl.NumberFormat(locale, {
+                    minimumIntegerDigits: 2,
+                    useGrouping: false,
+                });
+                const h = new Intl.NumberFormat(locale, {
+                    useGrouping: false,
+                }).format(Math.abs(duration.hours));
+                const m = twoDigit.format(Math.abs(duration.minutes));
+                const s = twoDigit.format(Math.abs(duration.seconds));
+                const sub =
+                    Math.abs(duration.milliseconds) * 1e6 +
+                    Math.abs(duration.microseconds) * 1e3 +
+                    Math.abs(duration.nanoseconds);
+                const frac =
+                    sub > 0
+                        ? `.${String(sub).padStart(9, "0").replace(/0+$/, "")}`
+                        : "";
+                const prefix = !signed && duration.sign < 0 ? "-" : "";
+                parts.push(`${prefix}${h}:${m}:${s}${frac}`);
+                return listFormat.format(parts);
+            }
+            return parts.length === 0
+                ? fmtUnit(0, "second")
+                : listFormat.format(parts);
+        },
+    };
+}
+
 function computeDeltaSeconds(
     target: RelativeTimeTarget,
     now: RelativeTimeTarget | undefined
@@ -288,7 +359,9 @@ export function formatRelative(
 
 /**
  * Formats a `Temporal.Duration` into a localized human-readable string using
- * `Intl.DurationFormat`.
+ * `Intl.DurationFormat`, with a zero-dependency `Intl.NumberFormat` /
+ * `Intl.ListFormat` fallback on runtimes where `Intl.DurationFormat` is unavailable
+ * (such as Node 22).
  *
  * @param duration - A `Temporal.Duration` instance.
  * @param options - Optional `locale` (default `"en-US"`) and `style` (`"long" | "short" | "narrow" | "digital"`, default `"long"`).
@@ -325,17 +398,12 @@ export function formatDuration(
     const DurationFormatCtor = (
         Intl as unknown as { DurationFormat?: DurationFormatConstructor }
     ).DurationFormat;
-    if (typeof DurationFormatCtor !== "function") {
-        throw new Error(
-            "Intl.DurationFormat is not available in this runtime."
-        );
-    }
-
-    const cacheKey = `${locale}|${style}`;
-    const formatter = getOrCreateCached(
-        durationFormatCache,
-        cacheKey,
-        () => new DurationFormatCtor(locale, { style })
+    const hasNative = typeof DurationFormatCtor === "function";
+    const cacheKey = `${hasNative ? "native" : "fallback"}|${locale}|${style}`;
+    const formatter = getOrCreateCached(durationFormatCache, cacheKey, () =>
+        hasNative
+            ? new DurationFormatCtor(locale, { style })
+            : createFallbackDurationFormatter(locale, style)
     );
 
     return formatter.format(duration);
