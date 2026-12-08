@@ -8,6 +8,7 @@ import * as formatMod from "../dist/format.js";
 import * as parse from "../dist/parse.js";
 import * as relative from "../dist/relative.js";
 import * as interop from "../dist/interop.js";
+import * as interval from "../dist/interval.js";
 
 const subpaths = {
     probe,
@@ -18,6 +19,7 @@ const subpaths = {
     parse,
     relative,
     interop,
+    interval,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -128,6 +130,21 @@ assert.strictEqual(
     "2 hr, 30 min"
 );
 
+const dr1 = interval.dateRange(d1, d2);
+const dr2 = interval.dateRange(
+    Temporal.PlainDate.from("2026-06-21"),
+    Temporal.PlainDate.from("2026-06-25")
+);
+assert.strictEqual(interval.abuts(dr1, dr2), true);
+assert.strictEqual(interval.merge([dr2, dr1]).length, 1);
+assert.strictEqual(
+    interval.contains(dr1, Temporal.PlainDate.from("2026-06-18")),
+    true
+);
+const slot = interval.instantInterval(inst, later);
+assert.strictEqual(interval.splitBy(slot, { hours: 1 }).length, 3);
+assert.strictEqual([...interval.eachHour(slot)].length, 3);
+
 console.log(
-    `Node ESM smoke test passed on Node ${process.version} (all 8 subpaths + root barrel verified).`
+    `Node ESM smoke test passed on Node ${process.version} (all 9 subpaths + root barrel verified).`
 );
