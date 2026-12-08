@@ -27,13 +27,14 @@ html {
 :root {
     --sl-content-width: 58rem;
     --sl-sidebar-width: 17rem;
-    --sl-font:
-        "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+    --sl-font: "Baloo 2", ui-sans-serif, system-ui, sans-serif;
     --sl-font-mono:
-        "JetBrains Mono Variable", ui-monospace, SFMono-Regular, "SF Mono",
-        Menlo, Consolas, monospace;
-    --font-heading: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-brand: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+        "Hasklig", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+        monospace;
+    --font-heading:
+        "Baloo 2 Digits", "Space Grotesk Variable", ui-sans-serif, system-ui,
+        sans-serif;
+    --font-brand: "Baloo 2", ui-sans-serif, system-ui, sans-serif;
 
     /* Dark Mode (Default) — Midnight Observatory Slate */
     --sl-color-white: #f8fafc;
