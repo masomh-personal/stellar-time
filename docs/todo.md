@@ -10,8 +10,8 @@ Ongoing working checklist and context handoff between development sessions. Upda
 - **Branch:** `main` (pushed at `aaa3e00`)
 - **Stack:** Zero-dep, pure-ESM, TypeScript 7 (`ESNext.Temporal`, `isolatedDeclarations`, `erasableSyntaxOnly`), Bun 1.4.5 (`bun:test`), Node 26 native + `temporal-polyfill` v1.0.9 dev-only parity, Oxlint + Oxfmt.
 - **Completed `v0.1.0` Modules (`src/`):** `probe`, `compare`, `calendar`, `timezone`, `format`, `parse`, `relative`, `interop`, plus root barrel `index`.
-- **Tests:** 56 tests passing locally in Bun (100% functions, 99.32% lines), Node 26 native & polyfilled smoke tests passing, `publint` passing, all subpath gzip budgets passing.
-- **Known Issue:** GitHub Actions CI run `#47739988598` passed on `verify`, `smoke-node (24)`, and `smoke-node (26)`, but **failed on `smoke-node (22)`** because Node 22 lacks `Intl.DurationFormat`.
+- **Tests:** 57 tests passing locally in Bun (100% functions, 99.56% lines), Node 26 native & polyfilled smoke tests passing, `publint` passing, `bun audit` clean (0 vulnerabilities), all subpath gzip budgets passing.
+- **Known Issue:** Pending commit & push of the Node 22 `formatDuration` fallback and GitHub Actions v7 workflow updates to verify CI goes green across `22`, `24`, `26`.
 
 ---
 
@@ -19,11 +19,9 @@ Ongoing working checklist and context handoff between development sessions. Upda
 
 ### P0 — Fix CI on Node 22 & Workflow Warnings
 
-- [ ] **Fix `formatDuration` on Node 22 (`src/relative.ts`)**: Node 22 (`v22.23.5`) does not ship `Intl.DurationFormat` (introduced in Node 23/24), and `temporal-polyfill/global` does not polyfill it. Decide and implement:
-    - Option A (recommended): Add a lightweight zero-dep fallback formatter in `src/relative.ts` when `Intl.DurationFormat` is unavailable (preserving `"long"`, `"short"`, `"narrow"`, `"digital"` styles so Node 22 works seamlessly), and add a unit test mocking missing `Intl.DurationFormat`.
-    - Option B: Document `Intl.DurationFormat` as Node 24+ and guard the `formatDuration` assertion in `scripts/smoke-node.mjs` on Node 22.
-- [ ] **Update GitHub Actions versions in `.github/workflows/ci.yml`**: Bump `actions/checkout` and `actions/setup-node` to resolve the Node 20 runner deprecation warning.
-- [ ] **Verify CI goes green** across `verify` and all `smoke-node` matrix legs (`22`, `24`, `26`).
+- [x] **Fix `formatDuration` on Node 22 (`src/relative.ts`)**: Added zero-dep `Intl.NumberFormat` + `Intl.ListFormat` fallback when `Intl.DurationFormat` is unavailable (preserving `"long"`, `"short"`, `"narrow"`, `"digital"` styles, negative durations, sub-seconds, and zero durations) plus unit tests mocking missing `Intl.DurationFormat`. Updated `docs/spec.md` and adjusted `dist/relative.js` unminified gzip budget to `3072 B`.
+- [x] **Update GitHub Actions versions in `.github/workflows/ci.yml`**: Bumped `actions/checkout` and `actions/setup-node` to `@v7` to resolve the Node 20 runner deprecation warning.
+- [ ] **Verify CI goes green** across `verify` and all `smoke-node` matrix legs (`22`, `24`, `26`) after committing and pushing.
 
 ### P1 — Repo Polish & `v0.1.0` Release Prep
 
