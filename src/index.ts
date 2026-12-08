@@ -111,3 +111,22 @@ export {
     type IntervalKind,
     type ZonedInterval,
 } from "./interval.js";
+export {
+    addBusinessDays,
+    addBusinessHours,
+    businessHoursBetween,
+    countBusinessDays,
+    createBusinessCalendar,
+    eachBusinessDay,
+    isBusinessDay,
+    isHoliday,
+    nextBusinessDay,
+    previousBusinessDay,
+    subtractBusinessDays,
+    type BusinessCalendar,
+    type BusinessCalendarOptions,
+    type HolidayObservance,
+    type HolidayRule,
+    type NthWeekday,
+    type WorkingHours,
+} from "./business.js";

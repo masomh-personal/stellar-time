@@ -75,6 +75,10 @@
         "./interval": {
             "types": "./dist/interval.d.ts",
             "import": "./dist/interval.js"
+        },
+        "./business": {
+            "types": "./dist/business.d.ts",
+            "import": "./dist/business.js"
         }
     },
     "scripts": {
