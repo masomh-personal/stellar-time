@@ -135,3 +135,9 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar supporting custom `weekendDays` (default `[6, 7]`), holiday rules (`date`, `fixed` with observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
 - Business-day operations: `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay`.
 - DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones.
+
+### 3.11 `stellar-time/recurrence`
+
+- `createRecurrenceRule(options: RecurrenceRuleOptions): RecurrenceRule` — Frozen DST-safe rule supporting `daily`, `weekly`, `monthly`, and `yearly` frequencies, `interval`, `count` / `until`, `byWeekday`, `byMonthDay` (positive & negative), `byMonth`, `nthWeekday` (`1..5 | -1`), `exdates`, `disambiguation` (`"compatible" | "earlier" | "later" | "reject"`), and `weekStartsOn`.
+- Lazy query API: `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
+- RFC 5545 `RRULE` interop: `parseRRule` and `toRRule`.
