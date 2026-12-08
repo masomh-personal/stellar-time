@@ -105,6 +105,7 @@ formatDuration(Temporal.Duration.from({ hours: 2, minutes: 30 }), {
 | `stellar-time/parse`    | `parsePlainDate`, `parsePlainTime`, `parsePlainDateTime`, `parseZonedDateTime`, `parseInstant`                                                                                                                         |
 | `stellar-time/relative` | `formatRelative`, `formatDuration`                                                                                                                                                                                     |
 | `stellar-time/interop`  | `fromDate`, `toDate`, `fromUnixSeconds`, `toUnixSeconds`, `fromUnixMilliseconds`, `toUnixMilliseconds`                                                                                                                 |
+| `stellar-time/interval` | `dateRange`, `instantInterval`, `zonedInterval`, `isEmptyInterval`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `clampInterval`, `splitBy`, `eachDay`, `eachHour`           |
 
 All exports are also available from the root entry `stellar-time`.
 

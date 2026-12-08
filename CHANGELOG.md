@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `stellar-time/interval`: Immutable `DateRange`, `InstantInterval`, and `ZonedInterval` value objects (`[)` and `[]` bounds) with `isEmptyInterval`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `clampInterval`, `splitBy`, and lazy `eachDay` / `eachHour` iterators.
+
+### Fixed
+
+- `stellar-time/relative`: Added zero-dependency `Intl.NumberFormat` + `Intl.ListFormat` fallback in `formatDuration` when `Intl.DurationFormat` is unavailable (Node 22).
+
 ## [0.1.0] - 2026-12-06
 
 ### Added

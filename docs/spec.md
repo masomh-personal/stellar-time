@@ -120,3 +120,12 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `toUnixSeconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds / 1000`.
 - `fromUnixMilliseconds(ms: number): Temporal.Instant` — Validates finite integer (or finite number truncated/validated — specifically validates `Number.isFinite(ms)` and `Number.isInteger(ms)` or delegates to `Temporal.Instant.fromEpochMilliseconds`).
 - `toUnixMilliseconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds`.
+
+### 3.9 `stellar-time/interval`
+
+- Immutable value factories (`Object.freeze`) supporting both half-open `"[)"` and closed `"[]"` bounds:
+    - `dateRange(start: Temporal.PlainDate, end: Temporal.PlainDate, bounds?: IntervalBounds): DateRange` (defaults to `"[]"`)
+    - `instantInterval(start: Temporal.Instant, end: Temporal.Instant, bounds?: IntervalBounds): InstantInterval` (defaults to `"[)"`)
+    - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
+- Predicates & set operations: `isEmptyInterval`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (optional enclosing `bounds`), `clampInterval`, `splitBy`.
+- Lazy iterators: `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
