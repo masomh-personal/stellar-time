@@ -168,6 +168,25 @@ const rule = parseRRule("FREQ=MONTHLY;BYDAY=3TU;COUNT=3", ny);
     </FeatureCard>
 </CardGrid>
 
+## Browser &amp; Runtime Support
+
+`stellar-time` operates directly on the standard `globalThis.Temporal` API with **zero bundled polyfill**.
+
+- **Works natively today (0 kB polyfill):** Chrome 144+, Edge 144+, Firefox 139+, Node.js 26+, Bun 1.4+, Deno 2.7+, and Cloudflare Workers (`compatibility_date >= 2026-12-01`).
+- **Needs `temporal-polyfill` (`v1.x`) at app startup:** **Safari / iOS ≤ 27.2** (Safari 27.3 is in beta), **Node.js 22 / 24 LTS**, and **React Native (Hermes)**.
+
+For public websites targeting Safari today, conditionally load `temporal-polyfill/global` only when needed so Chrome and Firefox users pay **0 kB**:
+
+```ts title="src/main.ts"
+import { hasTemporalSupport } from "stellar-time/probe";
+
+if (!hasTemporalSupport()) {
+    await import("temporal-polyfill/global");
+}
+```
+
+Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-and-setup/) for copy-paste SPA, SSR, and Node LTS recipes.
+
 ## Complete Catalog
 
 <h3 id="core-and-interop" class="stellar-catalog-heading stellar-accent--sky">

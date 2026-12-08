@@ -118,6 +118,10 @@ export default defineConfig({
                             slug: "guides/getting-started",
                         },
                         {
+                            label: "Compatibility & Polyfill Setup",
+                            slug: "guides/compatibility-and-setup",
+                        },
+                        {
                             label: "Choosing a Module",
                             slug: "guides/choosing-a-module",
                         },

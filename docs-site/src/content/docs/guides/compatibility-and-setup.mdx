@@ -1,0 +1,139 @@
+---
+title: Compatibility & Polyfill Setup
+description: How stellar-time works on top of globalThis.Temporal, exact browser and runtime support, and how to support Safari and Node LTS cleanly.
+---
+
+import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
+
+## How `stellar-time` Works
+
+`stellar-time` is a **native-first, zero-dependency** library. It does **not** bundle its own date engine, wrapper classes, or polyfill. Instead, every function calls the runtime's standard `globalThis.Temporal` API directly.
+
+- On runtimes with native Stage 4 `Temporal` (Chrome 144+, Firefox 139+, Node 26+, Bun 1.4+, Deno 2.7+), you ship **0 kB of polyfill code**.
+- On runtimes that do not yet ship native `Temporal` (such as **Safari / iOS ≤ 27.2**, **Node 22 / 24 LTS**, or **React Native Hermes**), your application loads **`temporal-polyfill` (`v1.x`)** once at startup. Because `stellar-time` reads from `globalThis.Temporal`, every module immediately works identically.
+
+### Why Doesn't `stellar-time` Bundle a Polyfill Automatically?
+
+Shipping dynamic polyfill fallback inside a library causes four serious problems:
+
+1. **Top-Level `await` (TLA) poisoning:** Conditionally loading a polyfill via `await import(...)` inside a library breaks Web Workers, IIFE bundles, Vite tree-shaking, SSR inlining, and triggers Safari's own TLA execution-order bug on the exact Safari versions that need the fallback.
+2. **Bundler bloat for native-only users:** Any static `import("temporal-polyfill")` forces bundlers to resolve and package ~19–23 kB gzipped even when you only target Node 26, Bun, or modern Chromium.
+3. **Cross-realm brand mismatches:** Private ponyfill instances fail `instanceof` and internal-slot brand checks when mixed with native `Temporal` values from other packages.
+4. **Short transition window:** Once Safari 27.3 ships GA and Node 22/24 reach EOL, you delete a single startup line from your app without waiting for a breaking library release.
+
+---
+
+## Where It Works (and Where It Doesn't Yet)
+
+| Environment | Native Support | Status | What You Need |
+| --- | --- | --- | --- |
+| **Chrome / Edge / Opera** | `>= 144` | Native | Nothing (0 kB) |
+| **Firefox (Desktop & Android)** | `>= 139` | Native | Nothing (0 kB) |
+| **Safari / iOS Safari / WebView** | `27.3` Beta (`<= 27.2` unsupported) | **Needs polyfill in stable** | Load `temporal-polyfill/global` |
+| **Node.js 26+** | `>= 26.0.0` | Native | Nothing (0 kB) |
+| **Node.js 22 & 24 LTS** | Unsupported unflagged | **Needs polyfill** | `node --import temporal-polyfill/global` |
+| **Bun** | `>= 1.4.0` | Native | Nothing (0 kB) |
+| **Deno** | `>= 2.7.0` | Native | Nothing (0 kB) |
+| **Cloudflare Workers** | `compatibility_date >= 2026-12-01` | Native | Nothing (or `temporal` compat flag) |
+| **React Native (Hermes)** | Unsupported | **Needs polyfill** | Import `temporal-polyfill/global` at app entry |
+
+<Aside type="caution" title="Which Polyfill Should I Use?">
+Always use **`temporal-polyfill`** (`v1.x`, ~19 kB min+gzip, native `BigInt`, Stage 4 compliant). **Do not use `@js-temporal/polyfill`** — it is stuck on a stale alpha, bundles `JSBI` (~45–52 kB gzipped), and lacks a clean ESM global shim.
+</Aside>
+
+---
+
+## How to Use It Properly on Your Site or App
+
+Pick the setup that matches your target audience:
+
+<Tabs>
+<TabItem label="Browser (0 kB on Chrome/Firefox)">
+
+This is the **best production pattern for public websites** today. Chrome and Firefox users download **0 kB** of polyfill; Safari and older browsers automatically fetch `temporal-polyfill/global` once before your app mounts:
+
+```bash title="Terminal"
+bun add stellar-time temporal-polyfill
+```
+
+```ts title="src/main.ts"
+import { hasTemporalSupport } from "stellar-time/probe";
+
+async function bootstrap() {
+    if (!hasTemporalSupport()) {
+        await import("temporal-polyfill/global");
+    }
+
+    // Dynamically import your app entry AFTER Temporal is guaranteed on globalThis
+    const { mountApp } = await import("./app");
+    mountApp();
+}
+
+bootstrap();
+```
+
+</TabItem>
+<TabItem label="Browser / SPA (Simplest)">
+
+If you prefer a single synchronous import at the top of your entry file (for example in Vite, Next.js client entry, Astro, or React Native):
+
+```bash title="Terminal"
+bun add stellar-time temporal-polyfill
+```
+
+```ts title="src/main.ts"
+// Must be the VERY FIRST import in your app entry point.
+// No-op when native Temporal is already present; polyfills Safari <= 27.2.
+import "temporal-polyfill/global";
+
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+
+const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
+console.log(format(date, "dddd, MMMM D, YYYY"));
+```
+
+</TabItem>
+<TabItem label="Node.js 22 / 24 LTS">
+
+Keep your server code 100% polyfill-free and preload `temporal-polyfill/global` once at process startup:
+
+```bash title="Terminal"
+npm install stellar-time temporal-polyfill
+node --import temporal-polyfill/global ./dist/server.js
+```
+
+When you upgrade to **Node 26+**, simply remove `--import temporal-polyfill/global` and uninstall `temporal-polyfill`.
+
+</TabItem>
+<TabItem label="Node 26+ / Bun 1.4+ / Deno 2.7+">
+
+No polyfill needed at all — install `stellar-time` and import directly:
+
+```bash title="Terminal"
+bun add stellar-time
+```
+
+```ts title="server.ts"
+import { assertTemporalSupport } from "stellar-time/probe";
+import { inTimeZone } from "stellar-time/timezone";
+
+assertTemporalSupport();
+const ny = inTimeZone(Temporal.Now.instant(), "America/New_York");
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Common Pitfalls & Troubleshooting
+
+- **What happens if I forget the polyfill on Safari or Node 22/24?**
+  Calling `stellar-time` functions when `globalThis.Temporal` is missing will fail immediately (`ReferenceError` or an actionable `Error` if you call `assertTemporalSupport()` at startup). It will never silently corrupt dates.
+- **Why does `import "temporal-polyfill/global"` have to be first?**
+  ES module imports are evaluated top-to-bottom. Importing `temporal-polyfill/global` first ensures `globalThis.Temporal` is defined before any module-scope code accesses `Temporal.*`.
+- **What about `Intl.DurationFormat` on Node 22?**
+  `stellar-time/relative`'s `formatDuration()` includes a zero-dependency `Intl.NumberFormat` + `Intl.ListFormat` fallback so it works cleanly even on Node 22 where `Intl.DurationFormat` is absent.
+- **TypeScript says `Cannot find namespace 'Temporal'`:**
+  Add `"ESNext.Temporal"` (or `"ESNext"`) to `compilerOptions.lib` in `tsconfig.json` on TypeScript 6+. If you are still on TypeScript 5.x, install `temporal-polyfill` as a dev dependency and include `"temporal-polyfill/global"` in your `tsconfig.json` types/files.
