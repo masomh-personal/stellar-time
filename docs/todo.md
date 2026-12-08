@@ -15,8 +15,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v0.1.0` / `v0.2.0` to npm (added 2026-12-07)
-- [ ] [P3] Scaffold isolated `docs-site/` (Astro Starlight + TypeDoc with its own `docs-site/package.json` and `docs-site/bun.lock`, matching `stellar-ds`) (added 2026-12-07)
+- [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v1.0.0` to npm (added 2026-12-07)
 
 ## Waiting / Blocked
 
@@ -27,6 +26,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Completed
 
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
+
+- [x] [P3] Scaffold isolated `docs-site/` (Astro Starlight + TypeDoc with its own `docs-site/package.json` and `docs-site/bun.lock`, Observatory Chronometer theme, 5 guides, and 11 CI-verified runnable `examples/*.ts` + MDX pages) (done 2026-12-07)
 
 - [x] [P2] Add `scripts/verify-docs-examples.mjs` (`docs:verify-examples`) and wire into `bun run check` and CI — verifies all 61 README/TSDoc examples and 11 README subpath export tables (done 2026-12-07)
 - [x] [P1] Build `stellar-time/recurrence` — DST-safe recurring rule engine, `exdates`, `disambiguation`, lazy queries, RFC 5545 `parseRRule`/`toRRule`, tests, docs, smoke/size checks (`d7e746f`..`1771a02`) (done 2026-12-07)
