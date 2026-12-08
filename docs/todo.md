@@ -1,46 +1,37 @@
-# `stellar-time` Todo & Session Handoff
+# Todo
 
-Ongoing working checklist and context handoff between development sessions. Update this file whenever tasks are completed, new issues surface, or priorities shift.
+Lightweight solo-dev task tracker for `stellar-time`.
 
----
+## Priorities
 
-## Current State Snapshot
+- `P0` — Blocker / urgent
+- `P1` — High (current milestone / next up)
+- `P2` — Medium (soon, not blocking)
+- `P3` — Low / backlog
 
-- **Version:** `0.1.0` (unreleased; private GitHub repo `masomh-personal/stellar-time`)
-- **Branch:** `main` (pushed at `5ccff25`)
-- **Stack:** Zero-dep, pure-ESM, TypeScript 7 (`ESNext.Temporal`, `isolatedDeclarations`, `erasableSyntaxOnly`), Bun 1.4.5 (`bun:test`), Node 26 native + `temporal-polyfill` v1.0.9 dev-only parity, Oxlint + Oxfmt.
-- **Completed Modules (`src/`):** `probe`, `compare`, `calendar`, `timezone`, `format`, `parse`, `relative`, `interop`, `interval`, `business`, `recurrence`, plus root barrel `index`.
-- **Tests & CI:** 77 tests passing locally in Bun (99.75% functions, 98.97% lines), Node 26 native & polyfilled smoke tests passing across all 11 subpaths, `publint` passing, `bun audit` clean (0 vulnerabilities), all subpath gzip budgets passing.
+## Active
 
----
+<!-- Add active items sorted by priority (P0 -> P3):
+- [ ] [P1] Short title — optional context (added YYYY-MM-DD)
+-->
 
-## Up Next (Prioritized)
+- [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v0.1.0` / `v0.2.0` to npm (added 2026-12-07)
+- [ ] [P3] Scaffold isolated `docs-site/` (Astro Starlight + TypeDoc with its own `docs-site/package.json` and `docs-site/bun.lock`, matching `stellar-ds`) (added 2026-12-07)
 
-### P1 — Release
+## Waiting / Blocked
 
-- [ ] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v0.1.0` / `v0.2.0` to npm.
+<!-- Add items waiting on external dependencies or manual actions:
+- [ ] [P1] Short title — what it is waiting on (added YYYY-MM-DD)
+-->
 
-### P3 — Documentation Site (Post-API Stabilization)
+## Completed
 
-- [ ] Scaffold isolated `docs-site/` (Astro Starlight + TypeDoc with its own `docs-site/package.json` and `docs-site/bun.lock`, matching `stellar-ds`).
-- [ ] Add `scripts/verify-docs-examples.mjs` (`docs:verify-examples`) and wire it into `bun run check` and CI.
+<!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
 
----
-
-## Completed Ledger
-
-- **2026-12-07:** Built `stellar-time/recurrence` (DST-safe daily/weekly/monthly/yearly rules, `exdates`, `disambiguation`, lazy queries, RFC 5545 `parseRRule`/`toRRule`, tests, docs, smoke/size checks).
-- **2026-12-07:** Built `stellar-time/business` (`BusinessCalendar`, weekends/holidays/observance shifts, business-day ops, DST-safe SLA math, tests, docs, smoke/size checks; `a75a19f`..`3d28871`).
-- **2026-12-07:** Built `stellar-time/interval` (`DateRange`, `InstantInterval`, `ZonedInterval`, set math, `splitBy`, lazy `eachDay`/`eachHour`, 10 tests, docs, smoke/size checks; `5612217`..`f0c084c`).
-- **2026-12-07:** Added `repository`/`bugs`/`homepage` metadata to `package.json` (`3f2b9fe`) and verified `bun run check`, `bun audit`, and `publint`.
-- **2026-12-07:** Fixed Node 22 `formatDuration` fallback (`f76fa99`), bumped GitHub Actions to `v7` (`932f20e`), and verified CI `#47960871327` green on Node 22/24/26.
-- **2026-12-06 / 2026-12-07:** Scaffolded `v0.1.0` repo, docs, all 8 Tier 1 modules, 56 tests, smoke/size checks, and pushed to `masomh-personal/stellar-time` (`4aae9d5`..`aaa3e00`).
-
----
-
-## Key Reference Files
-
-- `docs/spec.md` — `v0.1.0` API contract, validation rules, error semantics, and token grammar.
-- `docs/roadmap.md` — `v0.2.0` Tier 2 feature roadmap and future `docs-site/` plan.
-- `docs/temporal-feasibility-study.md` — Architectural rationale (why zero-polyfill, zero-TLA, non-wrapping).
-- `.cursor/rules/core-standards.mdc` — Repo engineering & hygiene rules.
+- [x] [P2] Add `scripts/verify-docs-examples.mjs` (`docs:verify-examples`) and wire into `bun run check` and CI — verifies all 61 README/TSDoc examples and 11 README subpath export tables (done 2026-12-07)
+- [x] [P1] Build `stellar-time/recurrence` — DST-safe recurring rule engine, `exdates`, `disambiguation`, lazy queries, RFC 5545 `parseRRule`/`toRRule`, tests, docs, smoke/size checks (`d7e746f`..`1771a02`) (done 2026-12-07)
+- [x] [P1] Build `stellar-time/business` — `BusinessCalendar`, weekends/holidays/observance shifts, business-day ops, DST-safe SLA math, tests, docs, smoke/size checks (`a75a19f`..`3d28871`) (done 2026-12-07)
+- [x] [P1] Build `stellar-time/interval` — `DateRange`, `InstantInterval`, `ZonedInterval`, set math, `splitBy`, lazy `eachDay`/`eachHour`, tests, docs, smoke/size checks (`5612217`..`f0c084c`) (done 2026-12-07)
+- [x] [P1] Add `repository`/`bugs`/`homepage` metadata to `package.json` and verify `bun run check`, `bun audit`, and `publint` (`3f2b9fe`) (done 2026-12-07)
+- [x] [P1] Fix Node 22 `formatDuration` fallback (`f76fa99`), bump GitHub Actions to `v7` (`932f20e`), and verify CI green on Node 22/24/26 (done 2026-12-07)
+- [x] [P1] Scaffold `v0.1.0` repo, docs, all 8 Tier 1 modules, tests, smoke/size checks, and push to `masomh-personal/stellar-time` (`4aae9d5`..`aaa3e00`) (done 2026-12-07)
