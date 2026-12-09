@@ -1,0 +1,162 @@
+---
+export interface BenchMetric {
+    time: string;
+    rate?: string;
+    highlight?: boolean;
+}
+
+export interface BenchRow {
+    label: string;
+    detail?: string;
+    href?: string;
+    workload?: string;
+    node: BenchMetric;
+    bun: BenchMetric;
+    speedup?: string;
+    speedupTier?: "fast" | "log" | "baseline";
+}
+
+interface Props {
+    firstColLabel?: string;
+    showWorkload?: boolean;
+    showSpeedup?: boolean;
+    rows: BenchRow[];
+    footerNote?: string;
+    script?: string;
+}
+
+const {
+    firstColLabel = "Implementation",
+    showWorkload = false,
+    showSpeedup = true,
+    rows,
+    footerNote,
+    script,
+} = Astro.props;
+---
+
+<div class="stellar-complexity-frame not-content">
+    <div class="stellar-complexity-scroll">
+        <table class="stellar-complexity-table stellar-bench-table">
+            <thead>
+                <tr>
+                    <th scope="col">{firstColLabel}</th>
+                    {showWorkload && <th scope="col">Workload</th>}
+                    <th scope="col" class="stellar-bench-num">Node (V8)</th>
+                    <th scope="col" class="stellar-bench-num">Bun (JSC)</th>
+                    {
+                        showSpeedup && (
+                            <th scope="col" class="stellar-bench-num">
+                                V8 Speedup
+                            </th>
+                        )
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    rows.map((row) => (
+                        <tr
+                            class:list={[
+                                "stellar-complexity-row",
+                                row.speedupTier === "baseline" &&
+                                    "stellar-bench-row--baseline",
+                            ]}
+                        >
+                            <td class="stellar-bench-name-cell">
+                                <div class="stellar-bench-name-stack">
+                                    {row.href ? (
+                                        <a
+                                            href={row.href}
+                                            class="stellar-cx-name-link"
+                                        >
+                                            {row.label}
+                                        </a>
+                                    ) : (
+                                        <span class="stellar-cx-member">
+                                            {row.label}
+                                        </span>
+                                    )}
+                                    {row.detail && (
+                                        <span class="stellar-cx-methods">
+                                            {row.detail}
+                                        </span>
+                                    )}
+                                </div>
+                            </td>
+                            {showWorkload && (
+                                <td class="stellar-cx-desc">{row.workload}</td>
+                            )}
+                            <td class="stellar-bench-num">
+                                <div class="stellar-bench-metric">
+                                    <span
+                                        class:list={[
+                                            "stellar-bench-time",
+                                            row.node.highlight &&
+                                                "stellar-bench-time--best",
+                                        ]}
+                                    >
+                                        {row.node.time}
+                                    </span>
+                                    {row.node.rate && (
+                                        <span class="stellar-cx-methods">
+                                            {row.node.rate}
+                                        </span>
+                                    )}
+                                </div>
+                            </td>
+                            <td class="stellar-bench-num">
+                                <div class="stellar-bench-metric">
+                                    <span
+                                        class:list={[
+                                            "stellar-bench-time",
+                                            row.bun.highlight &&
+                                                "stellar-bench-time--best",
+                                        ]}
+                                    >
+                                        {row.bun.time}
+                                    </span>
+                                    {row.bun.rate && (
+                                        <span class="stellar-cx-methods">
+                                            {row.bun.rate}
+                                        </span>
+                                    )}
+                                </div>
+                            </td>
+                            {showSpeedup && (
+                                <td class="stellar-bench-num">
+                                    {row.speedupTier === "baseline" ? (
+                                        <span class="stellar-bench-baseline">
+                                            {row.speedup ?? "baseline"}
+                                        </span>
+                                    ) : (
+                                        row.speedup && (
+                                            <span
+                                                class:list={[
+                                                    "stellar-cx-badge",
+                                                    row.speedupTier === "log"
+                                                        ? "stellar-cx-badge--log"
+                                                        : "stellar-cx-badge--fast",
+                                                ]}
+                                            >
+                                                {row.speedup}
+                                            </span>
+                                        )
+                                    )}
+                                </td>
+                            )}
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+    </div>
+    {
+        (footerNote || script) && (
+            <div class="stellar-complexity-legend stellar-bench-footer">
+                {footerNote && <span>{footerNote}</span>}
+                {script && <span class="stellar-legend-key">{script}</span>}
+            </div>
+        )
+    }
+</div>

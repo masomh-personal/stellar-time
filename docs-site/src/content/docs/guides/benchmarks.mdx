@@ -1,0 +1,340 @@
+---
+title: Benchmarks
+description: Reproducible benchmarks comparing stellar-time algorithms against naive baselines on Node.js (V8) and Bun (JavaScriptCore).
+---
+
+import { Aside } from "@astrojs/starlight/components";
+import BenchmarkTable from "../../../components/BenchmarkTable.astro";
+
+export const intervalGapsRows = [
+    {
+        label: "gaps(slots, bounds)",
+        detail: "O(n log n) merge + O(n) cursor sweep",
+        href: "/api/functions/gaps/",
+        node: { time: "9.07 ms", rate: "110/s", highlight: true },
+        bun: { time: "0.88 ms", rate: "1.1k/s", highlight: true },
+        speedup: "213x",
+        speedupTier: "fast",
+    },
+    {
+        label: "Iterative subtract loop",
+        detail: "naive O(n^2) baseline",
+        node: { time: "1,931.42 ms", rate: "0.5/s" },
+        bun: { time: "136.17 ms", rate: "7.3/s" },
+        speedup: "baseline",
+        speedupTier: "baseline",
+    },
+];
+
+export const recurrenceLookupRows = [
+    {
+        label: "nextOccurrence(rule, after)",
+        detail: "O(1) fast-forward to query window",
+        href: "/api/functions/nextoccurrence/",
+        node: { time: "16.35 µs", rate: "61.2k/s", highlight: true },
+        bun: { time: "5.47 µs", rate: "182.9k/s", highlight: true },
+        speedup: "3,276x",
+        speedupTier: "fast",
+    },
+    {
+        label: "Full scan from dtstart",
+        detail: "naive O(k) iterator baseline",
+        node: { time: "53.56 ms", rate: "18.7/s" },
+        bun: { time: "18.02 ms", rate: "55.5/s" },
+        speedup: "baseline",
+        speedupTier: "baseline",
+    },
+];
+
+export const businessDaysRows = [
+    {
+        label: "addBusinessDays(date, 10_000)",
+        detail: "O(1) week-arithmetic fast path",
+        href: "/api/functions/addbusinessdays/",
+        node: { time: "5.90 µs", rate: "169.5k/s", highlight: true },
+        bun: { time: "1.31 µs", rate: "761.4k/s", highlight: true },
+        speedup: "1,631x",
+        speedupTier: "fast",
+    },
+    {
+        label: "Day-by-day PlainDate loop",
+        detail: "naive O(|days|) baseline",
+        node: { time: "9.62 ms", rate: "103.9/s" },
+        bun: { time: "1.95 ms", rate: "513.9/s" },
+        speedup: "baseline",
+        speedupTier: "baseline",
+    },
+];
+
+export const cachedFormatRows = [
+    {
+        label: "format(zdt, pattern)",
+        detail: "64-entry bounded LRU Intl cache",
+        href: "/api/functions/format/",
+        node: { time: "5.56 µs", rate: "179.9k/s", highlight: true },
+        bun: { time: "3.99 µs", rate: "250.3k/s", highlight: true },
+        speedup: "11.8x",
+        speedupTier: "fast",
+    },
+    {
+        label: "Uncached Intl.DateTimeFormat",
+        detail: "new formatter per call baseline",
+        node: { time: "65.54 µs", rate: "15.3k/s" },
+        bun: { time: "51.33 µs", rate: "19.5k/s" },
+        speedup: "baseline",
+        speedupTier: "baseline",
+    },
+];
+
+export const standaloneRows = [
+    {
+        label: "compareTemporal",
+        detail: "compare",
+        href: "/api/functions/comparetemporal/",
+        workload: "PlainDate three-way compare",
+        node: { time: "379 ns", rate: "2.64M/s" },
+        bun: { time: "18 ns", rate: "55.8M/s", highlight: true },
+    },
+    {
+        label: "sortAsc",
+        detail: "compare",
+        href: "/api/functions/sortasc/",
+        workload: "1,000 unsorted Instants",
+        node: { time: "3.23 ms", rate: "310/s" },
+        bun: { time: "193.16 µs", rate: "5.2k/s", highlight: true },
+    },
+    {
+        label: "min",
+        detail: "compare",
+        href: "/api/functions/min/",
+        workload: "1,000 PlainDates",
+        node: { time: "378.66 µs", rate: "2.6k/s" },
+        bun: { time: "19.74 µs", rate: "50.7k/s", highlight: true },
+    },
+    {
+        label: "startOfWeek",
+        detail: "calendar",
+        href: "/api/functions/startofweek/",
+        workload: "ZonedDateTime DST-safe start",
+        node: { time: "1.55 µs", rate: "643.8k/s" },
+        bun: { time: "733 ns", rate: "1.36M/s", highlight: true },
+    },
+    {
+        label: "monthGrid",
+        detail: "calendar",
+        href: "/api/functions/monthgrid/",
+        workload: "6 x 7 fixedWeeks picker grid",
+        node: { time: "27.36 µs", rate: "36.5k/s" },
+        bun: { time: "6.00 µs", rate: "166.6k/s", highlight: true },
+    },
+    {
+        label: "isValidTimeZone",
+        detail: "timezone",
+        href: "/api/functions/isvalidtimezone/",
+        workload: "IANA zone validation",
+        node: { time: "710 ns", rate: "1.41M/s" },
+        bun: { time: "57 ns", rate: "17.7M/s", highlight: true },
+    },
+    {
+        label: "isDST (UTC fast-path)",
+        detail: "timezone",
+        href: "/api/functions/isdst/",
+        workload: "No-transition zone check",
+        node: { time: "175 ns", rate: "5.70M/s" },
+        bun: { time: "122 ns", rate: "8.20M/s", highlight: true },
+    },
+    {
+        label: "isDST (America/New_York)",
+        detail: "timezone",
+        href: "/api/functions/isdst/",
+        workload: "DST-observing zone check",
+        node: { time: "5.88 µs", rate: "169.9k/s" },
+        bun: { time: "4.04 µs", rate: "247.6k/s", highlight: true },
+    },
+    {
+        label: "format (numeric ISO)",
+        detail: "format",
+        href: "/api/functions/format/",
+        workload: "YYYY-MM-DD HH:mm:ss",
+        node: { time: "1.02 µs", rate: "978.0k/s", highlight: true },
+        bun: { time: "1.59 µs", rate: "630.2k/s" },
+    },
+    {
+        label: "parsePlainDate",
+        detail: "parse",
+        href: "/api/functions/parseplaindate/",
+        workload: "Strict YYYY-MM-DD (cached regex)",
+        node: { time: "713 ns", rate: "1.40M/s" },
+        bun: { time: "260 ns", rate: "3.85M/s", highlight: true },
+    },
+    {
+        label: "parseZonedDateTime",
+        detail: "parse",
+        href: "/api/functions/parsezoneddatetime/",
+        workload: "RFC 9557 with offset validation",
+        node: { time: "624 ns", rate: "1.60M/s" },
+        bun: { time: "430 ns", rate: "2.32M/s", highlight: true },
+    },
+    {
+        label: "formatRelative",
+        detail: "relative",
+        href: "/api/functions/formatrelative/",
+        workload: "Auto-unit relative time",
+        node: { time: "548 ns", rate: "1.83M/s" },
+        bun: { time: "491 ns", rate: "2.03M/s", highlight: true },
+    },
+    {
+        label: "formatDuration",
+        detail: "relative",
+        href: "/api/functions/formatduration/",
+        workload: "Short style (native Intl)",
+        node: { time: "29.07 µs", rate: "34.4k/s" },
+        bun: { time: "1.71 µs", rate: "583.3k/s", highlight: true },
+    },
+    {
+        label: "fromUnixSeconds",
+        detail: "interop",
+        href: "/api/functions/fromunixseconds/",
+        workload: "Exact decimal epoch seconds",
+        node: { time: "348 ns", rate: "2.88M/s" },
+        bun: { time: "135 ns", rate: "7.42M/s", highlight: true },
+    },
+    {
+        label: "fromDate + toDate",
+        detail: "interop",
+        href: "/api/functions/fromdate/",
+        workload: "Legacy Date round-trip",
+        node: { time: "234 ns", rate: "4.27M/s" },
+        bun: { time: "24 ns", rate: "42.1M/s", highlight: true },
+    },
+    {
+        label: "merge",
+        detail: "interval",
+        href: "/api/functions/merge/",
+        workload: "1,000 unsorted InstantIntervals",
+        node: { time: "7.67 ms", rate: "130/s" },
+        bun: { time: "829.55 µs", rate: "1.2k/s", highlight: true },
+    },
+    {
+        label: "splitBy",
+        detail: "interval",
+        href: "/api/functions/splitby/",
+        workload: "23h DST day -> 1h chunks",
+        node: { time: "13.92 µs", rate: "71.8k/s" },
+        bun: { time: "1.95 µs", rate: "513.0k/s", highlight: true },
+    },
+    {
+        label: "isBusinessDay",
+        detail: "business",
+        href: "/api/functions/isbusinessday/",
+        workload: "US holiday calendar lookup",
+        node: { time: "296 ns", rate: "3.37M/s" },
+        bun: { time: "114 ns", rate: "8.77M/s", highlight: true },
+    },
+    {
+        label: "businessHoursBetween",
+        detail: "business",
+        href: "/api/functions/businesshoursbetween/",
+        workload: "30-day SLA across spring DST",
+        node: { time: "106.12 µs", rate: "9.4k/s" },
+        bun: { time: "34.83 µs", rate: "28.7k/s", highlight: true },
+    },
+    {
+        label: "occurrences",
+        detail: "recurrence",
+        href: "/api/functions/occurrences/",
+        workload: "100 monthly 3rd-Tuesday events",
+        node: { time: "471.18 µs", rate: "2.1k/s" },
+        bun: { time: "127.86 µs", rate: "7.8k/s", highlight: true },
+    },
+    {
+        label: "parseRRule + toRRule",
+        detail: "recurrence",
+        href: "/api/functions/parserrule/",
+        workload: "RFC 5545 round-trip",
+        node: { time: "1.65 µs", rate: "604.5k/s", highlight: true },
+        bun: { time: "1.98 µs", rate: "503.9k/s" },
+    },
+];
+
+Benchmarks live in `scripts/bench.mjs` and run directly against the compiled pure-ESM `dist/` output on both **Node.js v26.14.0 (V8)** and **Bun v1.4.5 (JSC)** (AMD Ryzen 7 9800X3D, warmup + auto-calibrated batched samples).
+
+```bash title="Terminal"
+bun run build
+bun run bench                  # Full suite on Node (V8)
+bun scripts/bench.mjs          # Full suite on Bun (JSC)
+bun run bench baseline         # Head-to-head algorithmic baselines only
+bun run bench recurrence       # Filter by module or benchmark name
+```
+
+## Head-to-Head vs. Naive Baselines
+
+Direct comparisons highlighting the algorithmic fast paths and bounded caches engineered into `stellar-time`.
+
+### Bounded Interval Gaps
+
+<BenchmarkTable
+    rows={intervalGapsRows}
+    footerNote="1,000 unsorted non-overlapping InstantIntervals inside an enclosing bound"
+    script="scripts/bench.mjs baseline"
+/>
+
+<Aside type="tip" title="Why gaps() is ~213x faster on V8">
+    Because `merge()` produces sorted, disjoint intervals, `gaps()` advances a
+    single linear cursor in O(n) rather than repeatedly splitting remaining
+    pieces with `subtract()` in O(n^2).
+</Aside>
+
+### 50-Year Recurrence Lookup
+
+<BenchmarkTable
+    rows={recurrenceLookupRows}
+    footerNote="Daily rule anchored in 1976-01-01 queried in 2026-06-15 (~18,428 occurrences)"
+    script="scripts/bench.mjs baseline"
+/>
+
+<Aside type="tip" title="Why unbounded queries stay O(1) across decades">
+    When `count` is unset, `nextOccurrence`, `previousOccurrence`, and
+    `occurrencesBetween` compute a safe lower-bound period directly from the
+    query timestamp instead of iterating from `dtstart`.
+</Aside>
+
+### Holiday-Free Business Day Arithmetic
+
+<BenchmarkTable
+    rows={businessDaysRows}
+    footerNote="Advancing 10,000 business days (~38.5 calendar years) on Mon–Fri schedule"
+    script="scripts/bench.mjs baseline"
+/>
+
+### LRU-Cached Localized Formatting
+
+<BenchmarkTable
+    rows={cachedFormatRows}
+    footerNote="Formatting dddd, MMMM D, YYYY zzz in America/New_York (en-US)"
+    script="scripts/bench.mjs baseline"
+/>
+
+## Standalone Module Workloads
+
+Mean per-operation latency and throughput across all runtime subpaths:
+
+<BenchmarkTable
+    firstColLabel="API"
+    showWorkload={true}
+    showSpeedup={false}
+    rows={standaloneRows}
+    footerNote="Warmup + batched samples against compiled dist/ ESM"
+    script="scripts/bench.mjs"
+/>
+
+## CI Complexity Guards
+
+To prevent silent algorithmic regressions without slowing down CI or flaking on noisy shared runners, `test/perf.test.ts` runs 6 deterministic scaling guards (~27 ms total) on every `bun run check`:
+
+- `sortAsc` / `sortDesc` over 5,000 deterministic instants (single-dispatch comparator)
+- `merge` + bounded `gaps` over 5,000 unsorted slots (O(n log n) linear sweep)
+- `countBusinessDays` (1,001 years) & `addBusinessDays` (±250,000 business days) O(1) fast path
+- Full-year DST `businessHoursBetween` with US holidays
+- 500-year `recurrence` fast-forward queries (`1900` → `2400`)
+- Repeated cached `parsePlainDate` (2,000 calls) and localized `format` (1,000 calls)

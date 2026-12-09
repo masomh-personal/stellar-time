@@ -15,7 +15,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Deep-dive peer review across all 11 modules — have another model audit code quality, edge-case logic, DST correctness, and performance before `v1.0.0` (added 2026-12-07)
 - [ ] [P1] Evaluate high-value business/enterprise use cases and API gaps — identify genuinely useful capabilities (without fluff) to compete with established date/time libraries (added 2026-12-07)
 - [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v1.0.0` to npm (added 2026-12-07)
 
@@ -28,6 +27,10 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Completed
 
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
+
+- [x] [P2] Add fast CI algorithmic complexity-guard tests (`test/perf.test.ts`), zero-dependency on-demand microbenchmark suite (`scripts/bench.mjs` / `bun run bench`), and `docs-site` Benchmarks guide (`/guides/benchmarks/` with `BenchmarkTable.astro` matching `stellar-ds`) (done 2026-12-08)
+
+- [x] [P1] Deep-dive pre-1.0 audit & hardening across all 11 modules — executed all 27 audit findings (recurrence selectors & RFC 5545 semantics, interval nanosecond lattice & O(n) gaps, business immutability & DST windows, timezone/relative/interop/parse/format/compare/calendar fixes, boundary consistency, `.d.ts` hygiene, and docs sync) (done 2026-12-08)
 
 - [x] [P2] Align `docs-site/` fonts with `stellar-ds` (`Baloo 2` + `Space Grotesk` + `Hasklig`), adopt geometric hourglass logo, and add Compatibility & Polyfill Setup guide + home page runtime matrix (`62bd6ac`, `77f3bcd`) (done 2026-12-07)
 

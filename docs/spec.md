@@ -1,6 +1,6 @@
-# `stellar-time` v0.1.0 Specification
+# `stellar-time` Specification
 
-This document defines the design contract, boundary validation rules, error semantics, calendar/DST invariants, token grammar, and caching constraints for `stellar-time` `v0.1.0`.
+This document defines the design contract, boundary validation rules, error semantics, calendar/DST invariants, token grammar, and caching constraints for `stellar-time`.
 
 ---
 
@@ -64,7 +64,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `isValidTimeZone(id: string): boolean` — Returns `true` if `id` is a valid time zone accepted by `Temporal.ZonedDateTime` / `Intl.DateTimeFormat`, `false` otherwise (non-strings return `false`).
 - `inTimeZone(value: Instant | ZonedDateTime, timeZone: string): ZonedDateTime` — Converts to `timeZone`, validating `value` and `timeZone`.
 - `getTimeZoneOffset(timeZone: string, at?: Instant): string` — Returns the offset string (e.g., `"-05:00"`, `"+05:30"`, `"+00:00"`) at `at` (defaults to `Temporal.Now.instant()`).
-- `isDST(zdt: ZonedDateTime): boolean` — Determines whether `zdt` is currently in Daylight Saving Time by comparing `zdt.offsetNanoseconds` against the standard (minimum) offset observed for `zdt.timeZoneId` across the surrounding year (checking `Jan 1`, `Jul 1`, and adjacent transitions around `zdt`). Zones without DST transitions always return `false`.
+- `isDST(zdt: ZonedDateTime): boolean` — Determines whether `zdt` is currently in Daylight Saving Time using Stage 4 `Temporal` transition inspection: checks adjacent UTC offset transitions within ±1 year to distinguish oscillatory DST from one-way permanent standard-offset shifts (such as `Asia/Almaty` in 2024), then compares `zdt.offsetNanoseconds` against the minimum offset across surrounding ISO-year anchor points (`Jan 1`, `Jul 1`) and adjacent transition boundaries. Zones without oscillating transitions always return `false`.
 - `nextDSTTransition(zdt: ZonedDateTime): ZonedDateTime | null` — Delegates to `zdt.getTimeZoneTransition("next")`.
 - `previousDSTTransition(zdt: ZonedDateTime): ZonedDateTime | null` — Delegates to `zdt.getTimeZoneTransition("previous")`.
 - `formatTimeZoneName(zdt: ZonedDateTime, options?: { locale?: string; style?: "short" | "long" | "shortOffset" | "longOffset" }): string` — Formats the time zone name via a bounded `Intl.DateTimeFormat` cache (`formatToParts`, extracting `timeZoneName`).
@@ -127,17 +127,19 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `dateRange(start: Temporal.PlainDate, end: Temporal.PlainDate, bounds?: IntervalBounds): DateRange` (defaults to `"[]"`)
     - `instantInterval(start: Temporal.Instant, end: Temporal.Instant, bounds?: IntervalBounds): InstantInterval` (defaults to `"[)"`)
     - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
-- Predicates & set operations: `isEmptyInterval`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (optional enclosing `bounds`), `clampInterval`, `splitBy`.
-- Lazy iterators: `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
+- `InstantInterval` and `ZonedInterval` operations operate on the unified discrete nanosecond lattice (`[startNs, exclEndNs)`), guaranteeing full algebraic consistency across `"[)"` and `"[]"` mixes. All binary, collection, and point operations on `ZonedInterval` enforce matching `timeZoneId` (throwing `RangeError` on mismatch).
+- Predicates & set operations: `isEmptyInterval`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (O(n log n) with linear cursor sweep and optional enclosing `bounds`), `clampInterval`, `splitBy`.
+- Lazy iterators (with eager input validation and `Generator<T, void, undefined>` return types): `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
 
 ### 3.10 `stellar-time/business`
 
-- `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar supporting custom `weekendDays` (default `[6, 7]`), holiday rules (`date`, `fixed` with observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
-- Business-day operations: `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay`.
-- DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones.
+- `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar with forgery-proof private `WeakMap` branding, frozen immutable `weekendDays` (`ReadonlySet<DayOfWeek>`, default `[6, 7]`), holiday rules (`date`, `fixed` with strict month/day validation and standard Sat/Sun observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
+- Business-day operations: `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay` (with eager validation, O(1) holiday-free fast paths, non-ISO calendar normalization, and 4-year non-business-day termination guard).
+- DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones (snapping spring-forward gap boundaries to the exact transition instant to prevent window inversion).
 
 ### 3.11 `stellar-time/recurrence`
 
-- `createRecurrenceRule(options: RecurrenceRuleOptions): RecurrenceRule` — Frozen DST-safe rule supporting `daily`, `weekly`, `monthly`, and `yearly` frequencies, `interval`, `count` / `until`, `byWeekday`, `byMonthDay` (positive & negative), `byMonth`, `nthWeekday` (`1..5 | -1`), `exdates`, `disambiguation` (`"compatible" | "earlier" | "later" | "reject"`), and `weekStartsOn`.
-- Lazy query API: `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
-- RFC 5545 `RRULE` interop: `parseRRule` and `toRRule`.
+- `createRecurrenceRule(options: RecurrenceRuleOptions): RecurrenceRule` — Frozen DST-safe rule with forgery-proof private `WeakSet` branding supporting `daily`, `weekly`, `monthly`, and `yearly` frequencies, `interval`, `count` / `until`, cross-frequency `byWeekday`, `byMonthDay` (positive & negative), `byMonth`, `nthWeekday` (`1..5 | -1`), `exdates`, `disambiguation` (`"compatible" | "earlier" | "later" | "reject"`), and `weekStartsOn`. Conflicting/unsupported selector combinations and statically impossible `byMonth` + `byMonthDay` pairs throw `RangeError`.
+- Per RFC 5545 §3.8.5.1, `count` bounds candidate rule occurrences generated before `exdates` filtering.
+- Lazy query API (with eager validation, `Generator<Temporal.ZonedDateTime, void, undefined>` return types, O(1) fast-forward for unbounded rules, and 400-year empty-period termination guard): `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
+- RFC 5545 `RRULE` interop: `parseRRule` (resolving date-only `UNTIL=YYYYMMDD` as local end-of-day in `dtstart.timeZoneId` and rejecting duplicate properties) and `toRRule`.

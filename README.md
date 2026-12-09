@@ -121,7 +121,7 @@ bun run check       # format:check, lint, typecheck, build, test, smoke:node, sm
 npx --yes publint   # validate package.json exports and types
 ```
 
-See [`docs/spec.md`](docs/spec.md) for the full `v0.1.0` contract and [`docs/roadmap.md`](docs/roadmap.md) for planned `v0.2.0` modules (`/interval`, `/business`, `/recurrence`).
+See [`docs/spec.md`](docs/spec.md) for the full library contract across all 11 subpaths and [`docs/roadmap.md`](docs/roadmap.md) for the milestone roadmap.
 
 ## License
 

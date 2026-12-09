@@ -137,6 +137,10 @@ export default defineConfig({
                             label: "Engineering & Testing",
                             slug: "guides/engineering-and-testing",
                         },
+                        {
+                            label: "Benchmarks",
+                            slug: "guides/benchmarks",
+                        },
                     ],
                 },
                 {

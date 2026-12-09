@@ -17,11 +17,13 @@ This single command executes 9 gates in sequence:
 2. **Linting (`oxlint --deny-warnings`)** — Zero warnings allowed across `src`, `test`, `examples`, and `scripts`.
 3. **Typechecking (`tsc --noEmit`)** — TypeScript 7 strict mode with `isolatedDeclarations` and `ESNext.Temporal`.
 4. **Build (`tsc -p tsconfig.build.json`)** — Clean pure-ESM `.js` + `.d.ts` emit into `dist/`.
-5. **Unit & Edge-Case Tests (`bun test`)** — 77 deterministic tests (697 assertions) with **99.75% function / 98.97% line coverage**.
+5. **Unit, Edge-Case & Perf Tests (`bun test`)** — 102 deterministic tests (992 assertions) with **99.60% function / 98.76% line coverage**, including `test/perf.test.ts` algorithmic complexity guards (~27 ms total).
 6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises all 11 subpaths and root barrel reference equality on Node 26 native `Temporal`.
 7. **Node Polyfill Parity (`node --import temporal-polyfill/global scripts/smoke-node.mjs`)** — Verifies identical behavior on polyfilled Node 22/24/26.
 8. **Subpath Size Budgets (`node scripts/check-size.mjs`)** — Enforces per-subpath unminified gzipped byte limits in CI.
 9. **Documentation Example Verification (`node scripts/verify-docs-examples.mjs`)** — Typechecks and executes all 61 README/TSDoc examples plus all 11 standalone `examples/*.ts` files and asserts exact output parity with `docs-site` MDX pages.
+
+For full Node (V8) and Bun (JSC) microbenchmark baselines, see the [Benchmarks](/guides/benchmarks/) guide (`bun run bench`).
 
 ## DST & Calendar Edge-Case Suite
 

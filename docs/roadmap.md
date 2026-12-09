@@ -1,6 +1,6 @@
 # `stellar-time` Roadmap
 
-## `v0.1.0` — Tier 1: Everyday Ergonomics (Current)
+## `v0.1.0` — Tier 1: Everyday Ergonomics (Shipped)
 
 - `stellar-time/probe` — Stage 4 `Temporal` runtime probe and actionable assertion helper.
 - `stellar-time/compare` — Type-safe comparisons, range checks, clamping, and sorting across Temporal types.
@@ -13,7 +13,7 @@
 
 ---
 
-## `v0.2.0` — Tier 2: Scheduling, Intervals & Business Calendars (Planned)
+## `v1.0.0` — Tier 2: Scheduling, Intervals, Business Calendars & Hardening (Implemented)
 
 ### `stellar-time/interval`
 
@@ -35,7 +35,7 @@
 
 ---
 
-## Documentation Site (Post-API Stabilization)
+## Documentation Site (Shipped)
 
 - Isolated `docs-site/` built with **Astro Starlight** and **TypeDoc**, using its own `docs-site/package.json` and `docs-site/bun.lock` so documentation tooling never leaks into the published package or constrains root TypeScript 7.
 - Automated docs example verification script (`docs:verify-examples`) integrated into CI.
