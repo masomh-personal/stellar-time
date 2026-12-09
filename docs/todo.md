@@ -15,7 +15,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v1.0.0` to npm (added 2026-12-07)
+- [ ] [P1] Publish `v1.0.0` to npmjs and create GitHub Release `v1.0.0` (added 2026-12-07)
+- [ ] [P2] Configure npm Trusted Publishing (OIDC) on npmjs.com for `.github/workflows/publish.yml` after `v1.0.0` is live (added 2026-12-09)
 
 ## Waiting / Blocked
 
