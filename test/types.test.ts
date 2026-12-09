@@ -2,6 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
     clamp,
     compareTemporal,
+    createBusinessCalendar,
+    createRecurrenceRule,
+    dateRange,
+    eachBusinessDay,
+    eachDay,
+    eachHour,
     endOfMonth,
     format,
     formatDuration,
@@ -9,12 +15,21 @@ import {
     fromDate,
     hasTemporalSupport,
     inTimeZone,
+    instantInterval,
     monthGrid,
+    occurrences,
+    occurrencesBetween,
     parsePlainDate,
     sortAsc,
     startOfWeek,
+    zonedInterval,
+    type BusinessCalendar,
     type CompareResult,
+    type DateRange,
     type DayOfWeek,
+    type InstantInterval,
+    type RecurrenceRule,
+    type ZonedInterval,
 } from "../src/index.js";
 
 function assertType<T>(_value: T): void {
@@ -66,6 +81,36 @@ describe("TypeScript inference & public API types", () => {
 
         const dur = formatDuration(Temporal.Duration.from({ minutes: 5 }));
         assertType<string>(dur);
+
+        // Tier 2: interval, business, recurrence + strict Generator<T, void, undefined>
+        const dr: DateRange = dateRange(d, d);
+        const ii: InstantInterval = instantInterval(inst, inst);
+        const zi: ZonedInterval = zonedInterval(zdt, zdt);
+        assertType<Generator<Temporal.PlainDate, void, undefined>>(eachDay(dr));
+        assertType<Generator<Temporal.Instant, void, undefined>>(eachHour(ii));
+        assertType<Generator<Temporal.ZonedDateTime, void, undefined>>(
+            eachHour(zi)
+        );
+
+        const cal: BusinessCalendar = createBusinessCalendar({
+            weekendDays: [6, 7],
+        });
+        assertType<ReadonlySet<DayOfWeek>>(cal.weekendDays);
+        assertType<Generator<Temporal.PlainDate, void, undefined>>(
+            eachBusinessDay(d, d, cal)
+        );
+
+        const rule: RecurrenceRule = createRecurrenceRule({
+            dtstart: zdt,
+            frequency: "daily",
+            count: 1,
+        });
+        assertType<Generator<Temporal.ZonedDateTime, void, undefined>>(
+            occurrences(rule)
+        );
+        assertType<Generator<Temporal.ZonedDateTime, void, undefined>>(
+            occurrencesBetween(rule, zdt, zdt)
+        );
 
         expect(hasTemporalSupport()).toBe(true);
     });

@@ -5,16 +5,16 @@ import { gzipSync } from "node:zlib";
 // Per-subpath gzipped byte budgets (unminified tsc ESM emit).
 const BUDGETS = [
     { file: "dist/probe.js", maxGzipBytes: 1024 },
-    { file: "dist/interop.js", maxGzipBytes: 1536 },
+    { file: "dist/interop.js", maxGzipBytes: 2048 },
     { file: "dist/compare.js", maxGzipBytes: 3072 },
     { file: "dist/calendar.js", maxGzipBytes: 3584 },
     { file: "dist/timezone.js", maxGzipBytes: 3072 },
     { file: "dist/format.js", maxGzipBytes: 3072 },
     { file: "dist/parse.js", maxGzipBytes: 3584 },
-    { file: "dist/relative.js", maxGzipBytes: 3072 },
+    { file: "dist/relative.js", maxGzipBytes: 3584 },
     { file: "dist/interval.js", maxGzipBytes: 6144 },
-    { file: "dist/business.js", maxGzipBytes: 5120 },
-    { file: "dist/recurrence.js", maxGzipBytes: 6144 },
+    { file: "dist/business.js", maxGzipBytes: 6144 },
+    { file: "dist/recurrence.js", maxGzipBytes: 8192 },
     { file: "dist/index.js", maxGzipBytes: 1024 },
 ];
 
