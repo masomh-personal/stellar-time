@@ -6,8 +6,15 @@ import {
     createBusinessCalendar,
 } from "../src/business.js";
 import { sortAsc, sortDesc } from "../src/compare.js";
+import { nextCronRun, parseCron, previousCronRun } from "../src/cron.js";
 import { format } from "../src/format.js";
-import { gaps, instantInterval, merge } from "../src/interval.js";
+import {
+    gaps,
+    instantInterval,
+    intersectAll,
+    merge,
+    subtractAll,
+} from "../src/interval.js";
 import { parsePlainDate } from "../src/parse.js";
 import {
     createRecurrenceRule,
@@ -240,5 +247,44 @@ describe("performance & algorithmic complexity guards", () => {
         expect(parsedCount).toBe(2000);
         expect(formatted).toBe("Monday, June 15, 2026 14:30:45 -04:00 EDT");
         expect(elapsedMs).toBeLessThan(500);
+    });
+
+    test("interval: subtractAll and intersectAll run in O((n + m) log(n + m)) on 5,000 intervals", () => {
+        const origin = Temporal.Instant.from("2026-01-01T00:00:00Z");
+        const base = Array.from({ length: 2500 }, (_, i) =>
+            instantInterval(
+                origin.add({ hours: i * 4 }),
+                origin.add({ hours: i * 4 + 3 })
+            )
+        );
+        const removals = Array.from({ length: 2500 }, (_, i) =>
+            instantInterval(
+                origin.add({ hours: i * 4 + 1 }),
+                origin.add({ hours: i * 4 + 2 })
+            )
+        );
+
+        const t0 = performance.now();
+        const remaining = subtractAll(base, removals);
+        const common = intersectAll(base, removals);
+        const elapsedMs = performance.now() - t0;
+
+        expect(remaining).toHaveLength(5000);
+        expect(common).toHaveLength(2500);
+        expect(elapsedMs).toBeLessThan(250);
+    });
+
+    test("cron: field-jumping finds sparse Feb 29 runs in < 50ms", () => {
+        const leapCron = parseCron("0 9 29 2 *", { timeZone: "UTC" });
+        const start = Temporal.Instant.from("2025-01-01T00:00:00Z");
+
+        const t0 = performance.now();
+        const next = nextCronRun(leapCron, start);
+        const prev = previousCronRun(leapCron, start);
+        const elapsedMs = performance.now() - t0;
+
+        expect(next?.toPlainDate().toString()).toBe("2028-02-29");
+        expect(prev?.toPlainDate().toString()).toBe("2024-02-29");
+        expect(elapsedMs).toBeLessThan(50);
     });
 });

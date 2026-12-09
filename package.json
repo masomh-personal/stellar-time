@@ -3,7 +3,9 @@
     "version": "0.1.0",
     "description": "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal",
     "keywords": [
+        "business-days",
         "calendar",
+        "cron",
         "date",
         "datetime",
         "dst",
@@ -11,15 +13,18 @@
         "esm",
         "format",
         "iana",
+        "interval",
         "parse",
+        "recurrence",
         "relative-time",
+        "rrule",
         "temporal",
         "time",
         "timezone",
         "typescript",
         "zero-dependency"
     ],
-    "homepage": "https://github.com/masomh-personal/stellar-time#readme",
+    "homepage": "https://stellar-time.hamadeh.dev",
     "bugs": {
         "url": "https://github.com/masomh-personal/stellar-time/issues"
     },
@@ -83,6 +88,10 @@
         "./recurrence": {
             "types": "./dist/recurrence.d.ts",
             "import": "./dist/recurrence.js"
+        },
+        "./cron": {
+            "types": "./dist/cron.d.ts",
+            "import": "./dist/cron.js"
         }
     },
     "scripts": {

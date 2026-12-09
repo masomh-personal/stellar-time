@@ -11,6 +11,7 @@ import * as interop from "../dist/interop.js";
 import * as interval from "../dist/interval.js";
 import * as business from "../dist/business.js";
 import * as recurrence from "../dist/recurrence.js";
+import * as cron from "../dist/cron.js";
 
 const subpaths = {
     probe,
@@ -24,6 +25,7 @@ const subpaths = {
     interval,
     business,
     recurrence,
+    cron,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -172,6 +174,81 @@ const rrule = recurrence.parseRRule(
 assert.strictEqual([...recurrence.occurrences(rrule)].length, 3);
 assert.strictEqual(recurrence.toRRule(rrule), "FREQ=MONTHLY;BYDAY=3TU;COUNT=3");
 
+assert.strictEqual(
+    calendar.fiscalYear(Temporal.PlainDate.from("2026-10-01"), {
+        startMonth: 10,
+    }),
+    2027
+);
+assert.strictEqual(
+    calendar.endOfDay(Temporal.PlainDateTime.from("2026-06-15T10:00")).hour,
+    23
+);
+assert.strictEqual(
+    timezone.classifyWallTime(
+        Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+        "America/New_York"
+    ).status,
+    "skipped"
+);
+assert.strictEqual(interval.intervalDuration(dr1).days, 6);
+assert.strictEqual(interval.subtractAll([dr1], [dr2]).length, 1);
+assert.strictEqual(interval.intersectAll([dr1], [dr1]).length, 1);
+assert.strictEqual(business.holidaysInYear(2026, bizCal).length, 1);
+assert.strictEqual(
+    [
+        ...business.eachHoliday(
+            Temporal.PlainDate.from("2026-01-01"),
+            Temporal.PlainDate.from("2026-12-31"),
+            bizCal
+        ),
+    ].length,
+    1
+);
+
+const cronExpr = cron.parseCron("0 9 * * MON-FRI", {
+    timeZone: "America/New_York",
+});
+assert.strictEqual(
+    cron.matchesCron(
+        cronExpr,
+        Temporal.ZonedDateTime.from("2026-06-15T09:00:00[America/New_York]")
+    ),
+    true
+);
+assert.strictEqual(
+    cron
+        .nextCronRun(
+            cronExpr,
+            Temporal.ZonedDateTime.from("2026-06-12T10:00:00[America/New_York]")
+        )
+        ?.toPlainDate()
+        .toString(),
+    "2026-06-15"
+);
+assert.strictEqual(
+    cron
+        .previousCronRun(
+            cronExpr,
+            Temporal.ZonedDateTime.from("2026-06-15T08:00:00[America/New_York]")
+        )
+        ?.toPlainDate()
+        .toString(),
+    "2026-06-12"
+);
+assert.strictEqual(
+    [
+        ...cron.cronRunsBetween(
+            cronExpr,
+            Temporal.ZonedDateTime.from(
+                "2026-06-15T00:00:00[America/New_York]"
+            ),
+            Temporal.ZonedDateTime.from("2026-06-19T23:59:59[America/New_York]")
+        ),
+    ].length,
+    5
+);
+
 console.log(
-    `Node ESM smoke test passed on Node ${process.version} (all 11 subpaths + root barrel verified).`
+    `Node ESM smoke test passed on Node ${process.version} (all 12 subpaths + root barrel verified).`
 );
