@@ -360,5 +360,27 @@ describe("error boundaries", () => {
         expect(() =>
             formatDuration(dur, { locale: 123 as unknown as string })
         ).toThrow(TypeError);
+
+        // Non-object options & non-string enum options throw TypeError consistently
+        expect(() =>
+            formatRelative(instant, "bad" as unknown as { locale: string })
+        ).toThrow(TypeError);
+        expect(() =>
+            formatDuration(dur, [] as unknown as { style: "long" })
+        ).toThrow(TypeError);
+        expect(() =>
+            formatDuration(dur, { style: 123 as unknown as "long" })
+        ).toThrow(TypeError);
+        expect(() =>
+            format(date, "YYYY-MM-DD", { locale: "not_a_valid_locale_tag!!" })
+        ).toThrow(RangeError);
+        expect(() =>
+            monthGrid(Temporal.PlainYearMonth.from("2026-06"), {
+                fixedWeeks: "yes" as unknown as boolean,
+            })
+        ).toThrow(TypeError);
+        expect(() =>
+            isBetween(date, date, date, 123 as unknown as "[]")
+        ).toThrow(TypeError);
     });
 });

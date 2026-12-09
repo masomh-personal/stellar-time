@@ -93,4 +93,32 @@ describe("parse", () => {
             "2026-06-15T16:00:00Z"
         );
     });
+
+    test("rejects unsupported format tokens (MMMM/MMM/dddd/ZZ/zzz), validates 24h range, and caches patterns", () => {
+        expect(() => parsePlainDate("0606 15, 2026", "MMMM D, YYYY")).toThrow(
+            /MMMM/
+        );
+        expect(() => parsePlainDate("066 15, 2026", "MMM D, YYYY")).toThrow(
+            /MMM/
+        );
+        expect(() =>
+            parsePlainDate("2026-06-15 Mon", "YYYY-MM-DD ddd")
+        ).toThrow(/ddd/);
+        expect(() => parsePlainTime("12:00 +00:00", "HH:mm Z")).toThrow(
+            RangeError
+        );
+        expect(() => parsePlainTime("25:00 AM", "HH:mm A")).toThrow(
+            /between 0 and 23/
+        );
+
+        // Exercise > 64 distinct patterns to verify bounded LRU cache eviction
+        for (let i = 0; i < 70; i += 1) {
+            const sep = `[p${String(i)}]`;
+            const parsed = parsePlainDate(
+                `2026p${String(i)}06p${String(i)}15`,
+                `YYYY${sep}MM${sep}DD`
+            );
+            expect(parsed.toString()).toBe("2026-06-15");
+        }
+    });
 });

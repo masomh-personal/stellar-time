@@ -175,5 +175,95 @@ describe("compare", () => {
         expect(sortAsc([])).toEqual([]);
         expect(sortAsc([d1])).toEqual([d1]);
         expect(sortDesc([d1])).toEqual([d1]);
+
+        // Exercise specialized sorters across all 7 Temporal types
+        expect(
+            sortAsc([
+                Temporal.Instant.from("2026-06-02T00:00:00Z"),
+                Temporal.Instant.from("2026-06-01T00:00:00Z"),
+            ]).map((x) => x.toString())
+        ).toEqual(["2026-06-01T00:00:00Z", "2026-06-02T00:00:00Z"]);
+        expect(
+            sortDesc([
+                Temporal.ZonedDateTime.from("2026-06-01T00:00[UTC]"),
+                Temporal.ZonedDateTime.from("2026-06-02T00:00[UTC]"),
+            ]).map((x) => x.toString())
+        ).toEqual([
+            "2026-06-02T00:00:00+00:00[UTC]",
+            "2026-06-01T00:00:00+00:00[UTC]",
+        ]);
+        expect(
+            sortAsc([
+                Temporal.PlainDateTime.from("2026-06-02T00:00"),
+                Temporal.PlainDateTime.from("2026-06-01T00:00"),
+            ]).map((x) => x.toString())
+        ).toEqual(["2026-06-01T00:00:00", "2026-06-02T00:00:00"]);
+        expect(
+            sortAsc([
+                Temporal.PlainTime.from("12:00"),
+                Temporal.PlainTime.from("08:00"),
+            ]).map((x) => x.toString())
+        ).toEqual(["08:00:00", "12:00:00"]);
+        expect(
+            sortAsc([
+                Temporal.PlainYearMonth.from("2026-12"),
+                Temporal.PlainYearMonth.from("2026-01"),
+            ]).map((x) => x.toString())
+        ).toEqual(["2026-01", "2026-12"]);
+        expect(
+            sortAsc([
+                Temporal.Duration.from({ hours: 2 }),
+                Temporal.Duration.from({ hours: 1 }),
+            ]).map((x) => x.toString())
+        ).toEqual(["PT1H", "PT2H"]);
+    });
+
+    test("sortAsc and sortDesc reject undefined, sparse arrays, and mismatched types", () => {
+        const d1 = Temporal.PlainDate.from("2026-01-01");
+        expect(() =>
+            sortAsc([d1, undefined as unknown as Temporal.PlainDate])
+        ).toThrow(TypeError);
+        expect(() =>
+            sortDesc([undefined as unknown as Temporal.PlainDate, d1])
+        ).toThrow(TypeError);
+        expect(() =>
+            sortAsc([undefined as unknown as Temporal.PlainDate])
+        ).toThrow(TypeError);
+        expect(() =>
+            sortDesc([
+                undefined as unknown as Temporal.PlainDate,
+                undefined as unknown as Temporal.PlainDate,
+            ])
+        ).toThrow(TypeError);
+        const sparse = new Array<Temporal.PlainDate>(2);
+        sparse[0] = d1;
+        expect(() => sortAsc(sparse)).toThrow(TypeError);
+        expect(() =>
+            sortAsc([
+                Temporal.Duration.from({ months: 1 }),
+                Temporal.Duration.from({ months: 2 }),
+            ])
+        ).toThrow(RangeError);
+    });
+
+    test("isSameDay, isSameMonth, and isSameYear distinguish different calendars", () => {
+        const iso = Temporal.PlainDate.from("2026-06-15");
+        const islamic = Temporal.PlainDate.from({
+            calendar: "islamic-civil",
+            year: 2026,
+            month: 6,
+            day: 15,
+        });
+        expect(isSameDay(iso, islamic)).toBe(false);
+        expect(isSameMonth(iso, islamic)).toBe(false);
+        expect(isSameYear(iso, islamic)).toBe(false);
+
+        const islamicSame = Temporal.PlainDate.from({
+            calendar: "islamic-civil",
+            year: 2026,
+            month: 6,
+            day: 15,
+        });
+        expect(isSameDay(islamic, islamicSame)).toBe(true);
     });
 });

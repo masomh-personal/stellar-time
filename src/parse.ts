@@ -1,4 +1,9 @@
-import { assertFiniteNumber, assertString } from "./internal/validation.js";
+import { getOrCreateCached } from "./internal/cache.js";
+import {
+    assertFiniteNumber,
+    assertOptionsObject,
+    assertString,
+} from "./internal/validation.js";
 
 /**
  * Options for strict date parsing ({@link parsePlainDate} and {@link parsePlainDateTime}).
@@ -63,7 +68,9 @@ interface ParsedFields {
 }
 
 const PARSE_TOKEN_REGEX =
-    /\[([^\]]*)\]|YYYY|YY|MM|M|DD|D|HH|H|hh|h|mm|m|ss|s|SSS|A|a/g;
+    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|dd|DD|D|HH|H|hh|h|mm|m|ss|s|SSS|A|a|ZZ|Z|zzz/g;
+
+const compiledPatternCache = new Map<string, CompiledPattern>();
 
 const TOKEN_CAPTURE: Record<ParseToken, string> = {
     YYYY: "(-?\\d{4})",
@@ -142,40 +149,43 @@ function compilePattern(
     allowedTokens: Set<ParseToken>,
     context: string
 ): CompiledPattern {
-    validateBrackets(pattern);
-    const tokens: ParseToken[] = [];
-    let regexSource = "^";
-    let lastIndex = 0;
+    const cacheKey = `${context}\0${pattern}`;
+    return getOrCreateCached(compiledPatternCache, cacheKey, () => {
+        validateBrackets(pattern);
+        const tokens: ParseToken[] = [];
+        let regexSource = "^";
+        let lastIndex = 0;
 
-    for (const match of pattern.matchAll(PARSE_TOKEN_REGEX)) {
-        const matchIndex = match.index;
-        if (matchIndex > lastIndex) {
-            regexSource += escapeRegexLiteral(
-                pattern.slice(lastIndex, matchIndex)
-            );
-        }
-        const escapedLiteral = match[1];
-        if (escapedLiteral !== undefined) {
-            regexSource += escapeRegexLiteral(escapedLiteral);
-        } else {
-            const token = match[0] as ParseToken;
-            if (!allowedTokens.has(token)) {
-                throw new RangeError(
-                    `Token "${token}" is not supported in ${context}.`
+        for (const match of pattern.matchAll(PARSE_TOKEN_REGEX)) {
+            const matchIndex = match.index;
+            if (matchIndex > lastIndex) {
+                regexSource += escapeRegexLiteral(
+                    pattern.slice(lastIndex, matchIndex)
                 );
             }
-            tokens.push(token);
-            regexSource += TOKEN_CAPTURE[token];
+            const escapedLiteral = match[1];
+            if (escapedLiteral !== undefined) {
+                regexSource += escapeRegexLiteral(escapedLiteral);
+            } else {
+                const token = match[0] as ParseToken;
+                if (!allowedTokens.has(token)) {
+                    throw new RangeError(
+                        `Token "${token}" is not supported in ${context}.`
+                    );
+                }
+                tokens.push(token);
+                regexSource += TOKEN_CAPTURE[token];
+            }
+            lastIndex = matchIndex + match[0].length;
         }
-        lastIndex = matchIndex + match[0].length;
-    }
 
-    if (lastIndex < pattern.length) {
-        regexSource += escapeRegexLiteral(pattern.slice(lastIndex));
-    }
-    regexSource += "$";
+        if (lastIndex < pattern.length) {
+            regexSource += escapeRegexLiteral(pattern.slice(lastIndex));
+        }
+        regexSource += "$";
 
-    return { regex: new RegExp(regexSource), tokens };
+        return { regex: new RegExp(regexSource), tokens };
+    });
 }
 
 function assignField<K extends keyof ParsedFields>(
@@ -262,6 +272,7 @@ function extractFields(
 }
 
 function resolveTwoDigitYearBase(options?: ParseDateOptions): number {
+    assertOptionsObject(options);
     const base = options?.twoDigitYearBase ?? 2000;
     assertFiniteNumber(base, "options.twoDigitYearBase");
     if (!Number.isSafeInteger(base)) {
@@ -295,6 +306,11 @@ function resolveHour(fields: ParsedFields): number {
         return fields.hour12 === 12 ? 12 : fields.hour12 + 12;
     }
     if (fields.hour24 !== undefined) {
+        if (fields.hour24 < 0 || fields.hour24 > 23) {
+            throw new RangeError(
+                `24-hour value must be between 0 and 23, received ${String(fields.hour24)}.`
+            );
+        }
         if (fields.meridiem !== undefined) {
             const expected = fields.hour24 < 12 ? "AM" : "PM";
             if (fields.meridiem !== expected) {
@@ -485,13 +501,16 @@ export function parseZonedDateTime(
     options?: ParseZonedDateTimeOptions
 ): Temporal.ZonedDateTime {
     assertString(input, "input");
+    assertOptionsObject(options);
     const offset = options?.offset ?? "reject";
+    assertString(offset, "options.offset");
     if (!VALID_OFFSET_POLICIES.has(offset)) {
         throw new RangeError(
             `Invalid offset option "${String(offset)}". Expected "ignore", "use", "prefer", or "reject".`
         );
     }
     const disambiguation = options?.disambiguation ?? "compatible";
+    assertString(disambiguation, "options.disambiguation");
     if (!VALID_DISAMBIGUATION.has(disambiguation)) {
         throw new RangeError(
             `Invalid disambiguation option "${String(disambiguation)}". Expected "compatible", "earlier", "later", or "reject".`

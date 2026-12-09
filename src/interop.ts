@@ -37,8 +37,8 @@ export function fromDate(date: Date): Temporal.Instant {
  * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` into a legacy
  * JavaScript `Date`.
  *
- * Sub-millisecond precision (microseconds and nanoseconds) is truncated to
- * milliseconds, matching `Date` resolution.
+ * Sub-millisecond precision (microseconds and nanoseconds) is floored toward
+ * `-∞` (matching `epochMilliseconds` / `Date` resolution).
  *
  * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
  * @returns A `Date` representing the same epoch millisecond.
@@ -55,8 +55,47 @@ export function toDate(value: Temporal.Instant | Temporal.ZonedDateTime): Date {
     return new Date(value.epochMilliseconds);
 }
 
+function decimalSecondsToNanoseconds(seconds: number): bigint {
+    const str = String(seconds);
+    const negative = str.startsWith("-");
+    const unsigned = negative ? str.slice(1) : str;
+
+    const eIndex = unsigned.search(/[eE]/);
+    const mantissa = eIndex === -1 ? unsigned : unsigned.slice(0, eIndex);
+    const exponent =
+        eIndex === -1 ? 0 : Number.parseInt(unsigned.slice(eIndex + 1), 10);
+
+    const dotIndex = mantissa.indexOf(".");
+    const digits =
+        dotIndex === -1
+            ? mantissa
+            : mantissa.slice(0, dotIndex) + mantissa.slice(dotIndex + 1);
+    const fracLen = dotIndex === -1 ? 0 : mantissa.length - dotIndex - 1;
+
+    // Value in nanoseconds is digits * 10^(exponent - fracLen + 9).
+    const shift = exponent - fracLen + 9;
+    let absNs: bigint;
+    if (shift >= 0) {
+        absNs = BigInt(digits) * 10n ** BigInt(shift);
+    } else {
+        const trim = -shift;
+        if (trim > digits.length) {
+            absNs = 0n;
+        } else {
+            const intPart = digits.slice(0, digits.length - trim) || "0";
+            const roundDigit = Number(digits[digits.length - trim] ?? "0");
+            absNs = BigInt(intPart) + (roundDigit >= 5 ? 1n : 0n);
+        }
+    }
+    return negative ? -absNs : absNs;
+}
+
 /**
  * Converts Unix epoch seconds (integer or fractional) into a `Temporal.Instant`.
+ *
+ * Fractional values are converted from their exact shortest ECMAScript decimal
+ * representation to nanosecond `BigInt` precision to avoid IEEE-754 scaling
+ * drift on non-dyadic decimals (e.g., `1700000000.123`).
  *
  * @param seconds - Finite Unix timestamp in seconds.
  * @returns The corresponding `Temporal.Instant`.
@@ -76,11 +115,8 @@ export function fromUnixSeconds(seconds: number): Temporal.Instant {
             BigInt(seconds) * NANOSECONDS_PER_SECOND
         );
     }
-    const wholeSeconds = Math.trunc(seconds);
-    const fractionalNanoseconds = Math.round((seconds - wholeSeconds) * 1e9);
     return Temporal.Instant.fromEpochNanoseconds(
-        BigInt(wholeSeconds) * NANOSECONDS_PER_SECOND +
-            BigInt(fractionalNanoseconds)
+        decimalSecondsToNanoseconds(seconds)
     );
 }
 

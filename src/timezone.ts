@@ -2,6 +2,8 @@ import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertInstant,
     assertInstantOrZoned,
+    assertOptionsObject,
+    assertString,
     assertValidTimeZone,
     assertZonedDateTime,
     checkValidTimeZone,
@@ -116,13 +118,26 @@ export function getTimeZoneOffset(
     return instant.toZonedDateTimeISO(timeZone).offset;
 }
 
+const ONE_YEAR_NS = 366n * 86_400_000_000_000n;
+
+function transitionDelta(transition: Temporal.ZonedDateTime): number {
+    return (
+        transition.offsetNanoseconds -
+        transition.subtract({ nanoseconds: 1 }).offsetNanoseconds
+    );
+}
+
 /**
  * Returns `true` if `zdt` is observing Daylight Saving Time (DST) at its
  * instant in its time zone.
  *
- * Compares `zdt.offsetNanoseconds` against the standard (minimum) offset
- * observed in `zdt.timeZoneId` across the same calendar year. Zones without DST
- * transitions always return `false`.
+ * Because Stage 4 `Temporal` does not expose raw tzdb `isdst` flags directly,
+ * this helper inspects adjacent UTC offset transitions within ±1 year of `zdt`
+ * to distinguish oscillatory DST from one-way permanent standard-offset shifts
+ * (such as `Asia/Almaty` in 2024), then compares `zdt.offsetNanoseconds`
+ * against the minimum offset across surrounding ISO-year anchor points and
+ * adjacent transition boundaries. Zones without oscillating transitions always
+ * return `false`.
  *
  * @param zdt - A `Temporal.ZonedDateTime`.
  * @returns `true` if DST is active, otherwise `false`.
@@ -137,21 +152,77 @@ export function getTimeZoneOffset(
  */
 export function isDST(zdt: Temporal.ZonedDateTime): boolean {
     assertZonedDateTime(zdt, "zdt");
+    const prev = zdt.getTimeZoneTransition("previous");
+    const next = zdt.getTimeZoneTransition("next");
+    const zdtNs = zdt.epochNanoseconds;
+    const hasPrevNear =
+        prev !== null && zdtNs - prev.epochNanoseconds <= ONE_YEAR_NS;
+    const hasNextNear =
+        next !== null && next.epochNanoseconds - zdtNs <= ONE_YEAR_NS;
+
+    if (!hasPrevNear && !hasNextNear) {
+        return false;
+    }
+
+    // Verify oscillatory behavior (opposite-sign offset transitions) so one-way
+    // permanent standard-offset changes are not misclassified as DST.
+    let oscillates = false;
+    if (hasPrevNear && hasNextNear) {
+        oscillates = transitionDelta(prev) * transitionDelta(next) < 0;
+    }
+    if (!oscillates && hasPrevNear) {
+        const prevPrev = prev.getTimeZoneTransition("previous");
+        if (
+            prevPrev !== null &&
+            prev.epochNanoseconds - prevPrev.epochNanoseconds <= ONE_YEAR_NS &&
+            transitionDelta(prevPrev) * transitionDelta(prev) < 0
+        ) {
+            oscillates = true;
+        }
+    }
+    if (!oscillates && hasNextNear) {
+        const nextNext = next.getTimeZoneTransition("next");
+        if (
+            nextNext !== null &&
+            nextNext.epochNanoseconds - next.epochNanoseconds <= ONE_YEAR_NS &&
+            transitionDelta(next) * transitionDelta(nextNext) < 0
+        ) {
+            oscillates = true;
+        }
+    }
+    if (!oscillates) {
+        return false;
+    }
+
     const tz = zdt.timeZoneId;
+    const isoYear = zdt.withCalendar("iso8601").year;
     const jan = Temporal.PlainDateTime.from({
-        year: zdt.year,
+        year: isoYear,
         month: 1,
         day: 1,
     }).toZonedDateTime(tz);
     const jul = Temporal.PlainDateTime.from({
-        year: zdt.year,
+        year: isoYear,
         month: 7,
         day: 1,
     }).toZonedDateTime(tz);
-    const standardOffset = Math.min(
-        jan.offsetNanoseconds,
-        jul.offsetNanoseconds
-    );
+
+    let standardOffset = Math.min(jan.offsetNanoseconds, jul.offsetNanoseconds);
+    if (hasPrevNear) {
+        standardOffset = Math.min(
+            standardOffset,
+            prev.subtract({ nanoseconds: 1 }).offsetNanoseconds,
+            prev.offsetNanoseconds
+        );
+    }
+    if (hasNextNear) {
+        standardOffset = Math.min(
+            standardOffset,
+            next.subtract({ nanoseconds: 1 }).offsetNanoseconds,
+            next.offsetNanoseconds
+        );
+    }
+
     return zdt.offsetNanoseconds > standardOffset;
 }
 
@@ -225,11 +296,11 @@ export function formatTimeZoneName(
     options?: FormatTimeZoneNameOptions
 ): string {
     assertZonedDateTime(zdt, "zdt");
+    assertOptionsObject(options);
     const locale = options?.locale ?? "en-US";
-    if (typeof locale !== "string") {
-        throw new TypeError("Expected options.locale to be a string.");
-    }
+    assertString(locale, "options.locale");
     const style = options?.style ?? "short";
+    assertString(style, "options.style");
     if (!VALID_TZ_STYLES.has(style)) {
         throw new RangeError(
             `Invalid time zone name style "${String(style)}". Expected "short", "long", "shortOffset", or "longOffset".`

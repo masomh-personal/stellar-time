@@ -155,4 +155,17 @@ describe("calendar", () => {
         }
         expect(fixed[5]?.[6]?.toString()).toBe("2026-03-14");
     });
+
+    test("quarter helpers reject non-12-month calendar years", () => {
+        // 5784 is a 13-month Hebrew leap year
+        const hebrewLeap = Temporal.PlainDate.from({
+            calendar: "hebrew",
+            year: 5784,
+            month: 13,
+            day: 1,
+        });
+        expect(() => quarterOfYear(hebrewLeap)).toThrow(RangeError);
+        expect(() => startOfQuarter(hebrewLeap)).toThrow(RangeError);
+        expect(() => endOfQuarter(hebrewLeap)).toThrow(RangeError);
+    });
 });

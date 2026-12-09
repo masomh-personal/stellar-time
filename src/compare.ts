@@ -255,7 +255,12 @@ export function isSameDay<T extends TemporalDateLike>(a: T, b: T): boolean {
             `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
         );
     }
-    return a.year === b.year && a.month === b.month && a.day === b.day;
+    return (
+        a.calendarId === b.calendarId &&
+        a.year === b.year &&
+        a.month === b.month &&
+        a.day === b.day
+    );
 }
 
 /**
@@ -288,7 +293,11 @@ export function isSameMonth<T extends TemporalMonthLike>(a: T, b: T): boolean {
             `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
         );
     }
-    return a.year === b.year && a.month === b.month;
+    return (
+        a.calendarId === b.calendarId &&
+        a.year === b.year &&
+        a.month === b.month
+    );
 }
 
 /**
@@ -321,7 +330,7 @@ export function isSameYear<T extends TemporalMonthLike>(a: T, b: T): boolean {
             `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
         );
     }
-    return a.year === b.year;
+    return a.calendarId === b.calendarId && a.year === b.year;
 }
 
 /**
@@ -353,6 +362,9 @@ export function isBetween<T extends TemporalComparable>(
     end: T,
     inclusivity: Inclusivity = "[]"
 ): boolean {
+    if (typeof inclusivity !== "string") {
+        throw new TypeError("Expected inclusivity to be a string.");
+    }
     if (
         inclusivity !== "[]" &&
         inclusivity !== "[)" &&
@@ -488,6 +500,95 @@ export function clamp<T extends TemporalComparable>(
     return value;
 }
 
+interface TypedSorter<T> {
+    readonly guard: (value: unknown) => boolean;
+    readonly compare: (a: T, b: T) => number;
+    readonly typeName: string;
+}
+
+function resolveSorter<T extends TemporalComparable>(
+    first: unknown
+): TypedSorter<T> {
+    if (isInstant(first)) {
+        return {
+            guard: isInstant,
+            compare: Temporal.Instant.compare as (a: T, b: T) => number,
+            typeName: "Instant",
+        };
+    }
+    if (isZonedDateTime(first)) {
+        return {
+            guard: isZonedDateTime,
+            compare: Temporal.ZonedDateTime.compare as (a: T, b: T) => number,
+            typeName: "ZonedDateTime",
+        };
+    }
+    if (isPlainDate(first)) {
+        return {
+            guard: isPlainDate,
+            compare: Temporal.PlainDate.compare as (a: T, b: T) => number,
+            typeName: "PlainDate",
+        };
+    }
+    if (isPlainDateTime(first)) {
+        return {
+            guard: isPlainDateTime,
+            compare: Temporal.PlainDateTime.compare as (a: T, b: T) => number,
+            typeName: "PlainDateTime",
+        };
+    }
+    if (isPlainTime(first)) {
+        return {
+            guard: isPlainTime,
+            compare: Temporal.PlainTime.compare as (a: T, b: T) => number,
+            typeName: "PlainTime",
+        };
+    }
+    if (isPlainYearMonth(first)) {
+        return {
+            guard: isPlainYearMonth,
+            compare: Temporal.PlainYearMonth.compare as (a: T, b: T) => number,
+            typeName: "PlainYearMonth",
+        };
+    }
+    if (isDuration(first)) {
+        return {
+            guard: isDuration,
+            compare: Temporal.Duration.compare as (a: T, b: T) => number,
+            typeName: "Duration",
+        };
+    }
+    throw new TypeError(
+        "Expected comparable Temporal values (Instant, ZonedDateTime, PlainDate, PlainDateTime, PlainTime, PlainYearMonth, or Duration)."
+    );
+}
+
+function sortTemporal<T extends TemporalComparable>(
+    values: Iterable<T>,
+    descending: boolean
+): T[] {
+    assertIterable<T>(values, "values");
+    const copy = Array.from(values);
+    if (copy.length === 0) {
+        return copy;
+    }
+    const sorter = resolveSorter<T>(copy[0]);
+    for (let i = 1; i < copy.length; i += 1) {
+        if (!sorter.guard(copy[i])) {
+            throw new TypeError(
+                `Cannot compare Temporal.${sorter.typeName} with a different type.`
+            );
+        }
+    }
+    if (copy.length === 1) {
+        sorter.compare(copy[0] as T, copy[0] as T);
+        return copy;
+    }
+    return descending
+        ? copy.sort((a, b) => sorter.compare(b, a))
+        : copy.sort(sorter.compare);
+}
+
 /**
  * Returns a new array containing `values` sorted in ascending order without
  * mutating the input.
@@ -510,13 +611,7 @@ export function clamp<T extends TemporalComparable>(
 export function sortAsc<T extends TemporalComparable>(
     values: Iterable<T>
 ): T[] {
-    assertIterable<T>(values, "values");
-    const copy = Array.from(values);
-    if (copy.length === 1) {
-        compareTemporal(copy[0] as T, copy[0] as T);
-        return copy;
-    }
-    return copy.sort(compareTemporal);
+    return sortTemporal(values, false);
 }
 
 /**
@@ -541,11 +636,5 @@ export function sortAsc<T extends TemporalComparable>(
 export function sortDesc<T extends TemporalComparable>(
     values: Iterable<T>
 ): T[] {
-    assertIterable<T>(values, "values");
-    const copy = Array.from(values);
-    if (copy.length === 1) {
-        compareTemporal(copy[0] as T, copy[0] as T);
-        return copy;
-    }
-    return copy.sort((a, b) => compareTemporal(b, a));
+    return sortTemporal(values, true);
 }

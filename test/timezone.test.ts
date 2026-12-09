@@ -141,4 +141,67 @@ describe("timezone", () => {
         const summer = Temporal.Instant.from("2026-07-15T12:00:00Z");
         expect(compareTimeZones("Europe/London", "UTC", summer)).toBe(3600);
     });
+
+    test("isValidTimeZone rejects ISO timestamps, bracketed annotations, and whitespace", () => {
+        expect(isValidTimeZone("2026-06-15T12:00:00Z")).toBe(false);
+        expect(
+            isValidTimeZone("2026-06-15T12:00:00+02:00[America/New_York]")
+        ).toBe(false);
+        expect(isValidTimeZone("[America/New_York]")).toBe(false);
+        expect(isValidTimeZone(" America/New_York")).toBe(false);
+        expect(isValidTimeZone("America/New_York ")).toBe(false);
+        expect(isValidTimeZone("+05:30")).toBe(true);
+        expect(isValidTimeZone("+0530")).toBe(true);
+        expect(isValidTimeZone("-00:00")).toBe(true);
+        expect(isValidTimeZone("Etc/GMT+5")).toBe(true);
+        expect(isValidTimeZone("UTC")).toBe(true);
+    });
+
+    test("isDST handles non-ISO calendars, permanent offset shifts, Ramadan, and fixed offsets", () => {
+        // Non-ISO calendar in Europe/London (year 1447/1448 in islamic-civil must not check Gregorian 1448 LMT)
+        const londonJanIslamic = Temporal.ZonedDateTime.from(
+            "2026-01-15T12:00[Europe/London]"
+        ).withCalendar("islamic-civil");
+        const londonJulIslamic = Temporal.ZonedDateTime.from(
+            "2026-07-15T12:00[Europe/London]"
+        ).withCalendar("islamic-civil");
+        expect(isDST(londonJanIslamic)).toBe(false);
+        expect(isDST(londonJulIslamic)).toBe(true);
+
+        // One-way permanent standard-offset reduction (Asia/Almaty 2024-03-01: +06 -> +05)
+        expect(
+            isDST(Temporal.ZonedDateTime.from("2024-01-15T12:00[Asia/Almaty]"))
+        ).toBe(false);
+        expect(
+            isDST(Temporal.ZonedDateTime.from("2024-06-15T12:00[Asia/Almaty]"))
+        ).toBe(false);
+
+        // Asia/Qostanay permanent shift in 2024 (+06 -> +05)
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from("2024-01-15T12:00[Asia/Qostanay]")
+            )
+        ).toBe(false);
+
+        // Africa/Casablanca Ramadan pause (drops from +01:00 to +00:00 during Ramadan 2026)
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-03-01T12:00[Africa/Casablanca]"
+                )
+            )
+        ).toBe(false);
+        expect(
+            isDST(
+                Temporal.ZonedDateTime.from(
+                    "2026-07-01T12:00[Africa/Casablanca]"
+                )
+            )
+        ).toBe(true);
+
+        // Fixed offset time zone
+        expect(
+            isDST(Temporal.ZonedDateTime.from("2026-07-01T12:00+05:30[+05:30]"))
+        ).toBe(false);
+    });
 });

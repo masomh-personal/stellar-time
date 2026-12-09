@@ -1,5 +1,7 @@
 import {
+    assertBoolean,
     assertDayOfWeek,
+    assertOptionsObject,
     assertPlainDate,
     assertPlainYearMonth,
     isPlainDate,
@@ -91,9 +93,7 @@ function toBoundaryStart<T extends CalendarDateInput>(
             nanosecond: 0,
         }) as T;
     }
-    return targetDate
-        .toZonedDateTime({ timeZone: original.timeZoneId })
-        .startOfDay() as T;
+    return targetDate.toZonedDateTime({ timeZone: original.timeZoneId }) as T;
 }
 
 function toBoundaryEnd<T extends CalendarDateInput>(
@@ -115,12 +115,12 @@ function toBoundaryEnd<T extends CalendarDateInput>(
     }
     const nextDayStart = targetDate
         .add({ days: 1 })
-        .toZonedDateTime({ timeZone: original.timeZoneId })
-        .startOfDay();
+        .toZonedDateTime({ timeZone: original.timeZoneId });
     return nextDayStart.subtract({ nanoseconds: 1 }) as T;
 }
 
 function resolveWeekStartsOn(options?: WeekOptions): DayOfWeek {
+    assertOptionsObject(options);
     const weekStartsOn = options?.weekStartsOn ?? 1;
     assertDayOfWeek(weekStartsOn, "options.weekStartsOn");
     return weekStartsOn;
@@ -216,12 +216,23 @@ export function endOfMonth<T extends CalendarDateInput>(value: T): T {
     return toBoundaryEnd(value, target);
 }
 
+function assertTwelveMonthCalendar(value: CalendarMonthInput): void {
+    if (value.monthsInYear !== 12 || value.month > 12) {
+        throw new RangeError(
+            `Quarter calculations require a 12-month calendar year (received calendar "${value.calendarId}" with ${String(value.monthsInYear)} months in year ${String(value.year)}).`
+        );
+    }
+}
+
 /**
  * Returns the start of the calendar quarter containing `value`.
+ *
+ * Requires a 12-month calendar year (e.g., ISO 8601 / Gregorian).
  *
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If `value`'s calendar year does not have 12 months (e.g., a 13-month Hebrew leap year).
  * @example
  * ```ts
  * import { startOfQuarter } from "stellar-time/calendar";
@@ -231,6 +242,7 @@ export function endOfMonth<T extends CalendarDateInput>(value: T): T {
  */
 export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
     const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
     const firstMonth = Math.floor((date.month - 1) / 3) * 3 + 1;
     const target = date.with({ month: firstMonth, day: 1 });
     return toBoundaryStart(value, target);
@@ -239,9 +251,12 @@ export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
 /**
  * Returns the end of the calendar quarter containing `value`.
  *
+ * Requires a 12-month calendar year (e.g., ISO 8601 / Gregorian).
+ *
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The end of the quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If `value`'s calendar year does not have 12 months (e.g., a 13-month Hebrew leap year).
  * @example
  * ```ts
  * import { endOfQuarter } from "stellar-time/calendar";
@@ -251,6 +266,7 @@ export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
  */
 export function endOfQuarter<T extends CalendarDateInput>(value: T): T {
     const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
     const lastMonth = Math.floor((date.month - 1) / 3) * 3 + 3;
     const monthStart = date.with({ month: lastMonth, day: 1 });
     const target = monthStart.with({ day: monthStart.daysInMonth });
@@ -299,9 +315,12 @@ export function endOfYear<T extends CalendarDateInput>(value: T): T {
 /**
  * Returns the 1-based calendar quarter (`1`, `2`, `3`, or `4`) for `value`.
  *
+ * Requires a 12-month calendar year (e.g., ISO 8601 / Gregorian).
+ *
  * @param value - A `PlainDate`, `PlainDateTime`, `ZonedDateTime`, or `PlainYearMonth`.
  * @returns `1`, `2`, `3`, or `4`.
  * @throws {TypeError} If `value` is not a supported month-bearing `Temporal` value.
+ * @throws {RangeError} If `value`'s calendar year does not have 12 months (e.g., a 13-month Hebrew leap year).
  * @example
  * ```ts
  * import { quarterOfYear } from "stellar-time/calendar";
@@ -320,6 +339,7 @@ export function quarterOfYear(value: CalendarMonthInput): 1 | 2 | 3 | 4 {
             "Expected value to be a Temporal.PlainDate, Temporal.PlainDateTime, Temporal.ZonedDateTime, or Temporal.PlainYearMonth."
         );
     }
+    assertTwelveMonthCalendar(value);
     return (Math.floor((value.month - 1) / 3) + 1) as 1 | 2 | 3 | 4;
 }
 
@@ -343,6 +363,7 @@ export function isWeekend(
     options?: WeekendOptions
 ): boolean {
     const date = extractPlainDate(value);
+    assertOptionsObject(options);
     const weekendDays = options?.weekendDays ?? DEFAULT_WEEKEND_DAYS;
     if (!Array.isArray(weekendDays)) {
         throw new TypeError("Expected options.weekendDays to be an array.");
@@ -489,6 +510,7 @@ export function monthGrid(
     assertPlainYearMonth(yearMonth, "yearMonth");
     const weekStartsOn = resolveWeekStartsOn(options);
     const fixedWeeks = options?.fixedWeeks ?? false;
+    assertBoolean(fixedWeeks, "options.fixedWeeks");
 
     const firstOfMonth = yearMonth.toPlainDate({ day: 1 });
     const lastOfMonth = yearMonth.toPlainDate({ day: yearMonth.daysInMonth });

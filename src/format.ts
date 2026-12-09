@@ -1,5 +1,6 @@
 import { getOrCreateCached } from "./internal/cache.js";
 import {
+    assertOptionsObject,
     assertString,
     assertValidTimeZone,
     isInstant,
@@ -80,49 +81,78 @@ function formatYear4(year: number): string {
     return String(year).padStart(4, "0");
 }
 
-function createUtcNoonDate(year: number, month: number, day: number): Date {
-    const date = new Date(Date.UTC(2000, month - 1, day, 12, 0, 0));
-    date.setUTCFullYear(year);
-    return date;
-}
+type DateBearingTemporal =
+    | Temporal.PlainDate
+    | Temporal.PlainDateTime
+    | Temporal.ZonedDateTime;
 
 function formatLocalizedMonth(
-    year: number,
-    month: number,
+    d: DateBearingTemporal,
     locale: string,
     style: "long" | "short"
 ): string {
-    const key = `month|${locale}|${style}`;
+    if (d.calendarId === "iso8601") {
+        const key = `month|${locale}|${style}`;
+        const formatter = getOrCreateCached(
+            intlFormatCache,
+            key,
+            () =>
+                new Intl.DateTimeFormat(locale, {
+                    month: style,
+                    timeZone: "UTC",
+                })
+        );
+        return formatter.format(new Date(Date.UTC(2000, d.month - 1, 15, 12)));
+    }
+    const key = `month|${locale}|${style}|${d.calendarId}`;
     const formatter = getOrCreateCached(
         intlFormatCache,
         key,
         () =>
             new Intl.DateTimeFormat(locale, {
                 month: style,
-                timeZone: "UTC",
+                calendar: d.calendarId,
             })
     );
-    return formatter.format(createUtcNoonDate(year, month, 15));
+    const plainDate = isPlainDate(d) ? d : d.toPlainDate();
+    return (
+        formatter as unknown as { format(value: Temporal.PlainDate): string }
+    ).format(plainDate);
 }
 
 function formatLocalizedWeekday(
-    year: number,
-    month: number,
-    day: number,
+    d: DateBearingTemporal,
     locale: string,
     style: "long" | "short" | "narrow"
 ): string {
-    const key = `weekday|${locale}|${style}`;
+    if (d.calendarId === "iso8601") {
+        const key = `weekday|${locale}|${style}`;
+        const formatter = getOrCreateCached(
+            intlFormatCache,
+            key,
+            () =>
+                new Intl.DateTimeFormat(locale, {
+                    weekday: style,
+                    timeZone: "UTC",
+                })
+        );
+        // 2024-01-01 is a Monday (dayOfWeek === 1), so day 1..7 maps Monday..Sunday.
+        return formatter.format(new Date(Date.UTC(2024, 0, d.dayOfWeek, 12)));
+    }
+    const key = `weekday|${locale}|${style}|${d.calendarId}`;
     const formatter = getOrCreateCached(
         intlFormatCache,
         key,
         () =>
             new Intl.DateTimeFormat(locale, {
                 weekday: style,
-                timeZone: "UTC",
+                calendar: d.calendarId,
             })
     );
-    return formatter.format(createUtcNoonDate(year, month, day));
+    const plainDate = isPlainDate(d) ? d : d.toPlainDate();
+    return (
+        formatter as unknown as { format(value: Temporal.PlainDate): string }
+    ).format(plainDate);
 }
 
 function formatShortZoneName(
@@ -201,10 +231,12 @@ export function format(
 ): string {
     assertString(pattern, "pattern");
     validateBrackets(pattern);
+    assertOptionsObject(options);
 
     const locale = options?.locale ?? "en-US";
-    if (typeof locale !== "string") {
-        throw new TypeError("Expected options.locale to be a string.");
+    assertString(locale, "options.locale");
+    if (options?.locale !== undefined) {
+        Intl.getCanonicalLocales(locale);
     }
 
     let resolved:
@@ -277,24 +309,18 @@ export function format(
                         Math.abs((resolved as Temporal.PlainDate).year) % 100,
                         2
                     );
-                case "MMMM": {
-                    const d = resolved as Temporal.PlainDate;
+                case "MMMM":
                     return formatLocalizedMonth(
-                        d.year,
-                        d.month,
+                        resolved as DateBearingTemporal,
                         locale,
                         "long"
                     );
-                }
-                case "MMM": {
-                    const d = resolved as Temporal.PlainDate;
+                case "MMM":
                     return formatLocalizedMonth(
-                        d.year,
-                        d.month,
+                        resolved as DateBearingTemporal,
                         locale,
                         "short"
                     );
-                }
                 case "MM":
                     return pad((resolved as Temporal.PlainDate).month, 2);
                 case "M":
@@ -303,36 +329,24 @@ export function format(
                     return pad((resolved as Temporal.PlainDate).day, 2);
                 case "D":
                     return String((resolved as Temporal.PlainDate).day);
-                case "dddd": {
-                    const d = resolved as Temporal.PlainDate;
+                case "dddd":
                     return formatLocalizedWeekday(
-                        d.year,
-                        d.month,
-                        d.day,
+                        resolved as DateBearingTemporal,
                         locale,
                         "long"
                     );
-                }
-                case "ddd": {
-                    const d = resolved as Temporal.PlainDate;
+                case "ddd":
                     return formatLocalizedWeekday(
-                        d.year,
-                        d.month,
-                        d.day,
+                        resolved as DateBearingTemporal,
                         locale,
                         "short"
                     );
-                }
-                case "dd": {
-                    const d = resolved as Temporal.PlainDate;
+                case "dd":
                     return formatLocalizedWeekday(
-                        d.year,
-                        d.month,
-                        d.day,
+                        resolved as DateBearingTemporal,
                         locale,
                         "narrow"
                     );
-                }
                 case "HH":
                     return pad((resolved as Temporal.PlainTime).hour, 2);
                 case "H":

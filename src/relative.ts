@@ -1,6 +1,8 @@
 import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertDuration,
+    assertOptionsObject,
+    assertString,
     isInstant,
     isPlainDate,
     isPlainDateTime,
@@ -122,7 +124,10 @@ interface DurationFormatterLike {
 
 type DurationFormatConstructor = new (
     locale: string,
-    options: { style: DurationFormatStyle }
+    options: {
+        style: DurationFormatStyle;
+        secondsDisplay?: "always" | "auto";
+    }
 ) => DurationFormatterLike;
 
 const durationFormatCache = new Map<string, DurationFormatterLike>();
@@ -140,6 +145,10 @@ const DURATION_UNITS = [
     "nanosecond",
 ] as const;
 
+type DurationUnit = (typeof DURATION_UNITS)[number];
+
+const NANOSECONDS_PER_SECOND_BIGINT = 1_000_000_000n;
+
 function createFallbackDurationFormatter(
     locale: string,
     style: DurationFormatStyle
@@ -149,12 +158,31 @@ function createFallbackDurationFormatter(
         type: "unit",
     });
     const unitDisplay = style === "digital" ? "short" : style;
-    const fmtUnit = (value: number, unit: (typeof DURATION_UNITS)[number]) =>
-        new Intl.NumberFormat(locale, {
-            style: "unit",
-            unit,
-            unitDisplay,
-        }).format(value);
+    const unitFormatters = new Map<DurationUnit, Intl.NumberFormat>();
+    const fmtUnit = (value: number, unit: DurationUnit): string => {
+        let nf = unitFormatters.get(unit);
+        if (nf === undefined) {
+            nf = new Intl.NumberFormat(locale, {
+                style: "unit",
+                unit,
+                unitDisplay,
+            });
+            unitFormatters.set(unit, nf);
+        }
+        return nf.format(value);
+    };
+
+    const twoDigit =
+        style === "digital"
+            ? new Intl.NumberFormat(locale, {
+                  minimumIntegerDigits: 2,
+                  useGrouping: false,
+              })
+            : null;
+    const hoursFormat =
+        style === "digital"
+            ? new Intl.NumberFormat(locale, { useGrouping: false })
+            : null;
 
     return {
         format(duration: Temporal.Duration): string {
@@ -170,22 +198,21 @@ function createFallbackDurationFormatter(
                 }
             }
             if (style === "digital") {
-                const twoDigit = new Intl.NumberFormat(locale, {
-                    minimumIntegerDigits: 2,
-                    useGrouping: false,
-                });
-                const h = new Intl.NumberFormat(locale, {
-                    useGrouping: false,
-                }).format(Math.abs(duration.hours));
-                const m = twoDigit.format(Math.abs(duration.minutes));
-                const s = twoDigit.format(Math.abs(duration.seconds));
-                const sub =
-                    Math.abs(duration.milliseconds) * 1e6 +
-                    Math.abs(duration.microseconds) * 1e3 +
-                    Math.abs(duration.nanoseconds);
+                const totalSubNs =
+                    BigInt(Math.abs(duration.milliseconds)) * 1_000_000n +
+                    BigInt(Math.abs(duration.microseconds)) * 1_000n +
+                    BigInt(Math.abs(duration.nanoseconds));
+                const carrySec = totalSubNs / NANOSECONDS_PER_SECOND_BIGINT;
+                const remNs = totalSubNs % NANOSECONDS_PER_SECOND_BIGINT;
+                const totalSeconds =
+                    BigInt(Math.abs(duration.seconds)) + carrySec;
+
+                const h = hoursFormat!.format(Math.abs(duration.hours));
+                const m = twoDigit!.format(Math.abs(duration.minutes));
+                const s = twoDigit!.format(totalSeconds);
                 const frac =
-                    sub > 0
-                        ? `.${String(sub).padStart(9, "0").replace(/0+$/, "")}`
+                    remNs > 0n
+                        ? `.${remNs.toString().padStart(9, "0").replace(/0+$/, "")}`
                         : "";
                 const prefix = !signed && duration.sign < 0 ? "-" : "";
                 parts.push(`${prefix}${h}:${m}:${s}${frac}`);
@@ -205,9 +232,7 @@ function computeDeltaSeconds(
     if (isInstant(target) || isZonedDateTime(target)) {
         let ref: Temporal.Instant | Temporal.ZonedDateTime;
         if (now === undefined) {
-            ref = isZonedDateTime(target)
-                ? Temporal.Now.zonedDateTimeISO(target.timeZoneId)
-                : Temporal.Now.instant();
+            ref = Temporal.Now.instant();
         } else if (isInstant(now) || isZonedDateTime(now)) {
             ref = now;
         } else {
@@ -290,6 +315,40 @@ function selectAutoUnit(
     return "year";
 }
 
+function roundSymmetric(n: number): number {
+    return n === 0 ? 0 : Math.sign(n) * Math.round(Math.abs(n));
+}
+
+const AUTO_UNIT_ROLLOVER: Partial<
+    Record<
+        RelativeTimeUnit,
+        { readonly threshold: number; readonly next: RelativeTimeUnit }
+    >
+> = {
+    second: { threshold: 60, next: "minute" },
+    minute: { threshold: 60, next: "hour" },
+    hour: { threshold: 24, next: "day" },
+    day: { threshold: 7, next: "week" },
+    month: { threshold: 12, next: "year" },
+};
+
+function selectAutoUnitAndValue(
+    seconds: number,
+    isDateOnly: boolean
+): { readonly unit: RelativeTimeUnit; readonly value: number } {
+    let unit = selectAutoUnit(seconds, isDateOnly);
+    let value = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
+
+    let rule = AUTO_UNIT_ROLLOVER[unit];
+    while (rule !== undefined && Math.abs(value) >= rule.threshold) {
+        unit = rule.next;
+        value = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
+        rule = AUTO_UNIT_ROLLOVER[unit];
+    }
+
+    return { unit, value: value === 0 ? 0 : value };
+}
+
 /**
  * Formats the relative time between `target` and `now` using
  * `Intl.RelativeTimeFormat` with automatic unit selection and injectable `now`
@@ -313,19 +372,20 @@ export function formatRelative(
     target: RelativeTimeTarget,
     options?: RelativeTimeOptions
 ): string {
+    assertOptionsObject(options);
     const { seconds, isDateOnly } = computeDeltaSeconds(target, options?.now);
 
     const locale = options?.locale ?? "en-US";
-    if (typeof locale !== "string") {
-        throw new TypeError("Expected options.locale to be a string.");
-    }
+    assertString(locale, "options.locale");
     const style = options?.style ?? "long";
+    assertString(style, "options.style");
     if (!VALID_RELATIVE_STYLES.has(style)) {
         throw new RangeError(
             `Invalid style "${String(style)}". Expected "long", "short", or "narrow".`
         );
     }
     const numeric = options?.numeric ?? "auto";
+    assertString(numeric, "options.numeric");
     if (!VALID_RELATIVE_NUMERIC.has(numeric)) {
         throw new RangeError(
             `Invalid numeric option "${String(numeric)}". Expected "always" or "auto".`
@@ -333,19 +393,22 @@ export function formatRelative(
     }
 
     let unit: RelativeTimeUnit;
+    let value: number;
     if (options?.unit !== undefined) {
+        assertString(options.unit, "options.unit");
         if (!VALID_RELATIVE_UNITS.has(options.unit)) {
             throw new RangeError(
                 `Invalid unit "${String(options.unit)}". Expected one of: year, quarter, month, week, day, hour, minute, second.`
             );
         }
         unit = options.unit;
+        const rawValue = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
+        value = rawValue === 0 ? 0 : rawValue;
     } else {
-        unit = selectAutoUnit(seconds, isDateOnly);
+        const selected = selectAutoUnitAndValue(seconds, isDateOnly);
+        unit = selected.unit;
+        value = selected.value;
     }
-
-    const rawValue = Math.round(seconds / UNIT_DIVISORS[unit]);
-    const value = rawValue === 0 ? 0 : rawValue;
 
     const cacheKey = `${locale}|${style}|${numeric}`;
     const formatter = getOrCreateCached(
@@ -383,12 +446,12 @@ export function formatDuration(
     options?: DurationFormatOptions
 ): string {
     assertDuration(duration, "duration");
+    assertOptionsObject(options);
 
     const locale = options?.locale ?? "en-US";
-    if (typeof locale !== "string") {
-        throw new TypeError("Expected options.locale to be a string.");
-    }
+    assertString(locale, "options.locale");
     const style = options?.style ?? "long";
+    assertString(style, "options.style");
     if (!VALID_DURATION_STYLES.has(style)) {
         throw new RangeError(
             `Invalid style "${String(style)}". Expected "long", "short", "narrow", or "digital".`
@@ -399,10 +462,16 @@ export function formatDuration(
         Intl as unknown as { DurationFormat?: DurationFormatConstructor }
     ).DurationFormat;
     const hasNative = typeof DurationFormatCtor === "function";
-    const cacheKey = `${hasNative ? "native" : "fallback"}|${locale}|${style}`;
+    const alwaysShowZeroSeconds = duration.blank && style !== "digital";
+    const cacheKey = `${hasNative ? (alwaysShowZeroSeconds ? "native-zero" : "native") : "fallback"}|${locale}|${style}`;
     const formatter = getOrCreateCached(durationFormatCache, cacheKey, () =>
         hasNative
-            ? new DurationFormatCtor(locale, { style })
+            ? new DurationFormatCtor(
+                  locale,
+                  alwaysShowZeroSeconds
+                      ? { style, secondsDisplay: "always" }
+                      : { style }
+              )
             : createFallbackDurationFormatter(locale, style)
     );
 

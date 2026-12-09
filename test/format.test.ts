@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { format } from "../src/format.js";
+import { getOrCreateCached } from "../src/internal/cache.js";
 
 describe("format", () => {
     test("formats PlainDate with numeric, localized, and escaped tokens", () => {
@@ -86,5 +87,50 @@ describe("format", () => {
                 })
             ).toBeTruthy();
         }
+    });
+
+    test("formats extreme ISO dates and non-ISO calendars accurately", () => {
+        const minIso = Temporal.PlainDate.from("-271821-04-19");
+        expect(format(minIso, "dddd, MMMM D, YYYY")).toBe(
+            "Monday, April 19, -271821"
+        );
+
+        const hebrew =
+            Temporal.PlainDate.from("2026-06-15").withCalendar("hebrew");
+        expect(format(hebrew, "dddd, MMMM D, YYYY")).toBe(
+            "Monday, Sivan 30, 5786"
+        );
+
+        const hebrewDt =
+            Temporal.PlainDateTime.from("2026-06-15T12:00").withCalendar(
+                "hebrew"
+            );
+        expect(format(hebrewDt, "ddd, MMM D")).toBe("Mon, Sivan 30");
+    });
+
+    test("internal LRU cache preserves recency and does not evict on throwing create()", () => {
+        const cache = new Map<string, number>();
+        expect(getOrCreateCached(cache, "a", () => 1, 2)).toBe(1);
+        expect(getOrCreateCached(cache, "b", () => 2, 2)).toBe(2);
+        // Touch "a" so "b" becomes least-recently-used
+        expect(getOrCreateCached(cache, "a", () => 99, 2)).toBe(1);
+        // Throwing create() must not evict "b"
+        expect(() =>
+            getOrCreateCached(
+                cache,
+                "bad",
+                () => {
+                    throw new Error("boom");
+                },
+                2
+            )
+        ).toThrow("boom");
+        expect(cache.has("a")).toBe(true);
+        expect(cache.has("b")).toBe(true);
+        // Inserting "c" evicts LRU "b", keeping "a"
+        expect(getOrCreateCached(cache, "c", () => 3, 2)).toBe(3);
+        expect(cache.has("a")).toBe(true);
+        expect(cache.has("b")).toBe(false);
+        expect(cache.has("c")).toBe(true);
     });
 });

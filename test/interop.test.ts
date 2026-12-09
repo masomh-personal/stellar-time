@@ -41,6 +41,26 @@ describe("interop", () => {
 
         const zdt = modern.toZonedDateTimeISO("UTC");
         expect(toUnixSeconds(zdt)).toBe(1700000000);
+
+        // Exact decimal conversion for non-dyadic fractions & scientific notation
+        const exactPos = fromUnixSeconds(1700000000.123);
+        expect(exactPos.toString()).toBe("2023-11-14T22:13:20.123Z");
+        expect(toUnixSeconds(exactPos)).toBe(1700000000.123);
+
+        const exact999 = fromUnixSeconds(1700000000.999);
+        expect(exact999.toString()).toBe("2023-11-14T22:13:20.999Z");
+        expect(toUnixSeconds(exact999)).toBe(1700000000.999);
+
+        const exactNeg = fromUnixSeconds(-1700000000.123);
+        expect(exactNeg.toString()).toBe("1916-02-18T01:46:39.877Z");
+        expect(toUnixSeconds(exactNeg)).toBe(-1700000000.123);
+
+        expect(fromUnixSeconds(-0.001).epochNanoseconds).toBe(-1_000_000n);
+        expect(fromUnixSeconds(-0.5).epochNanoseconds).toBe(-500_000_000n);
+        expect(fromUnixSeconds(1e-6).epochNanoseconds).toBe(1000n);
+        expect(fromUnixSeconds(0.123456789).epochNanoseconds).toBe(123456789n);
+        expect(fromUnixSeconds(0.1234567896).epochNanoseconds).toBe(123456790n);
+        expect(fromUnixSeconds(1e-12).epochNanoseconds).toBe(0n);
     });
 
     test("fromUnixMilliseconds and toUnixMilliseconds round-trip accurately", () => {
