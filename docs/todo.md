@@ -15,9 +15,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Publish `v1.0.0` to npmjs and create GitHub Release `v1.0.0` (added 2026-12-07)
-- [ ] [P2] Configure npm Trusted Publishing (OIDC) on npmjs.com for `.github/workflows/publish.yml` after `v1.0.0` is live (added 2026-12-09)
-
 ## Waiting / Blocked
 
 <!-- Add items waiting on external dependencies or manual actions:
@@ -27,6 +24,9 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Completed
 
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
+
+- [x] [P2] Configure and validate npm Trusted Publishing (OIDC) via GitHub Actions (`v1.0.1` with provenance) (done 2026-12-09)
+- [x] [P1] Flip `masomh-personal/stellar-time` to public, merge release PR #1, publish `stellar-time@1.0.0` to npmjs, and create GitHub Release `v1.0.0` (done 2026-12-09)
 
 - [x] [P1] Add pre-1.0 enterprise & ergonomics APIs (`intervalDuration`, `subtractAll`, `intersectAll`, `classifyWallTime`, `holidaysInYear`, `eachHoliday`, `startOfDay`/`endOfDay`, fiscal calendar helpers, and `stellar-time/cron`) + sleek GitHub/npm `README.md` (done 2026-12-08)
 
