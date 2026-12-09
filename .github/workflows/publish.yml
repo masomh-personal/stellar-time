@@ -1,0 +1,52 @@
+name: Publish
+
+on:
+    release:
+        types: [published]
+
+permissions:
+    contents: read
+    id-token: write
+
+jobs:
+    publish:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Verify release tag matches package.json version
+              env:
+                  RELEASE_TAG: ${{ github.event.release.tag_name }}
+              run: |
+                  PKG_VERSION="v$(node -p "require('./package.json').version")"
+                  if [ "$RELEASE_TAG" != "$PKG_VERSION" ]; then
+                    echo "Release tag ($RELEASE_TAG) does not match package.json version ($PKG_VERSION)"
+                    exit 1
+                  fi
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Run full verification suite
+              run: bun run check
+
+            - name: Validate package exports (publint)
+              run: npx --yes publint
+
+            - name: Publish to npm (OIDC Trusted Publishing)
+              run: |
+                  PKG_NAME="$(node -p "require('./package.json').name")"
+                  PKG_VERSION="$(node -p "require('./package.json').version")"
+                  if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
+                    echo "${PKG_NAME}@${PKG_VERSION} is already published on npm; skipping."
+                    exit 0
+                  fi
+                  npm publish --provenance --access public

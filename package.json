@@ -1,6 +1,6 @@
 {
     "name": "stellar-time",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal",
     "keywords": [
         "business-days",

@@ -13,7 +13,7 @@
 
 ---
 
-## `v1.0.0` — Tier 2: Scheduling, Intervals, Business Calendars & Hardening (Implemented)
+## `v1.0.0` — Tier 2: Scheduling, Intervals, Business Calendars & Hardening (Shipped)
 
 ### `stellar-time/interval`
 
