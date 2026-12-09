@@ -33,6 +33,10 @@
 - Lazy iterator API: `occurrencesBetween(start, end)`, `nextOccurrence(after)`, `previousOccurrence(before)`.
 - Lightweight RFC 5545 `RRULE` string parsing and serialization.
 
+### `stellar-time/cron`
+
+- DST-safe 5-field, 6-field (seconds), and `@preset` cron expression engine (`parseCron`, `matchesCron`, `nextCronRun`, `previousCronRun`, `cronRunsBetween`) with field-level jumping and explicit DST `disambiguation`.
+
 ---
 
 ## Documentation Site (Shipped)

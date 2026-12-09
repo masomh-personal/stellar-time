@@ -193,6 +193,10 @@ export default defineConfig({
                                     label: "recurrence",
                                     slug: "examples/recurrence",
                                 },
+                                {
+                                    label: "cron",
+                                    slug: "examples/cron",
+                                },
                             ],
                         },
                     ],

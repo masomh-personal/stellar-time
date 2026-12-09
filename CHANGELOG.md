@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `stellar-time/interval`: Immutable `DateRange`, `InstantInterval`, and `ZonedInterval` value objects (`[)` and `[]` bounds) with `isEmptyInterval`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `clampInterval`, `splitBy`, and lazy `eachDay` / `eachHour` iterators.
-- `stellar-time/business`: Composable `BusinessCalendar` (`createBusinessCalendar`, custom weekends, fixed/floating/custom holidays with observance shifts, `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, `eachBusinessDay`, and DST-safe SLA helpers `addBusinessHours` / `businessHoursBetween`).
+- `stellar-time/interval`: Immutable `DateRange`, `InstantInterval`, and `ZonedInterval` value objects (`[)` and `[]` bounds) with `isEmptyInterval`, `intervalDuration`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `subtractAll`, `intersectAll`, `clampInterval`, `splitBy`, and lazy `eachDay` / `eachHour` iterators.
+- `stellar-time/business`: Composable `BusinessCalendar` (`createBusinessCalendar`, custom weekends, fixed/floating/custom holidays with observance shifts, `isHoliday`, `holidaysInYear`, `eachHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, `eachBusinessDay`, and DST-safe SLA helpers `addBusinessHours` / `businessHoursBetween`).
 - `stellar-time/recurrence`: DST-safe recurring rule engine (`createRecurrenceRule`, `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`, `parseRRule`, `toRRule`) supporting daily/weekly/monthly/yearly frequencies, `byWeekday`, `byMonthDay`, `byMonth`, `nthWeekday`, `exdates`, explicit DST `disambiguation`, and RFC 5545 `RRULE` round-tripping.
+- `stellar-time/cron`: DST-safe 5-field, 6-field (seconds), and `@preset` cron expression engine (`parseCron`, `matchesCron`, `nextCronRun`, `previousCronRun`, `cronRunsBetween`) with field-level jumping and explicit DST `disambiguation`.
+- `stellar-time/calendar`: Added DST-safe `startOfDay` / `endOfDay` and fiscal calendar helpers (`fiscalYear`, `fiscalQuarter`, `startOfFiscalYear`, `endOfFiscalYear`, `startOfFiscalQuarter`, `endOfFiscalQuarter`).
+- `stellar-time/timezone`: Added `classifyWallTime` to classify wall-clock `PlainDateTime` values as `"unique"`, `"ambiguous"`, or `"skipped"` in any IANA time zone.
 
 ### Fixed
 

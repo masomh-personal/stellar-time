@@ -1,0 +1,38 @@
+---
+title: "cron: DST-Safe Cron Expressions"
+description: Parse 5-field and 6-field cron expressions and evaluate DST-safe runs in any IANA time zone.
+---
+
+import { Aside, Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/cron.ts?raw";
+
+## The Problem
+
+Cron schedules running in local IANA time zones (such as `30 9 * * MON-FRI` in `America/New_York`) must shift cleanly across EST (`-05:00`) and EDT (`-04:00`) without drifting by an hour or double-firing during DST fall-back. `stellar-time/cron` parses standard 5-field, 6-field (seconds), and `@preset` cron expressions and jumps directly across fields (`month -> day -> hour -> minute -> second`).
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/cron.ts" />
+
+## Expected Output
+
+```text title="Output"
+Previous run: 2026-03-06T09:30:00-05:00[America/New_York]
+Next run (after spring-forward): 2026-03-09T09:30:00-04:00[America/New_York]
+Matches nextRun: true
+Runs across DST weekend:
+  2026-03-06T09:30:00-05:00[America/New_York]
+  2026-03-09T09:30:00-04:00[America/New_York]
+  2026-03-10T09:30:00-04:00[America/New_York]
+```
+
+## Walkthrough & Tradeoffs
+
+- **DST-safe wall-clock transitions:** Friday March 6 runs at `09:30-05:00` (EST), and Monday March 9 automatically shifts to `09:30-04:00` (EDT) after the March 8 spring-forward transition.
+- **Fast field-jumping:** `nextCronRun` and `previousCronRun` jump directly to matching months, days, hours, minutes, and seconds—sparse schedules like `0 9 29 2 *` (Feb 29) resolve in under a millisecond instead of scanning seconds.
+- **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` for schedules that land inside a spring-forward gap or fall-back fold.
+
+<Aside type="note" title="Vixie Cron DOM/DOW Semantics">
+    When both `dayOfMonth` and `dayOfWeek` are restricted (neither is `*`), a
+    calendar date matches if either field matches—matching standard Vixie cron.
+</Aside>

@@ -47,12 +47,14 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 ### 3.3 `stellar-time/calendar`
 
 - `DayOfWeek`: `1 | 2 | 3 | 4 | 5 | 6 | 7` (ISO-8601: `1` = Monday, `7` = Sunday).
+- `startOfDay` / `endOfDay`: Type-preserving day boundaries (DST-safe on 23h, 25h, and midnight-transition days for `ZonedDateTime`).
 - `startOfWeek` / `endOfWeek`: Accept `PlainDate | PlainDateTime | ZonedDateTime` and optional `{ weekStartsOn?: DayOfWeek }` (default `1`). Return the same type:
     - `PlainDate` → boundary `PlainDate`.
     - `PlainDateTime` → boundary at `00:00:00` (`startOf*`) or `23:59:59.999999999` (`endOf*`).
     - `ZonedDateTime` → boundary via `startOfDay()` (`startOf*`, DST-safe when `00:00` is skipped) or `23:59:59.999999999` on that calendar date (`endOf*`, using `disambiguation: "later"` / last nanosecond before next day's `startOfDay()`). Specifically, `endOf*` on `ZonedDateTime` computes `targetDate.add({ days: 1 }).toZonedDateTime({ timeZone }).startOfDay().subtract({ nanoseconds: 1 })` when that stays on `targetDate`, guaranteeing exactness even on 23-hour, 25-hour, or midnight-transition DST days.
 - `startOfMonth` / `endOfMonth`, `startOfQuarter` / `endOfQuarter`, `startOfYear` / `endOfYear`: Same type-preserving boundary semantics.
 - `quarterOfYear(value): 1 | 2 | 3 | 4` — Accepts `PlainDate | PlainDateTime | ZonedDateTime | PlainYearMonth`.
+- `fiscalYear`, `fiscalQuarter`, `startOfFiscalYear`, `endOfFiscalYear`, `startOfFiscalQuarter`, `endOfFiscalQuarter` — Fiscal calendar calculations parameterized by `{ startMonth?: number }` (`1..12`, default `1`). Requires a 12-month calendar year.
 - `isWeekend(value, options?: { weekendDays?: readonly DayOfWeek[] }): boolean` — Defaults to `[6, 7]` (Saturday, Sunday).
 - `isLeapYear(value: number | PlainDate | PlainDateTime | ZonedDateTime | PlainYearMonth): boolean` — For numbers, validates safe integer and computes ISO Gregorian leap year (`(y % 4 === 0 && y % 100 !== 0) || y % 400 === 0`); for Temporal values, delegates to `value.inLeapYear`.
 - `eachDayOfInterval(start: PlainDate, end: PlainDate): Generator<PlainDate>` — Inclusive lazy generator. Throws `RangeError` if `start > end`.
@@ -69,6 +71,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `previousDSTTransition(zdt: ZonedDateTime): ZonedDateTime | null` — Delegates to `zdt.getTimeZoneTransition("previous")`.
 - `formatTimeZoneName(zdt: ZonedDateTime, options?: { locale?: string; style?: "short" | "long" | "shortOffset" | "longOffset" }): string` — Formats the time zone name via a bounded `Intl.DateTimeFormat` cache (`formatToParts`, extracting `timeZoneName`).
 - `compareTimeZones(tzA: string, tzB: string, at?: Instant): number` — Returns `offsetSeconds(tzA) - offsetSeconds(tzB)` (positive when `tzA` is ahead of `tzB`) at `at` (defaults to `Temporal.Now.instant()`).
+- `classifyWallTime(plainDateTime: PlainDateTime, timeZone: string): WallTimeClassification` — Classifies a local wall-clock time in `timeZone` as `"unique"`, `"ambiguous"` (fall-back fold), or `"skipped"` (spring-forward gap) and returns both `"earlier"` and `"later"` `ZonedDateTime` resolutions.
 
 ### 3.5 `stellar-time/format`
 
@@ -128,13 +131,13 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `instantInterval(start: Temporal.Instant, end: Temporal.Instant, bounds?: IntervalBounds): InstantInterval` (defaults to `"[)"`)
     - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
 - `InstantInterval` and `ZonedInterval` operations operate on the unified discrete nanosecond lattice (`[startNs, exclEndNs)`), guaranteeing full algebraic consistency across `"[)"` and `"[]"` mixes. All binary, collection, and point operations on `ZonedInterval` enforce matching `timeZoneId` (throwing `RangeError` on mismatch).
-- Predicates & set operations: `isEmptyInterval`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (O(n log n) with linear cursor sweep and optional enclosing `bounds`), `clampInterval`, `splitBy`.
+- Predicates & set operations: `isEmptyInterval`, `intervalDuration`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (O(n log n) with linear cursor sweep and optional enclosing `bounds`), `subtractAll` (O((n + m) log(n + m)) two-pointer sweep), `intersectAll` (O((n + m) log(n + m)) two-pointer sweep), `clampInterval`, `splitBy`.
 - Lazy iterators (with eager input validation and `Generator<T, void, undefined>` return types): `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
 
 ### 3.10 `stellar-time/business`
 
 - `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar with forgery-proof private `WeakMap` branding, frozen immutable `weekendDays` (`ReadonlySet<DayOfWeek>`, default `[6, 7]`), holiday rules (`date`, `fixed` with strict month/day validation and standard Sat/Sun observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
-- Business-day operations: `isHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay` (with eager validation, O(1) holiday-free fast paths, non-ISO calendar normalization, and 4-year non-business-day termination guard).
+- Business-day operations: `isHoliday`, `holidaysInYear`, `eachHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay` (with eager validation, O(1) holiday-free fast paths, non-ISO calendar normalization, and 4-year non-business-day termination guard).
 - DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones (snapping spring-forward gap boundaries to the exact transition instant to prevent window inversion).
 
 ### 3.11 `stellar-time/recurrence`
@@ -143,3 +146,8 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - Per RFC 5545 §3.8.5.1, `count` bounds candidate rule occurrences generated before `exdates` filtering.
 - Lazy query API (with eager validation, `Generator<Temporal.ZonedDateTime, void, undefined>` return types, O(1) fast-forward for unbounded rules, and 400-year empty-period termination guard): `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
 - RFC 5545 `RRULE` interop: `parseRRule` (resolving date-only `UNTIL=YYYYMMDD` as local end-of-day in `dtstart.timeZoneId` and rejecting duplicate properties) and `toRRule`.
+
+### 3.12 `stellar-time/cron`
+
+- `parseCron(expression: string, options?: ParseCronOptions): CronExpression` — Frozen DST-safe cron schedule with forgery-proof private `WeakMap` branding supporting standard 5-field (`min hour dom month dow`), 6-field (`sec min hour dom month dow`), and `@yearly`/`@annually`/`@monthly`/`@weekly`/`@daily`/`@midnight`/`@hourly` presets, month/weekday names, ranges, lists, steps, Vixie DOM/DOW OR semantics, and static impossible month/day rejection.
+- `matchesCron(cron, value)`, `nextCronRun(cron, after, options?)`, `previousCronRun(cron, before, options?)`, and lazy eager-validating `cronRunsBetween(cron, start, end)` — Field-level jumping (`month -> day -> hour -> minute -> second`) with 400-year search guard and DST transition lookback/lookahead protection.

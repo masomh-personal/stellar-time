@@ -15,7 +15,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Evaluate high-value business/enterprise use cases and API gaps — identify genuinely useful capabilities (without fluff) to compete with established date/time libraries (added 2026-12-07)
 - [ ] [P1] Decide when to flip `masomh-personal/stellar-time` from private to public and publish `v1.0.0` to npm (added 2026-12-07)
 
 ## Waiting / Blocked
@@ -27,6 +26,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Completed
 
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
+
+- [x] [P1] Add pre-1.0 enterprise & ergonomics APIs (`intervalDuration`, `subtractAll`, `intersectAll`, `classifyWallTime`, `holidaysInYear`, `eachHoliday`, `startOfDay`/`endOfDay`, fiscal calendar helpers, and `stellar-time/cron`) + sleek GitHub/npm `README.md` (done 2026-12-08)
 
 - [x] [P2] Add fast CI algorithmic complexity-guard tests (`test/perf.test.ts`), zero-dependency on-demand microbenchmark suite (`scripts/bench.mjs` / `bun run bench`), and `docs-site` Benchmarks guide (`/guides/benchmarks/` with `BenchmarkTable.astro` matching `stellar-ds`) (done 2026-12-08)
 

@@ -84,6 +84,14 @@ export const MODULE_META = {
         cookbookHref:
             "/guides/temporal-cookbook/#intervals-slas-and-recurrence",
     },
+    cron: {
+        category: "Scheduling & Recurrence",
+        accent: "amber",
+        subpath: "stellar-time/cron",
+        apiHref: "/api/functions/parsecron/",
+        cookbookHref:
+            "/guides/temporal-cookbook/#intervals-slas-and-recurrence",
+    },
 };
 
 /**
