@@ -46,6 +46,26 @@ export function assertString(
     }
 }
 
+export function assertBoolean(
+    value: unknown,
+    name: string
+): asserts value is boolean {
+    if (typeof value !== "boolean") {
+        throw new TypeError(`Expected ${name} to be a boolean.`);
+    }
+}
+
+export function assertOptionsObject(options: unknown, name = "options"): void {
+    if (
+        options !== undefined &&
+        (typeof options !== "object" ||
+            options === null ||
+            Array.isArray(options))
+    ) {
+        throw new TypeError(`Expected ${name} to be an object when provided.`);
+    }
+}
+
 export function assertFiniteNumber(
     value: unknown,
     name: string
@@ -130,8 +150,15 @@ export function assertDayOfWeek(
     }
 }
 
+const TIME_ZONE_ID_REGEX =
+    /^(?:[+-]\d{2}(?::?\d{2})?|[A-Za-z_][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*)$/;
+
 export function checkValidTimeZone(id: unknown): id is string {
-    if (typeof id !== "string" || id.length === 0) {
+    if (
+        typeof id !== "string" ||
+        id.length === 0 ||
+        !TIME_ZONE_ID_REGEX.test(id)
+    ) {
         return false;
     }
     try {
