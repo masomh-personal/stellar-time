@@ -1,12 +1,16 @@
+import type { DayOfWeek } from "./calendar.js";
 import {
+    assertBoolean,
     assertDayOfWeek,
     assertInstantOrZoned,
+    assertOptionsObject,
     assertString,
     assertZonedDateTime,
     isPlainDate,
     isZonedDateTime,
-    type DayOfWeek,
 } from "./internal/validation.js";
+
+export type { DayOfWeek };
 
 /**
  * Recurrence frequency supported by {@link createRecurrenceRule}.
@@ -52,7 +56,8 @@ export interface RecurrenceRuleOptions {
      */
     readonly interval?: number;
     /**
-     * Maximum number of occurrences to generate (mutually exclusive with `until`).
+     * Maximum number of candidate rule occurrences to generate before `exdates`
+     * filtering (RFC 5545 §3.8.5.1; mutually exclusive with `until`).
      */
     readonly count?: number;
     /**
@@ -60,20 +65,22 @@ export interface RecurrenceRuleOptions {
      */
     readonly until?: Temporal.ZonedDateTime | Temporal.Instant;
     /**
-     * ISO weekdays (`1` = Mon ... `7` = Sun), used with `"weekly"` rules.
+     * ISO weekdays (`1` = Mon ... `7` = Sun). Expands `"weekly"`, `"monthly"`, and `"yearly"` rules,
+     * and filters `"daily"` rules (cannot be combined with `nthWeekday`).
      */
     readonly byWeekday?: readonly DayOfWeek[];
     /**
-     * Days of the month (`1..31` or `-31..-1` from month end), used with `"monthly"` or `"yearly"` rules.
+     * Days of the month (`1..31` or `-31..-1` from month end). Expands `"monthly"` and `"yearly"` rules,
+     * and filters `"daily"` and `"weekly"` rules (cannot be combined with `nthWeekday`).
      */
     readonly byMonthDay?: readonly number[];
     /**
-     * Calendar months (`1..12`), used with `"yearly"` rules.
+     * Calendar months (`1..12`). Expands `"yearly"` rules and filters `"daily"`, `"weekly"`, and `"monthly"` rules.
      */
     readonly byMonth?: readonly number[];
     /**
      * Nth weekday of a month (e.g., `{ weekday: 2, nth: 3 }` for 3rd Tuesday),
-     * used with `"monthly"` or `"yearly"` rules.
+     * supported with `"monthly"` and `"yearly"` rules (cannot be combined with `byMonthDay` or `byWeekday`).
      */
     readonly nthWeekday?: NthWeekdaySelector;
     /**
@@ -114,8 +121,10 @@ export interface RecurrenceRule {
  */
 export interface OccurrenceBoundaryOptions {
     /**
-     * Whether boundary endpoints are inclusive.
-     * Defaults to `true` for `occurrencesBetween` and `false` for `nextOccurrence` / `previousOccurrence`.
+     * Controls boundary endpoint inclusion:
+     * - For {@link occurrencesBetween}: defaults to `true` (closed `[start, end]`); when `false`, uses half-open `[start, end)`.
+     * - For {@link nextOccurrence}: defaults to `false` (strictly `> after`); when `true`, uses `>= after`.
+     * - For {@link previousOccurrence}: defaults to `false` (strictly `< before`); when `true`, uses `<= before`.
      */
     readonly inclusive?: boolean;
 }
@@ -143,6 +152,12 @@ const VALID_DISAMBIGUATION = new Set<string>([
 ]);
 
 const VALID_NTH = new Set<number>([1, 2, 3, 4, 5, -1]);
+
+const MAX_DAYS_IN_MONTH = [
+    0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+] as const;
+
+const recurrenceRules = new WeakSet<RecurrenceRule>();
 
 const RFC_WEEKDAYS: readonly string[] = [
     "",
@@ -183,8 +198,7 @@ function assertRecurrenceRule(rule: unknown): asserts rule is RecurrenceRule {
     if (
         typeof rule !== "object" ||
         rule === null ||
-        !isZonedDateTime((rule as RecurrenceRule).dtstart) ||
-        !VALID_FREQUENCIES.has((rule as RecurrenceRule).frequency)
+        !recurrenceRules.has(rule as RecurrenceRule)
     ) {
         throw new TypeError(
             "Expected rule to be a RecurrenceRule created by createRecurrenceRule() or parseRRule()."
@@ -214,10 +228,15 @@ function assertRecurrenceRule(rule: unknown): asserts rule is RecurrenceRule {
 export function createRecurrenceRule(
     options: RecurrenceRuleOptions
 ): RecurrenceRule {
-    if (typeof options !== "object" || options === null) {
+    if (
+        typeof options !== "object" ||
+        options === null ||
+        Array.isArray(options)
+    ) {
         throw new TypeError("Expected options to be an object.");
     }
     assertZonedDateTime(options.dtstart, "options.dtstart");
+    assertString(options.frequency, "options.frequency");
     if (!VALID_FREQUENCIES.has(options.frequency)) {
         throw new RangeError(
             `Invalid frequency "${String(options.frequency)}". Expected "daily", "weekly", "monthly", or "yearly".`
@@ -345,6 +364,45 @@ export function createRecurrenceRule(
         });
     }
 
+    // Validate cross-frequency selector compatibility
+    if (
+        nthWeekday !== undefined &&
+        options.frequency !== "monthly" &&
+        options.frequency !== "yearly"
+    ) {
+        throw new RangeError(
+            `options.nthWeekday is only supported with "monthly" or "yearly" frequency (received "${options.frequency}").`
+        );
+    }
+    if (nthWeekday !== undefined && byMonthDay !== undefined) {
+        throw new RangeError(
+            "Cannot specify both options.nthWeekday and options.byMonthDay on the same recurrence rule."
+        );
+    }
+    if (nthWeekday !== undefined && byWeekday !== undefined) {
+        throw new RangeError(
+            "Cannot specify both options.nthWeekday and options.byWeekday on the same recurrence rule."
+        );
+    }
+
+    // Reject statically impossible byMonth + byMonthDay combinations
+    const effectiveMonths =
+        byMonth ??
+        (options.frequency === "yearly"
+            ? [options.dtstart.toPlainDate().withCalendar("iso8601").month]
+            : undefined);
+    if (effectiveMonths !== undefined && byMonthDay !== undefined) {
+        const hasValidPair = effectiveMonths.some((m) => {
+            const maxDay = MAX_DAYS_IN_MONTH[m]!;
+            return byMonthDay.some((md) => Math.abs(md) <= maxDay);
+        });
+        if (!hasValidPair) {
+            throw new RangeError(
+                "No month in options.byMonth can ever contain any day in options.byMonthDay."
+            );
+        }
+    }
+
     const exdateInput = options.exdates ?? [];
     if (!Array.isArray(exdateInput)) {
         throw new TypeError("Expected options.exdates to be an array.");
@@ -360,6 +418,7 @@ export function createRecurrenceRule(
     const exdates = Object.freeze([...exdateInput]);
 
     const disambiguation = options.disambiguation ?? "compatible";
+    assertString(disambiguation, "options.disambiguation");
     if (!VALID_DISAMBIGUATION.has(disambiguation)) {
         throw new RangeError(
             `Invalid disambiguation "${String(disambiguation)}". Expected "compatible", "earlier", "later", or "reject".`
@@ -369,7 +428,7 @@ export function createRecurrenceRule(
     const weekStartsOn = options.weekStartsOn ?? 1;
     assertDayOfWeek(weekStartsOn, "options.weekStartsOn");
 
-    return Object.freeze({
+    const rule: RecurrenceRule = Object.freeze({
         dtstart: options.dtstart,
         frequency: options.frequency,
         interval,
@@ -383,6 +442,8 @@ export function createRecurrenceRule(
         disambiguation,
         weekStartsOn,
     });
+    recurrenceRules.add(rule);
+    return rule;
 }
 
 function resolveNthWeekdayInMonth(
@@ -430,33 +491,182 @@ function resolveMonthDays(
         .map((day) => Temporal.PlainDate.from({ year, month, day }));
 }
 
-function* candidateDates(rule: RecurrenceRule): Generator<Temporal.PlainDate> {
-    const startDate = rule.dtstart.toPlainDate();
+function matchesMonthDay(
+    date: Temporal.PlainDate,
+    monthDays: readonly number[]
+): boolean {
+    const dim = date.daysInMonth;
+    for (const md of monthDays) {
+        const target = md > 0 ? md : dim + 1 + md;
+        if (target === date.day) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function resolveWeekdaysInMonth(
+    year: number,
+    month: number,
+    weekdays: readonly DayOfWeek[]
+): Temporal.PlainDate[] {
+    const wdSet = new Set<DayOfWeek>(weekdays);
+    const daysInMonth = Temporal.PlainYearMonth.from({
+        year,
+        month,
+    }).daysInMonth;
+    const dates: Temporal.PlainDate[] = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+        const d = Temporal.PlainDate.from({ year, month, day });
+        if (wdSet.has(d.dayOfWeek as DayOfWeek)) {
+            dates.push(d);
+        }
+    }
+    return dates;
+}
+
+function resolveMonthCandidates(
+    year: number,
+    month: number,
+    rule: RecurrenceRule,
+    defaultDay: number
+): Temporal.PlainDate[] {
+    if (rule.nthWeekday !== undefined) {
+        const d = resolveNthWeekdayInMonth(year, month, rule.nthWeekday);
+        return d !== null ? [d] : [];
+    }
+    if (rule.byMonthDay !== undefined && rule.byWeekday !== undefined) {
+        const wdSet = new Set<DayOfWeek>(rule.byWeekday);
+        return resolveMonthDays(year, month, rule.byMonthDay).filter((d) =>
+            wdSet.has(d.dayOfWeek as DayOfWeek)
+        );
+    }
+    if (rule.byWeekday !== undefined) {
+        return resolveWeekdaysInMonth(year, month, rule.byWeekday);
+    }
+    return resolveMonthDays(year, month, rule.byMonthDay ?? [defaultDay]);
+}
+
+function* candidateDates(
+    rule: RecurrenceRule,
+    maxDate?: Temporal.PlainDate,
+    seekAfterDate?: Temporal.PlainDate
+): Generator<Temporal.PlainDate, void, undefined> {
+    const startDate = rule.dtstart.toPlainDate().withCalendar("iso8601");
 
     if (rule.frequency === "daily") {
         let cursor = startDate;
+        if (
+            seekAfterDate !== undefined &&
+            Temporal.PlainDate.compare(seekAfterDate, startDate) > 0
+        ) {
+            const deltaDays = startDate.until(seekAfterDate, {
+                largestUnit: "day",
+            }).days;
+            const steps = Math.max(
+                0,
+                Math.floor(deltaDays / rule.interval) - 1
+            );
+            if (steps > 0) {
+                cursor = startDate.add({ days: steps * rule.interval });
+            }
+        }
+        const monthSet =
+            rule.byMonth !== undefined ? new Set(rule.byMonth) : null;
+        const weekdaySet =
+            rule.byWeekday !== undefined ? new Set(rule.byWeekday) : null;
+        let emptyPeriods = 0;
+        const maxEmpty = 146_097; // 400 Gregorian years in days
+
         for (;;) {
-            yield cursor;
+            if (
+                maxDate !== undefined &&
+                Temporal.PlainDate.compare(cursor, maxDate) > 0
+            ) {
+                return;
+            }
+            const matches =
+                (monthSet === null || monthSet.has(cursor.month)) &&
+                (weekdaySet === null ||
+                    weekdaySet.has(cursor.dayOfWeek as DayOfWeek)) &&
+                (rule.byMonthDay === undefined ||
+                    matchesMonthDay(cursor, rule.byMonthDay));
+            if (matches) {
+                emptyPeriods = 0;
+                yield cursor;
+            } else {
+                emptyPeriods++;
+                if (emptyPeriods >= maxEmpty) {
+                    return;
+                }
+            }
             cursor = cursor.add({ days: rule.interval });
         }
     }
 
     if (rule.frequency === "weekly") {
         const weekdays = rule.byWeekday ?? [startDate.dayOfWeek as DayOfWeek];
-        // Align to start of dtstart's week using weekStartsOn
         const diffToWeekStart =
             (startDate.dayOfWeek - rule.weekStartsOn + 7) % 7;
         let weekStart = startDate.subtract({ days: diffToWeekStart });
-        // Order weekdays relative to weekStartsOn
+        if (
+            seekAfterDate !== undefined &&
+            Temporal.PlainDate.compare(seekAfterDate, startDate) > 0
+        ) {
+            const deltaDays = weekStart.until(seekAfterDate, {
+                largestUnit: "day",
+            }).days;
+            const periodDays = rule.interval * 7;
+            const steps = Math.max(0, Math.floor(deltaDays / periodDays) - 1);
+            if (steps > 0) {
+                weekStart = weekStart.add({ days: steps * periodDays });
+            }
+        }
         const orderedOffsets = weekdays
             .map((d) => (d - rule.weekStartsOn + 7) % 7)
             .sort((a, b) => a - b);
+        const monthSet =
+            rule.byMonth !== undefined ? new Set(rule.byMonth) : null;
+        let emptyPeriods = 0;
+        const maxEmpty = 20_872; // 400 Gregorian years in weeks
 
         for (;;) {
+            if (
+                maxDate !== undefined &&
+                Temporal.PlainDate.compare(weekStart, maxDate) > 0
+            ) {
+                return;
+            }
+            let yieldedInPeriod = false;
             for (const offset of orderedOffsets) {
                 const candidate = weekStart.add({ days: offset });
-                if (Temporal.PlainDate.compare(candidate, startDate) >= 0) {
-                    yield candidate;
+                if (Temporal.PlainDate.compare(candidate, startDate) < 0) {
+                    continue;
+                }
+                if (
+                    maxDate !== undefined &&
+                    Temporal.PlainDate.compare(candidate, maxDate) > 0
+                ) {
+                    return;
+                }
+                if (monthSet !== null && !monthSet.has(candidate.month)) {
+                    continue;
+                }
+                if (
+                    rule.byMonthDay !== undefined &&
+                    !matchesMonthDay(candidate, rule.byMonthDay)
+                ) {
+                    continue;
+                }
+                yieldedInPeriod = true;
+                yield candidate;
+            }
+            if (yieldedInPeriod) {
+                emptyPeriods = 0;
+            } else {
+                emptyPeriods++;
+                if (emptyPeriods >= maxEmpty) {
+                    return;
                 }
             }
             weekStart = weekStart.add({ weeks: rule.interval });
@@ -465,22 +675,66 @@ function* candidateDates(rule: RecurrenceRule): Generator<Temporal.PlainDate> {
 
     if (rule.frequency === "monthly") {
         let ym = startDate.toPlainYearMonth();
-        const monthDays = rule.byMonthDay ?? [startDate.day];
+        if (
+            seekAfterDate !== undefined &&
+            Temporal.PlainDate.compare(seekAfterDate, startDate) > 0
+        ) {
+            const totalMonths =
+                (seekAfterDate.year - ym.year) * 12 +
+                (seekAfterDate.month - ym.month);
+            const steps = Math.max(
+                0,
+                Math.floor(totalMonths / rule.interval) - 1
+            );
+            if (steps > 0) {
+                ym = ym.add({ months: steps * rule.interval });
+            }
+        }
+        const monthSet =
+            rule.byMonth !== undefined ? new Set(rule.byMonth) : null;
+        let emptyPeriods = 0;
+        const maxEmpty = 4800; // 400 Gregorian years in months
+
         for (;;) {
-            const dates =
-                rule.nthWeekday !== undefined
-                    ? (() => {
-                          const d = resolveNthWeekdayInMonth(
-                              ym.year,
-                              ym.month,
-                              rule.nthWeekday
-                          );
-                          return d !== null ? [d] : [];
-                      })()
-                    : resolveMonthDays(ym.year, ym.month, monthDays);
-            for (const candidate of dates) {
-                if (Temporal.PlainDate.compare(candidate, startDate) >= 0) {
+            const periodStart = Temporal.PlainDate.from({
+                year: ym.year,
+                month: ym.month,
+                day: 1,
+            });
+            if (
+                maxDate !== undefined &&
+                Temporal.PlainDate.compare(periodStart, maxDate) > 0
+            ) {
+                return;
+            }
+            let yieldedInPeriod = false;
+            if (monthSet === null || monthSet.has(ym.month)) {
+                const dates = resolveMonthCandidates(
+                    ym.year,
+                    ym.month,
+                    rule,
+                    startDate.day
+                );
+                for (const candidate of dates) {
+                    if (Temporal.PlainDate.compare(candidate, startDate) < 0) {
+                        continue;
+                    }
+                    if (
+                        maxDate !== undefined &&
+                        Temporal.PlainDate.compare(candidate, maxDate) > 0
+                    ) {
+                        return;
+                    }
+                    yieldedInPeriod = true;
                     yield candidate;
+                }
+            }
+            if (yieldedInPeriod) {
+                emptyPeriods = 0;
+            } else {
+                emptyPeriods++;
+                if (emptyPeriods >= maxEmpty) {
+                    return;
                 }
             }
             ym = ym.add({ months: rule.interval });
@@ -489,25 +743,51 @@ function* candidateDates(rule: RecurrenceRule): Generator<Temporal.PlainDate> {
 
     // yearly
     let year = startDate.year;
+    if (seekAfterDate !== undefined && seekAfterDate.year > year) {
+        const steps = Math.max(
+            0,
+            Math.floor((seekAfterDate.year - year) / rule.interval) - 1
+        );
+        if (steps > 0) {
+            year += steps * rule.interval;
+        }
+    }
     const months = rule.byMonth ?? [startDate.month];
-    const monthDays = rule.byMonthDay ?? [startDate.day];
+    let emptyPeriods = 0;
+    const maxEmpty = 400; // Full proleptic Gregorian calendar cycle
+
     for (;;) {
+        if (maxDate !== undefined && year > maxDate.year) {
+            return;
+        }
+        let yieldedInPeriod = false;
         for (const month of months) {
-            const dates =
-                rule.nthWeekday !== undefined
-                    ? (() => {
-                          const d = resolveNthWeekdayInMonth(
-                              year,
-                              month,
-                              rule.nthWeekday
-                          );
-                          return d !== null ? [d] : [];
-                      })()
-                    : resolveMonthDays(year, month, monthDays);
+            const dates = resolveMonthCandidates(
+                year,
+                month,
+                rule,
+                startDate.day
+            );
             for (const candidate of dates) {
-                if (Temporal.PlainDate.compare(candidate, startDate) >= 0) {
-                    yield candidate;
+                if (Temporal.PlainDate.compare(candidate, startDate) < 0) {
+                    continue;
                 }
+                if (
+                    maxDate !== undefined &&
+                    Temporal.PlainDate.compare(candidate, maxDate) > 0
+                ) {
+                    return;
+                }
+                yieldedInPeriod = true;
+                yield candidate;
+            }
+        }
+        if (yieldedInPeriod) {
+            emptyPeriods = 0;
+        } else {
+            emptyPeriods++;
+            if (emptyPeriods >= maxEmpty) {
+                return;
             }
         }
         year += rule.interval;
@@ -522,7 +802,7 @@ function buildExdateLookup(rule: RecurrenceRule): {
     const instants = new Set<bigint>();
     for (const ex of rule.exdates) {
         if (isPlainDate(ex)) {
-            dates.add(ex.toString());
+            dates.add(ex.withCalendar("iso8601").toString());
         } else {
             instants.add(ex.epochNanoseconds);
         }
@@ -530,9 +810,67 @@ function buildExdateLookup(rule: RecurrenceRule): {
     return { dates, instants };
 }
 
+function* iterateOccurrences(
+    rule: RecurrenceRule,
+    seekAfterDate?: Temporal.PlainDate,
+    maxUntilNs?: bigint
+): Generator<Temporal.ZonedDateTime, void, undefined> {
+    const tz = rule.dtstart.timeZoneId;
+    const startDate = rule.dtstart.toPlainDate().withCalendar("iso8601");
+    const plainTime = rule.dtstart.toPlainTime();
+    const startNs = rule.dtstart.epochNanoseconds;
+    const ruleUntilNs = rule.until?.epochNanoseconds;
+    let untilNs: bigint | undefined;
+    if (ruleUntilNs !== undefined && maxUntilNs !== undefined) {
+        untilNs = ruleUntilNs < maxUntilNs ? ruleUntilNs : maxUntilNs;
+    } else {
+        untilNs = ruleUntilNs ?? maxUntilNs;
+    }
+    const maxDate =
+        untilNs !== undefined
+            ? Temporal.Instant.fromEpochNanoseconds(untilNs)
+                  .toZonedDateTimeISO(tz)
+                  .toPlainDate()
+                  .withCalendar("iso8601")
+                  .add({ days: 1 })
+            : undefined;
+    const ex = buildExdateLookup(rule);
+    let generated = 0;
+
+    for (const date of candidateDates(rule, maxDate, seekAfterDate)) {
+        const zdt = date.equals(startDate)
+            ? rule.dtstart
+            : date.toPlainDateTime(plainTime).toZonedDateTime(tz, {
+                  disambiguation: rule.disambiguation,
+              });
+        const ns = zdt.epochNanoseconds;
+        if (ns < startNs) {
+            continue;
+        }
+        if (untilNs !== undefined && ns > untilNs) {
+            return;
+        }
+        // RFC 5545 §3.8.5.1: COUNT bounds candidate instances before EXDATE filtering.
+        generated++;
+        const isExcluded =
+            ex.dates.has(
+                zdt.toPlainDate().withCalendar("iso8601").toString()
+            ) ||
+            ex.dates.has(date.toString()) ||
+            ex.instants.has(ns);
+        if (!isExcluded) {
+            yield zdt;
+        }
+        if (rule.count !== undefined && generated >= rule.count) {
+            return;
+        }
+    }
+}
+
 /**
  * Lazily yields all occurrences generated by `rule` in chronological order,
- * respecting `count`, `until`, `exdates`, and DST `disambiguation`.
+ * respecting `count`, `until`, `exdates` (per RFC 5545 §3.8.5.1), and DST
+ * `disambiguation`.
  *
  * Note: For unbounded rules (no `count` and no `until`), this generator is
  * infinite—consume it with `break`, `occurrencesBetween`, or `nextOccurrence`.
@@ -542,37 +880,11 @@ function buildExdateLookup(rule: RecurrenceRule): {
  * @throws {TypeError} If `rule` is not a valid `RecurrenceRule`.
  * @throws {RangeError} If `rule.disambiguation === "reject"` encounters a DST gap or fold.
  */
-export function* occurrences(
+export function occurrences(
     rule: RecurrenceRule
-): Generator<Temporal.ZonedDateTime> {
+): Generator<Temporal.ZonedDateTime, void, undefined> {
     assertRecurrenceRule(rule);
-    const tz = rule.dtstart.timeZoneId;
-    const plainTime = rule.dtstart.toPlainTime();
-    const startNs = rule.dtstart.epochNanoseconds;
-    const untilNs = rule.until?.epochNanoseconds;
-    const ex = buildExdateLookup(rule);
-    let yielded = 0;
-
-    for (const date of candidateDates(rule)) {
-        const zdt = date.toPlainDateTime(plainTime).toZonedDateTime(tz, {
-            disambiguation: rule.disambiguation,
-        });
-        const ns = zdt.epochNanoseconds;
-        if (ns < startNs) {
-            continue;
-        }
-        if (untilNs !== undefined && ns > untilNs) {
-            return;
-        }
-        if (ex.dates.has(date.toString()) || ex.instants.has(ns)) {
-            continue;
-        }
-        yield zdt;
-        yielded++;
-        if (rule.count !== undefined && yielded >= rule.count) {
-            return;
-        }
-    }
+    return iterateOccurrences(rule);
 }
 
 /**
@@ -588,31 +900,48 @@ export function* occurrences(
  * @throws {TypeError} If `rule`, `start`, or `end` has an invalid type.
  * @throws {RangeError} If `start > end`.
  */
-export function* occurrencesBetween(
+export function occurrencesBetween(
     rule: RecurrenceRule,
     start: Temporal.ZonedDateTime | Temporal.Instant,
     end: Temporal.ZonedDateTime | Temporal.Instant,
     options?: OccurrenceBoundaryOptions
-): Generator<Temporal.ZonedDateTime> {
+): Generator<Temporal.ZonedDateTime, void, undefined> {
     assertRecurrenceRule(rule);
     assertInstantOrZoned(start, "start");
     assertInstantOrZoned(end, "end");
+    assertOptionsObject(options);
     const startNs = start.epochNanoseconds;
     const endNs = end.epochNanoseconds;
     if (startNs > endNs) {
         throw new RangeError("Expected start to be less than or equal to end.");
     }
     const inclusive = options?.inclusive ?? true;
+    assertBoolean(inclusive, "options.inclusive");
+    const tz = rule.dtstart.timeZoneId;
+    const seekAfterDate =
+        rule.count === undefined
+            ? Temporal.Instant.fromEpochNanoseconds(startNs)
+                  .toZonedDateTimeISO(tz)
+                  .toPlainDate()
+                  .withCalendar("iso8601")
+                  .subtract({ days: 1 })
+            : undefined;
 
-    for (const occ of occurrences(rule)) {
-        const ns = occ.epochNanoseconds;
-        if (inclusive ? ns > endNs : ns >= endNs) {
-            return;
+    return (function* filterBetween(): Generator<
+        Temporal.ZonedDateTime,
+        void,
+        undefined
+    > {
+        for (const occ of iterateOccurrences(rule, seekAfterDate, endNs)) {
+            const ns = occ.epochNanoseconds;
+            if (inclusive ? ns > endNs : ns >= endNs) {
+                return;
+            }
+            if (ns >= startNs) {
+                yield occ;
+            }
         }
-        if (ns >= startNs) {
-            yield occ;
-        }
-    }
+    })();
 }
 
 /**
@@ -632,10 +961,21 @@ export function nextOccurrence(
 ): Temporal.ZonedDateTime | null {
     assertRecurrenceRule(rule);
     assertInstantOrZoned(after, "after");
+    assertOptionsObject(options);
     const afterNs = after.epochNanoseconds;
     const inclusive = options?.inclusive ?? false;
+    assertBoolean(inclusive, "options.inclusive");
+    const tz = rule.dtstart.timeZoneId;
+    const seekAfterDate =
+        rule.count === undefined
+            ? Temporal.Instant.fromEpochNanoseconds(afterNs)
+                  .toZonedDateTimeISO(tz)
+                  .toPlainDate()
+                  .withCalendar("iso8601")
+                  .subtract({ days: 1 })
+            : undefined;
 
-    for (const occ of occurrences(rule)) {
+    for (const occ of iterateOccurrences(rule, seekAfterDate)) {
         const ns = occ.epochNanoseconds;
         if (inclusive ? ns >= afterNs : ns > afterNs) {
             return occ;
@@ -661,30 +1001,71 @@ export function previousOccurrence(
 ): Temporal.ZonedDateTime | null {
     assertRecurrenceRule(rule);
     assertInstantOrZoned(before, "before");
+    assertOptionsObject(options);
     const beforeNs = before.epochNanoseconds;
     const inclusive = options?.inclusive ?? false;
-    let prev: Temporal.ZonedDateTime | null = null;
-
-    for (const occ of occurrences(rule)) {
-        const ns = occ.epochNanoseconds;
-        if (inclusive ? ns > beforeNs : ns >= beforeNs) {
-            return prev;
-        }
-        prev = occ;
+    assertBoolean(inclusive, "options.inclusive");
+    const startNs = rule.dtstart.epochNanoseconds;
+    if (inclusive ? beforeNs < startNs : beforeNs <= startNs) {
+        return null;
     }
-    return prev;
+
+    const scanLast = (
+        seekDate?: Temporal.PlainDate
+    ): Temporal.ZonedDateTime | null => {
+        let prev: Temporal.ZonedDateTime | null = null;
+        for (const occ of iterateOccurrences(rule, seekDate, beforeNs)) {
+            const ns = occ.epochNanoseconds;
+            if (inclusive ? ns > beforeNs : ns >= beforeNs) {
+                return prev;
+            }
+            prev = occ;
+        }
+        return prev;
+    };
+
+    if (rule.count === undefined) {
+        const beforeDate = Temporal.Instant.fromEpochNanoseconds(beforeNs)
+            .toZonedDateTimeISO(rule.dtstart.timeZoneId)
+            .toPlainDate()
+            .withCalendar("iso8601");
+        const fast = scanLast(beforeDate.subtract({ days: 1 }));
+        if (fast !== null) {
+            return fast;
+        }
+    }
+    return scanLast();
 }
 
-function parseRRuleUntil(raw: string): Temporal.Instant {
+function parseRRuleUntil(raw: string, timeZone: string): Temporal.Instant {
     const utcMatch = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(raw);
     if (utcMatch !== null) {
         const [, y, m, d, h, min, s] = utcMatch;
-        return Temporal.Instant.from(`${y}-${m}-${d}T${h}:${min}:${s}Z`);
+        return Temporal.PlainDateTime.from(
+            {
+                year: Number(y),
+                month: Number(m),
+                day: Number(d),
+                hour: Number(h),
+                minute: Number(min),
+                second: Number(s),
+            },
+            { overflow: "reject" }
+        )
+            .toZonedDateTime("UTC")
+            .toInstant();
     }
     const dateMatch = /^(\d{4})(\d{2})(\d{2})$/.exec(raw);
     if (dateMatch !== null) {
         const [, y, m, d] = dateMatch;
-        return Temporal.Instant.from(`${y}-${m}-${d}T23:59:59Z`);
+        return Temporal.PlainDate.from(
+            { year: Number(y), month: Number(m), day: Number(d) },
+            { overflow: "reject" }
+        )
+            .add({ days: 1 })
+            .toZonedDateTime(timeZone)
+            .subtract({ nanoseconds: 1 })
+            .toInstant();
     }
     throw new RangeError(
         `Invalid RRULE UNTIL value "${raw}". Expected YYYYMMDDTHHMMSSZ or YYYYMMDD.`
@@ -721,6 +1102,7 @@ export function parseRRule(
 ): RecurrenceRule {
     assertString(rrule, "rrule");
     assertZonedDateTime(dtstart, "dtstart");
+    assertOptionsObject(options);
 
     const trimmed = rrule.trim().replace(/^RRULE:/i, "");
     if (trimmed.length === 0) {
@@ -737,6 +1119,8 @@ export function parseRRule(
     let byMonth: number[] | undefined;
     let weekStartsOn: DayOfWeek | undefined;
 
+    const seenKeys = new Set<string>();
+
     for (const part of trimmed.split(";")) {
         if (part.length === 0) {
             continue;
@@ -747,6 +1131,10 @@ export function parseRRule(
         }
         const key = part.slice(0, eqIdx).toUpperCase();
         const val = part.slice(eqIdx + 1);
+        if (seenKeys.has(key)) {
+            throw new RangeError(`Duplicate RRULE property "${key}".`);
+        }
+        seenKeys.add(key);
 
         if (key === "FREQ") {
             const lower = val.toLowerCase();
@@ -765,10 +1153,10 @@ export function parseRRule(
             }
             count = Number(val);
         } else if (key === "UNTIL") {
-            until = parseRRuleUntil(val);
+            until = parseRRuleUntil(val, dtstart.timeZoneId);
         } else if (key === "BYDAY") {
             const tokens = val.split(",");
-            const nthMatch = /^(-?[1-5])(MO|TU|WE|TH|FR|SA|SU)$/i.exec(
+            const nthMatch = /^(\+?[1-5]|-1)(MO|TU|WE|TH|FR|SA|SU)$/i.exec(
                 tokens[0] ?? ""
             );
             if (tokens.length === 1 && nthMatch !== null) {

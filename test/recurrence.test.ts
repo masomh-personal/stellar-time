@@ -15,6 +15,7 @@ const zdt = (iso: string): Temporal.ZonedDateTime =>
 
 describe("recurrence", () => {
     test("daily and weekly rules with interval, byWeekday, count, until, and exdates", () => {
+        // RFC 5545 §3.8.5.1: COUNT=4 generates 4 candidates (Jun 1, 3, 5, 7); EXDATE removes Jun 3 -> 3 occurrences
         const daily = createRecurrenceRule({
             dtstart: zdt("2026-06-01T09:00[America/New_York]"),
             frequency: "daily",
@@ -24,7 +25,7 @@ describe("recurrence", () => {
         });
         expect(
             [...occurrences(daily)].map((x) => x.toPlainDate().toString())
-        ).toEqual(["2026-06-01", "2026-06-05", "2026-06-07", "2026-06-09"]);
+        ).toEqual(["2026-06-01", "2026-06-05", "2026-06-07"]);
 
         // Weekly Mon/Wed/Fri with exact ZonedDateTime exdate & until
         const weekly = createRecurrenceRule({
@@ -207,8 +208,9 @@ describe("recurrence", () => {
             }
         );
         expect(r3.disambiguation).toBe("earlier");
+        // 2028-12-31 end-of-day in America/New_York (UTC-5) is 2029-01-01T04:59:59Z
         expect(toRRule(r3)).toBe(
-            "FREQ=YEARLY;BYMONTH=1,7;BYMONTHDAY=1,-1;UNTIL=20281231T235959Z"
+            "FREQ=YEARLY;BYMONTH=1,7;BYMONTHDAY=1,-1;UNTIL=20290101T045959Z"
         );
     });
 
@@ -335,5 +337,300 @@ describe("recurrence", () => {
         expect(() => parseRRule("FREQ=DAILY;FOO=BAR", dtstart)).toThrow(
             RangeError
         );
+        // Duplicate RRULE property
+        expect(() =>
+            parseRRule("FREQ=DAILY;INTERVAL=1;INTERVAL=2", dtstart)
+        ).toThrow(RangeError);
+
+        // Eager generator validation (throws before calling .next())
+        expect(() => occurrences({} as unknown as RecurrenceRule)).toThrow(
+            TypeError
+        );
+        expect(() =>
+            occurrencesBetween(
+                valid,
+                zdt("2026-06-05T09:00[UTC]"),
+                zdt("2026-06-01T09:00[UTC]")
+            )
+        ).toThrow(RangeError);
+
+        // Forged RecurrenceRule rejected by private WeakSet brand
+        const forged = {
+            dtstart,
+            frequency: "daily",
+            interval: 1,
+            exdates: [],
+            disambiguation: "compatible",
+            weekStartsOn: 1,
+        } as unknown as RecurrenceRule;
+        expect(() => occurrences(forged)).toThrow(TypeError);
+    });
+
+    test("supports cross-frequency selectors and rejects conflicting/unsupported combinations", () => {
+        // Daily + BYDAY (weekdays only: skips Saturday Jun 6 & Sunday Jun 7)
+        const weekdays = parseRRule(
+            "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=7",
+            zdt("2026-06-01T09:00[UTC]")
+        );
+        expect(
+            [...occurrences(weekdays)].map((x) => x.toPlainDate().toString())
+        ).toEqual([
+            "2026-06-01",
+            "2026-06-02",
+            "2026-06-03",
+            "2026-06-04",
+            "2026-06-05",
+            "2026-06-08",
+            "2026-06-09",
+        ]);
+
+        // Monthly + BYDAY (every Mon/Wed/Fri in June 2026)
+        const monthlyByDay = parseRRule(
+            "FREQ=MONTHLY;BYDAY=MO,WE,FR;COUNT=5",
+            zdt("2026-06-01T09:00[UTC]")
+        );
+        expect(
+            [...occurrences(monthlyByDay)].map((x) =>
+                x.toPlainDate().toString()
+            )
+        ).toEqual([
+            "2026-06-01",
+            "2026-06-03",
+            "2026-06-05",
+            "2026-06-08",
+            "2026-06-10",
+        ]);
+
+        // Yearly + BYMONTH=11 + BYDAY=TH (all Thursdays in Nov 2026)
+        const novThursdays = parseRRule(
+            "FREQ=YEARLY;BYMONTH=11;BYDAY=TH;COUNT=4",
+            zdt("2026-11-01T09:00[UTC]")
+        );
+        expect(
+            [...occurrences(novThursdays)].map((x) =>
+                x.toPlainDate().toString()
+            )
+        ).toEqual(["2026-11-05", "2026-11-12", "2026-11-19", "2026-11-26"]);
+
+        // Monthly + byMonthDay + byWeekday (Friday the 13th!)
+        const friday13 = createRecurrenceRule({
+            dtstart: zdt("2026-01-01T09:00[UTC]"),
+            frequency: "monthly",
+            byMonthDay: [13],
+            byWeekday: [5],
+            count: 3,
+        });
+        expect(
+            [...occurrences(friday13)].map((x) => x.toPlainDate().toString())
+        ).toEqual(["2026-02-13", "2026-03-13", "2026-11-13"]);
+
+        // Optional '+' prefix on BYDAY nth
+        const plusNth = parseRRule(
+            "FREQ=MONTHLY;BYDAY=+3TU;COUNT=2",
+            zdt("2026-01-01T09:00[UTC]")
+        );
+        expect(
+            [...occurrences(plusNth)].map((x) => x.toPlainDate().toString())
+        ).toEqual(["2026-01-20", "2026-02-17"]);
+
+        // Conflicting / unsupported selector combinations throw RangeError
+        const dtstart = zdt("2026-01-01T09:00[UTC]");
+        expect(() =>
+            createRecurrenceRule({
+                dtstart,
+                frequency: "daily",
+                nthWeekday: { weekday: 1, nth: 1 },
+            })
+        ).toThrow(RangeError);
+        expect(() =>
+            createRecurrenceRule({
+                dtstart,
+                frequency: "weekly",
+                nthWeekday: { weekday: 1, nth: 1 },
+            })
+        ).toThrow(RangeError);
+        expect(() =>
+            createRecurrenceRule({
+                dtstart,
+                frequency: "monthly",
+                byMonthDay: [15],
+                nthWeekday: { weekday: 1, nth: 1 },
+            })
+        ).toThrow(RangeError);
+        expect(() =>
+            createRecurrenceRule({
+                dtstart,
+                frequency: "monthly",
+                byWeekday: [1],
+                nthWeekday: { weekday: 1, nth: 1 },
+            })
+        ).toThrow(RangeError);
+    });
+
+    test("terminates cleanly on impossible or never-matching rules without crashing", () => {
+        // Statically impossible Feb 31 rejected upfront
+        expect(() =>
+            parseRRule(
+                "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=31;COUNT=1",
+                zdt("2026-01-01T09:00[UTC]")
+            )
+        ).toThrow(RangeError);
+
+        // Dynamically never-matching: odd-year INTERVAL=2 on Feb 29
+        const oddLeap = parseRRule(
+            "FREQ=YEARLY;INTERVAL=2;BYMONTH=2;BYMONTHDAY=29;COUNT=1",
+            zdt("2025-01-01T09:00[UTC]")
+        );
+        expect([...occurrences(oddLeap)]).toEqual([]);
+
+        // Dynamically never-matching: odd-year INTERVAL=2 on 5th Monday of Feb (only exists in leap years)
+        const oddFeb5Mo = parseRRule(
+            "FREQ=YEARLY;INTERVAL=2;BYMONTH=2;BYDAY=5MO;COUNT=1",
+            zdt("2025-01-01T09:00[UTC]")
+        );
+        expect([...occurrences(oddFeb5Mo)]).toEqual([]);
+
+        // UNTIL before dtstart on sparse rule returns [] immediately
+        const untilBefore = createRecurrenceRule({
+            dtstart: zdt("2026-06-01T09:00[UTC]"),
+            frequency: "yearly",
+            byMonth: [2],
+            byMonthDay: [29],
+            until: zdt("2026-01-01T00:00[UTC]"),
+        });
+        expect([...occurrences(untilBefore)]).toEqual([]);
+    });
+
+    test("preserves dtstart on DST fall-back fold and resolves date-only UNTIL in local timezone", () => {
+        // 2026-11-01 01:30 occurs twice in America/New_York (-04:00 and -05:00)
+        const foldLater = zdt("2026-11-01T01:30:00-05:00[America/New_York]");
+        const compat = createRecurrenceRule({
+            dtstart: foldLater,
+            frequency: "daily",
+            count: 2,
+            disambiguation: "compatible",
+        });
+        const compatOccs = [...occurrences(compat)];
+        expect(compatOccs[0]?.toString()).toBe(foldLater.toString());
+        expect(compatOccs).toHaveLength(2);
+
+        const reject = createRecurrenceRule({
+            dtstart: foldLater,
+            frequency: "daily",
+            count: 2,
+            disambiguation: "reject",
+        });
+        const rejectOccs = [...occurrences(reject)];
+        expect(rejectOccs[0]?.toString()).toBe(foldLater.toString());
+        expect(rejectOccs).toHaveLength(2);
+
+        // Date-only UNTIL=20261231 includes 18:00 in America/Los_Angeles (UTC-8)
+        const la = parseRRule(
+            "FREQ=DAILY;UNTIL=20261231",
+            zdt("2026-12-30T18:00[America/Los_Angeles]")
+        );
+        expect(
+            [...occurrences(la)].map((x) => x.toPlainDate().toString())
+        ).toEqual(["2026-12-30", "2026-12-31"]);
+
+        // Date-only UNTIL=20261231 excludes 08:00 on 2027-01-01 in Asia/Tokyo (UTC+9)
+        const tokyo = parseRRule(
+            "FREQ=DAILY;UNTIL=20261231",
+            zdt("2026-12-30T08:00[Asia/Tokyo]")
+        );
+        expect(
+            [...occurrences(tokyo)].map((x) => x.toPlainDate().toString())
+        ).toEqual(["2026-12-30", "2026-12-31"]);
+
+        // Date-only UNTIL=20261231 includes 23:59:59.500Z in UTC
+        const utcSubsec = parseRRule(
+            "FREQ=DAILY;UNTIL=20261231",
+            zdt("2026-12-31T23:59:59.500[UTC]")
+        );
+        expect([...occurrences(utcSubsec)]).toHaveLength(1);
+    });
+
+    test("fast-forwards unbounded queries in O(1) across decades", () => {
+        const daily = createRecurrenceRule({
+            dtstart: zdt("1970-01-01T09:00[UTC]"),
+            frequency: "daily",
+        });
+        const t0 = performance.now();
+        const next = nextOccurrence(daily, zdt("2026-06-15T00:00[UTC]"));
+        const prev = previousOccurrence(daily, zdt("2026-06-15T00:00[UTC]"));
+        const between = [
+            ...occurrencesBetween(
+                daily,
+                zdt("2026-06-15T00:00[UTC]"),
+                zdt("2026-06-17T23:59[UTC]")
+            ),
+        ];
+        const elapsedMs = performance.now() - t0;
+
+        expect(next?.toPlainDate().toString()).toBe("2026-06-15");
+        expect(prev?.toPlainDate().toString()).toBe("2026-06-14");
+        expect(between.map((x) => x.toPlainDate().toString())).toEqual([
+            "2026-06-15",
+            "2026-06-16",
+            "2026-06-17",
+        ]);
+        expect(elapsedMs).toBeLessThan(100);
+
+        // Early null in previousOccurrence when before <= dtstart
+        expect(
+            previousOccurrence(daily, zdt("1969-12-31T23:59[UTC]"))
+        ).toBeNull();
+        expect(
+            previousOccurrence(daily, zdt("1970-01-01T09:00[UTC]"))
+        ).toBeNull();
+
+        // Weekly, monthly, and yearly fast-forward + cross-frequency filters
+        const weekly = createRecurrenceRule({
+            dtstart: zdt("2000-01-03T09:00[UTC]"),
+            frequency: "weekly",
+            byWeekday: [1, 3],
+            byMonth: [6],
+            byMonthDay: [1, 3, 5, 8, 10, 15],
+        });
+        expect(
+            nextOccurrence(weekly, zdt("2026-06-01T00:00[UTC]"))
+                ?.toPlainDate()
+                .toString()
+        ).toBe("2026-06-01");
+
+        const monthly = createRecurrenceRule({
+            dtstart: zdt("2000-01-15T09:00[UTC]"),
+            frequency: "monthly",
+            byMonth: [6, 12],
+        });
+        expect(
+            nextOccurrence(monthly, zdt("2026-01-01T00:00[UTC]"))
+                ?.toPlainDate()
+                .toString()
+        ).toBe("2026-06-15");
+
+        const yearly = createRecurrenceRule({
+            dtstart: zdt("2000-06-15T09:00[UTC]"),
+            frequency: "yearly",
+        });
+        expect(
+            nextOccurrence(yearly, zdt("2026-01-01T00:00[UTC]"))
+                ?.toPlainDate()
+                .toString()
+        ).toBe("2026-06-15");
+
+        // Daily with byMonth + byMonthDay (positive & negative)
+        const dailyFiltered = createRecurrenceRule({
+            dtstart: zdt("2026-01-01T09:00[UTC]"),
+            frequency: "daily",
+            byMonth: [2],
+            byMonthDay: [-1],
+            until: zdt("2026-03-01T00:00[UTC]"),
+        });
+        expect(
+            [...occurrences(dailyFiltered)].map((x) =>
+                x.toPlainDate().toString()
+            )
+        ).toEqual(["2026-02-28"]);
     });
 });
