@@ -95,6 +95,7 @@
         "smoke:node": "node scripts/smoke-node.mjs",
         "smoke:node:polyfill": "node --import temporal-polyfill/global scripts/smoke-node.mjs",
         "check:size": "node scripts/check-size.mjs",
+        "bench": "node scripts/bench.mjs",
         "docs": "bun run --cwd docs-site preview",
         "docs:dev": "bun run --cwd docs-site dev",
         "docs:build": "bun run --cwd docs-site build",
