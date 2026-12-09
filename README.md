@@ -1,12 +1,22 @@
-# stellar-time
+<p align="center">
+  <a href="https://stellar-time.hamadeh.dev">
+    <img src="https://stellar-time.hamadeh.dev/favicon.svg" alt="stellar-time logo" width="64" height="64" />
+  </a>
+</p>
 
-**Zero-dependency, pure-ESM, TypeScript-native date & time utilities built directly on TC39 Stage 4 [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal).**
+<h1 align="center">stellar-time</h1>
 
-[![npm version](https://img.shields.io/npm/v/stellar-time?color=f5b971&label=npm)](https://www.npmjs.com/package/stellar-time)
-[![zero dependencies](https://img.shields.io/badge/dependencies-0-5eead4)](https://www.npmjs.com/package/stellar-time?activeTab=dependencies)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6%2B%20%2F%207-a5b4fc)](https://stellar-time.hamadeh.dev/guides/compatibility-and-setup/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-94a3b8)](https://github.com/masomh-personal/stellar-time/blob/main/LICENSE)
-[![Docs](https://img.shields.io/badge/docs-stellar--time.hamadeh.dev-f5b971)](https://stellar-time.hamadeh.dev)
+<p align="center">
+  <strong>Zero-dependency, pure-ESM, TypeScript-native date &amp; time utilities built directly on TC39 Stage 4 <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal"><code>Temporal</code></a>.</strong>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/stellar-time"><img src="https://img.shields.io/npm/v/stellar-time?color=f5b971&label=npm" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/stellar-time?activeTab=dependencies"><img src="https://img.shields.io/badge/dependencies-0-5eead4" alt="zero dependencies" /></a>
+  <a href="https://stellar-time.hamadeh.dev/guides/compatibility-and-setup/"><img src="https://img.shields.io/badge/TypeScript-6%2B%20%2F%207-a5b4fc" alt="TypeScript" /></a>
+  <a href="https://github.com/masomh-personal/stellar-time/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-94a3b8" alt="License: MIT" /></a>
+  <a href="https://stellar-time.hamadeh.dev"><img src="https://img.shields.io/badge/docs-stellar--time.hamadeh.dev-f5b971" alt="Docs" /></a>
+</p>
 
 ---
 
