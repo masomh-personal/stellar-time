@@ -67,6 +67,9 @@ export type IntervalEndpoint<I extends AnyInterval> = I extends DateRange
       : Temporal.ZonedDateTime;
 
 function assertBounds(bounds: unknown): asserts bounds is IntervalBounds {
+    if (typeof bounds !== "string") {
+        throw new TypeError('Expected bounds to be a string ("[)" or "[]").');
+    }
     if (bounds !== "[)" && bounds !== "[]") {
         throw new RangeError(
             `Invalid interval bounds "${String(bounds)}". Expected "[)" or "[]".`
@@ -145,6 +148,14 @@ function assertSameKind<I extends AnyInterval>(
     if (a.kind !== b.kind) {
         throw new TypeError(
             `Cannot combine intervals of different kinds ("${a.kind}" and "${b.kind}").`
+        );
+    }
+    if (
+        a.kind === "zoned" &&
+        a.start.timeZoneId !== (b as ZonedInterval).start.timeZoneId
+    ) {
+        throw new RangeError(
+            `Cannot combine ZonedIntervals with different timeZoneId values ("${a.start.timeZoneId}" and "${(b as ZonedInterval).start.timeZoneId}").`
         );
     }
 }
@@ -294,18 +305,39 @@ function makeDateRangeFromExcl(
     return Object.freeze({ kind: "date", start, end: exclEnd, bounds: "[)" });
 }
 
-function makeContinuous<I extends InstantInterval | ZonedInterval>(
+const MAX_EPOCH_NS = 8_640_000_000_000_000_000_000n;
+
+function instantExclEnd(interval: InstantInterval | ZonedInterval): bigint {
+    return interval.bounds === "[]"
+        ? interval.end.epochNanoseconds + 1n
+        : interval.end.epochNanoseconds;
+}
+
+function makeContinuousFromExcl<I extends InstantInterval | ZonedInterval>(
     template: I,
     startNs: bigint,
-    endNs: bigint,
+    exclEndNs: bigint,
     bounds: IntervalBounds
 ): I {
+    let endNs: bigint;
+    let outBounds: IntervalBounds;
+    if (bounds === "[]") {
+        endNs = exclEndNs - 1n;
+        outBounds = "[]";
+    } else if (exclEndNs > MAX_EPOCH_NS) {
+        endNs = MAX_EPOCH_NS;
+        outBounds = "[]";
+    } else {
+        endNs = exclEndNs;
+        outBounds = "[)";
+    }
+
     if (template.kind === "instant") {
         return Object.freeze({
             kind: "instant",
             start: Temporal.Instant.fromEpochNanoseconds(startNs),
             end: Temporal.Instant.fromEpochNanoseconds(endNs),
-            bounds,
+            bounds: outBounds,
         }) as I;
     }
     const tz = template.start.timeZoneId;
@@ -317,7 +349,7 @@ function makeContinuous<I extends InstantInterval | ZonedInterval>(
         end: Temporal.Instant.fromEpochNanoseconds(endNs).toZonedDateTimeISO(
             tz
         ),
-        bounds,
+        bounds: outBounds,
     }) as I;
 }
 
@@ -328,20 +360,10 @@ function continuousOverlaps(
     if (isEmptyInterval(a) || isEmptyInterval(b)) {
         return false;
     }
-    const aStart = a.start.epochNanoseconds;
-    const aEnd = a.end.epochNanoseconds;
-    const bStart = b.start.epochNanoseconds;
-    const bEnd = b.end.epochNanoseconds;
-    if (aStart < bEnd && bStart < aEnd) {
-        return true;
-    }
-    if (aEnd === bStart && a.bounds === "[]") {
-        return true;
-    }
-    if (bEnd === aStart && b.bounds === "[]") {
-        return true;
-    }
-    return false;
+    return (
+        a.start.epochNanoseconds < instantExclEnd(b) &&
+        b.start.epochNanoseconds < instantExclEnd(a)
+    );
 }
 
 function continuousAbuts(
@@ -351,16 +373,9 @@ function continuousAbuts(
     if (isEmptyInterval(a) || isEmptyInterval(b)) {
         return false;
     }
-    if (continuousOverlaps(a, b)) {
-        return false;
-    }
-    const aStart = a.start.epochNanoseconds;
-    const aEnd = a.end.epochNanoseconds;
-    const bStart = b.start.epochNanoseconds;
-    const bEnd = b.end.epochNanoseconds;
     return (
-        (aEnd === bStart && a.bounds === "[)") ||
-        (bEnd === aStart && b.bounds === "[)")
+        instantExclEnd(a) === b.start.epochNanoseconds ||
+        instantExclEnd(b) === a.start.epochNanoseconds
     );
 }
 
@@ -409,21 +424,10 @@ export function contains<I extends AnyInterval>(
         }
         const outer = interval as InstantInterval | ZonedInterval;
         const inner = target as InstantInterval | ZonedInterval;
-        const outerStart = outer.start.epochNanoseconds;
-        const outerEnd = outer.end.epochNanoseconds;
-        const innerStart = inner.start.epochNanoseconds;
-        const innerEnd = inner.end.epochNanoseconds;
-        if (innerStart < outerStart || innerEnd > outerEnd) {
-            return false;
-        }
-        if (
-            innerEnd === outerEnd &&
-            inner.bounds === "[]" &&
-            outer.bounds === "[)"
-        ) {
-            return false;
-        }
-        return true;
+        return (
+            inner.start.epochNanoseconds >= outer.start.epochNanoseconds &&
+            instantExclEnd(inner) <= instantExclEnd(outer)
+        );
     }
 
     if (interval.kind === "date") {
@@ -441,18 +445,20 @@ export function contains<I extends AnyInterval>(
         assertInstant(target, "target");
     } else {
         assertZonedDateTime(target, "target");
+        if (target.timeZoneId !== interval.start.timeZoneId) {
+            throw new RangeError(
+                `Expected target to share timeZoneId "${interval.start.timeZoneId}" (got "${target.timeZoneId}").`
+            );
+        }
     }
 
     if (isEmptyInterval(interval)) {
         return false;
     }
     const ns = target.epochNanoseconds;
-    const startNs = interval.start.epochNanoseconds;
-    const endNs = interval.end.epochNanoseconds;
-    if (ns < startNs) {
-        return false;
-    }
-    return interval.bounds === "[]" ? ns <= endNs : ns < endNs;
+    return (
+        ns >= interval.start.epochNanoseconds && ns < instantExclEnd(interval)
+    );
 }
 
 /**
@@ -536,23 +542,23 @@ export function intersection<I extends AnyInterval>(a: I, b: I): I | null {
     const ca = a as InstantInterval | ZonedInterval;
     const cb = b as InstantInterval | ZonedInterval;
     const aStart = ca.start.epochNanoseconds;
-    const aEnd = ca.end.epochNanoseconds;
+    const aExcl = instantExclEnd(ca);
     const bStart = cb.start.epochNanoseconds;
-    const bEnd = cb.end.epochNanoseconds;
+    const bExcl = instantExclEnd(cb);
     const startNs = aStart >= bStart ? aStart : bStart;
-    let endNs: bigint;
+    let exclEndNs: bigint;
     let bounds: IntervalBounds;
-    if (aEnd < bEnd) {
-        endNs = aEnd;
+    if (aExcl < bExcl) {
+        exclEndNs = aExcl;
         bounds = ca.bounds;
-    } else if (bEnd < aEnd) {
-        endNs = bEnd;
+    } else if (bExcl < aExcl) {
+        exclEndNs = bExcl;
         bounds = cb.bounds;
     } else {
-        endNs = aEnd;
+        exclEndNs = aExcl;
         bounds = ca.bounds === "[)" || cb.bounds === "[)" ? "[)" : "[]";
     }
-    return makeContinuous(ca, startNs, endNs, bounds) as I;
+    return makeContinuousFromExcl(ca, startNs, exclEndNs, bounds) as I;
 }
 
 /**
@@ -563,6 +569,7 @@ export function intersection<I extends AnyInterval>(a: I, b: I): I | null {
  * @param b - Second interval of the same kind.
  * @returns The merged interval, or `null` if disjoint and non-abutting.
  * @throws {TypeError} If `a` or `b` is invalid or of different kinds.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
  */
 export function union<I extends AnyInterval>(a: I, b: I): I | null {
     assertSameKind(a, b);
@@ -590,23 +597,23 @@ export function union<I extends AnyInterval>(a: I, b: I): I | null {
     const ca = a as InstantInterval | ZonedInterval;
     const cb = b as InstantInterval | ZonedInterval;
     const aStart = ca.start.epochNanoseconds;
-    const aEnd = ca.end.epochNanoseconds;
+    const aExcl = instantExclEnd(ca);
     const bStart = cb.start.epochNanoseconds;
-    const bEnd = cb.end.epochNanoseconds;
+    const bExcl = instantExclEnd(cb);
     const startNs = aStart <= bStart ? aStart : bStart;
-    let endNs: bigint;
+    let exclEndNs: bigint;
     let bounds: IntervalBounds;
-    if (aEnd > bEnd) {
-        endNs = aEnd;
+    if (aExcl > bExcl) {
+        exclEndNs = aExcl;
         bounds = ca.bounds;
-    } else if (bEnd > aEnd) {
-        endNs = bEnd;
+    } else if (bExcl > aExcl) {
+        exclEndNs = bExcl;
         bounds = cb.bounds;
     } else {
-        endNs = aEnd;
-        bounds = ca.bounds === "[]" || cb.bounds === "[]" ? "[]" : "[)";
+        exclEndNs = aExcl;
+        bounds = ca.bounds === "[)" || cb.bounds === "[)" ? "[)" : "[]";
     }
-    return makeContinuous(ca, startNs, endNs, bounds) as I;
+    return makeContinuousFromExcl(ca, startNs, exclEndNs, bounds) as I;
 }
 
 /**
@@ -617,6 +624,7 @@ export function union<I extends AnyInterval>(a: I, b: I): I | null {
  * @param b - Subtrahend interval of the same kind.
  * @returns Array of remaining intervals after removing `b` from `a`.
  * @throws {TypeError} If `a` or `b` is invalid or of different kinds.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
  */
 export function subtract<I extends AnyInterval>(a: I, b: I): I[] {
     assertSameKind(a, b);
@@ -642,23 +650,16 @@ export function subtract<I extends AnyInterval>(a: I, b: I): I[] {
     const ca = a as InstantInterval | ZonedInterval;
     const cb = b as InstantInterval | ZonedInterval;
     const aStart = ca.start.epochNanoseconds;
-    const aEnd = ca.end.epochNanoseconds;
+    const aExcl = instantExclEnd(ca);
     const bStart = cb.start.epochNanoseconds;
-    const bEnd = cb.end.epochNanoseconds;
+    const bExcl = instantExclEnd(cb);
     const result: (InstantInterval | ZonedInterval)[] = [];
 
     if (aStart < bStart) {
-        result.push(makeContinuous(ca, aStart, bStart, "[)"));
+        result.push(makeContinuousFromExcl(ca, aStart, bStart, "[)"));
     }
-    if (cb.bounds === "[)") {
-        if (bEnd < aEnd || (bEnd === aEnd && ca.bounds === "[]")) {
-            result.push(makeContinuous(ca, bEnd, aEnd, ca.bounds));
-        }
-    } else {
-        const rightStart = bEnd + 1n;
-        if (rightStart < aEnd || (rightStart === aEnd && ca.bounds === "[]")) {
-            result.push(makeContinuous(ca, rightStart, aEnd, ca.bounds));
-        }
+    if (bExcl < aExcl) {
+        result.push(makeContinuousFromExcl(ca, bExcl, aExcl, ca.bounds));
     }
     return result as I[];
 }
@@ -679,13 +680,12 @@ function compareIntervalStarts(a: AnyInterval, b: AnyInterval): number {
     if (ca.start.epochNanoseconds !== cb.start.epochNanoseconds) {
         return ca.start.epochNanoseconds < cb.start.epochNanoseconds ? -1 : 1;
     }
-    if (ca.end.epochNanoseconds !== cb.end.epochNanoseconds) {
-        return ca.end.epochNanoseconds > cb.end.epochNanoseconds ? -1 : 1;
+    const aExcl = instantExclEnd(ca);
+    const bExcl = instantExclEnd(cb);
+    if (aExcl !== bExcl) {
+        return aExcl > bExcl ? -1 : 1;
     }
-    if (ca.bounds === cb.bounds) {
-        return 0;
-    }
-    return ca.bounds === "[]" ? -1 : 1;
+    return 0;
 }
 
 /**
@@ -697,18 +697,30 @@ function compareIntervalStarts(a: AnyInterval, b: AnyInterval): number {
  * @param intervals - Iterable of intervals of the same kind.
  * @returns Sorted array of merged intervals.
  * @throws {TypeError} If `intervals` is not iterable or contains invalid/mismatched intervals.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
  */
 export function merge<I extends AnyInterval>(intervals: Iterable<I>): I[] {
     assertIterable<I>(intervals, "intervals");
     const items: I[] = [];
     let expectedKind: IntervalKind | null = null;
+    let expectedTimeZoneId: string | null = null;
     for (const iv of intervals) {
         assertInterval(iv, "interval");
         if (expectedKind === null) {
             expectedKind = iv.kind;
+            if (iv.kind === "zoned") {
+                expectedTimeZoneId = iv.start.timeZoneId;
+            }
         } else if (iv.kind !== expectedKind) {
             throw new TypeError(
                 `Cannot merge intervals of different kinds ("${expectedKind}" and "${iv.kind}").`
+            );
+        } else if (
+            iv.kind === "zoned" &&
+            iv.start.timeZoneId !== expectedTimeZoneId
+        ) {
+            throw new RangeError(
+                `Cannot merge ZonedIntervals with different timeZoneId values ("${String(expectedTimeZoneId)}" and "${iv.start.timeZoneId}").`
             );
         }
         if (!isEmptyInterval(iv)) {
@@ -745,34 +757,112 @@ export function merge<I extends AnyInterval>(intervals: Iterable<I>): I[] {
  * @param bounds - Optional enclosing bounding interval of the same kind.
  * @returns Sorted array of gap intervals.
  * @throws {TypeError} If `intervals` or `bounds` is invalid or of mismatched kinds.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
  */
 export function gaps<I extends AnyInterval>(
     intervals: Iterable<I>,
     bounds?: I
 ): I[] {
-    const merged = merge(intervals);
+    assertIterable<I>(intervals, "intervals");
     if (bounds !== undefined) {
         assertInterval(bounds, "bounds");
-        if (merged.length > 0 && merged[0]!.kind !== bounds.kind) {
-            throw new TypeError(
-                `Cannot compute gaps with bounds of kind "${bounds.kind}" for intervals of kind "${merged[0]!.kind}".`
-            );
+    }
+
+    const validated: I[] = [];
+    for (const iv of intervals) {
+        assertInterval(iv, "interval");
+        if (bounds !== undefined) {
+            if (iv.kind !== bounds.kind) {
+                throw new TypeError(
+                    `Cannot compute gaps with bounds of kind "${bounds.kind}" for intervals of kind "${iv.kind}".`
+                );
+            }
+            if (
+                bounds.kind === "zoned" &&
+                (iv as ZonedInterval).start.timeZoneId !==
+                    bounds.start.timeZoneId
+            ) {
+                throw new RangeError(
+                    `Cannot compute gaps with ZonedIntervals of different timeZoneId values ("${bounds.start.timeZoneId}" and "${(iv as ZonedInterval).start.timeZoneId}").`
+                );
+            }
         }
+        validated.push(iv);
+    }
+
+    const merged = merge(validated);
+
+    if (bounds !== undefined) {
         if (isEmptyInterval(bounds)) {
             return [];
         }
-        let remaining: I[] = [bounds];
-        for (const iv of merged) {
-            const next: I[] = [];
-            for (const piece of remaining) {
-                next.push(...subtract(piece, iv));
+        if (bounds.kind === "date") {
+            const result: DateRange[] = [];
+            let cursor = bounds.start;
+            const boundsExcl = dateExclEnd(bounds);
+            for (const iv of merged as DateRange[]) {
+                const ivExcl = dateExclEnd(iv);
+                if (Temporal.PlainDate.compare(ivExcl, cursor) <= 0) {
+                    continue;
+                }
+                if (Temporal.PlainDate.compare(iv.start, boundsExcl) >= 0) {
+                    break;
+                }
+                if (Temporal.PlainDate.compare(iv.start, cursor) > 0) {
+                    const gapExcl =
+                        Temporal.PlainDate.compare(iv.start, boundsExcl) < 0
+                            ? iv.start
+                            : boundsExcl;
+                    result.push(
+                        makeDateRangeFromExcl(cursor, gapExcl, bounds.bounds)
+                    );
+                }
+                if (Temporal.PlainDate.compare(ivExcl, cursor) > 0) {
+                    cursor = ivExcl;
+                }
             }
-            remaining = next;
-            if (remaining.length === 0) {
+            if (Temporal.PlainDate.compare(cursor, boundsExcl) < 0) {
+                result.push(
+                    makeDateRangeFromExcl(cursor, boundsExcl, bounds.bounds)
+                );
+            }
+            return result as I[];
+        }
+
+        const cBounds = bounds as InstantInterval | ZonedInterval;
+        const result: (InstantInterval | ZonedInterval)[] = [];
+        let cursor = cBounds.start.epochNanoseconds;
+        const boundsExcl = instantExclEnd(cBounds);
+        for (const iv of merged as (InstantInterval | ZonedInterval)[]) {
+            const ivStart = iv.start.epochNanoseconds;
+            const ivExcl = instantExclEnd(iv);
+            if (ivExcl <= cursor) {
+                continue;
+            }
+            if (ivStart >= boundsExcl) {
                 break;
             }
+            if (ivStart > cursor) {
+                const gapExcl = ivStart < boundsExcl ? ivStart : boundsExcl;
+                result.push(
+                    makeContinuousFromExcl(cBounds, cursor, gapExcl, "[)")
+                );
+            }
+            if (ivExcl > cursor) {
+                cursor = ivExcl;
+            }
         }
-        return remaining;
+        if (cursor < boundsExcl) {
+            result.push(
+                makeContinuousFromExcl(
+                    cBounds,
+                    cursor,
+                    boundsExcl,
+                    cBounds.bounds
+                )
+            );
+        }
+        return result as I[];
     }
 
     if (merged.length < 2) {
@@ -792,13 +882,12 @@ export function gaps<I extends AnyInterval>(
         } else {
             const cl = left as InstantInterval | ZonedInterval;
             const cr = right as InstantInterval | ZonedInterval;
-            const gapStart =
-                cl.bounds === "[]"
-                    ? cl.end.epochNanoseconds + 1n
-                    : cl.end.epochNanoseconds;
+            const gapStart = instantExclEnd(cl);
             const gapEnd = cr.start.epochNanoseconds;
             if (gapStart < gapEnd) {
-                result.push(makeContinuous(cl, gapStart, gapEnd, "[)") as I);
+                result.push(
+                    makeContinuousFromExcl(cl, gapStart, gapEnd, "[)") as I
+                );
             }
         }
     }
@@ -845,6 +934,11 @@ export function clampInterval<I extends AnyInterval>(
         assertInstant(value, "value");
     } else {
         assertZonedDateTime(value, "value");
+        if (value.timeZoneId !== interval.start.timeZoneId) {
+            throw new RangeError(
+                `Expected value to share timeZoneId "${interval.start.timeZoneId}" (got "${value.timeZoneId}").`
+            );
+        }
     }
     const ns = value.epochNanoseconds;
     if (ns < interval.start.epochNanoseconds) {
@@ -983,42 +1077,48 @@ export function splitBy<I extends AnyInterval>(
  * @yields Each `Temporal.PlainDate` covered by `interval`.
  * @throws {TypeError} If `interval` is not a `DateRange` or `ZonedInterval`.
  */
-export function* eachDay(
+export function eachDay(
     interval: DateRange | ZonedInterval
-): Generator<Temporal.PlainDate> {
+): Generator<Temporal.PlainDate, void, undefined> {
     assertInterval(interval, "interval");
     if ((interval.kind as string) === "instant") {
         throw new TypeError(
             "Expected interval to be a DateRange or ZonedInterval (InstantInterval has no calendar time zone)."
         );
     }
-    if (isEmptyInterval(interval)) {
-        return;
-    }
+    return (function* iterateDays(): Generator<
+        Temporal.PlainDate,
+        void,
+        undefined
+    > {
+        if (isEmptyInterval(interval)) {
+            return;
+        }
 
-    if (interval.kind === "date") {
-        const exclEnd = dateExclEnd(interval);
-        let cursor = interval.start;
-        while (Temporal.PlainDate.compare(cursor, exclEnd) < 0) {
+        if (interval.kind === "date") {
+            const exclEnd = dateExclEnd(interval);
+            let cursor = interval.start;
+            while (Temporal.PlainDate.compare(cursor, exclEnd) < 0) {
+                yield cursor;
+                cursor = cursor.add({ days: 1 });
+            }
+            return;
+        }
+
+        const startDate = interval.start.toPlainDate();
+        const lastIncluded =
+            interval.bounds === "[)"
+                ? Temporal.Instant.fromEpochNanoseconds(
+                      interval.end.epochNanoseconds - 1n
+                  ).toZonedDateTimeISO(interval.start.timeZoneId)
+                : interval.end;
+        const endDate = lastIncluded.toPlainDate();
+        let cursor = startDate;
+        while (Temporal.PlainDate.compare(cursor, endDate) <= 0) {
             yield cursor;
             cursor = cursor.add({ days: 1 });
         }
-        return;
-    }
-
-    const startDate = interval.start.toPlainDate();
-    const lastIncluded =
-        interval.bounds === "[)"
-            ? Temporal.Instant.fromEpochNanoseconds(
-                  interval.end.epochNanoseconds - 1n
-              ).toZonedDateTimeISO(interval.start.timeZoneId)
-            : interval.end;
-    const endDate = lastIncluded.toPlainDate();
-    let cursor = startDate;
-    while (Temporal.PlainDate.compare(cursor, endDate) <= 0) {
-        yield cursor;
-        cursor = cursor.add({ days: 1 });
-    }
+    })();
 }
 
 /**
@@ -1031,29 +1131,46 @@ export function* eachDay(
  */
 export function eachHour(
     interval: InstantInterval
-): Generator<Temporal.Instant>;
+): Generator<Temporal.Instant, void, undefined>;
 export function eachHour(
     interval: ZonedInterval
-): Generator<Temporal.ZonedDateTime>;
+): Generator<Temporal.ZonedDateTime, void, undefined>;
 export function eachHour(
     interval: InstantInterval | ZonedInterval
-): Generator<Temporal.Instant | Temporal.ZonedDateTime>;
-export function* eachHour(
+): Generator<Temporal.Instant | Temporal.ZonedDateTime, void, undefined>;
+export function eachHour(
     interval: InstantInterval | ZonedInterval
-): Generator<Temporal.Instant | Temporal.ZonedDateTime> {
+): Generator<Temporal.Instant | Temporal.ZonedDateTime, void, undefined> {
     assertInterval(interval, "interval");
     if ((interval.kind as string) === "date") {
         throw new TypeError(
             "Expected interval to be an InstantInterval or ZonedInterval."
         );
     }
-    if (isEmptyInterval(interval)) {
-        return;
-    }
+    return (function* iterateHours(): Generator<
+        Temporal.Instant | Temporal.ZonedDateTime,
+        void,
+        undefined
+    > {
+        if (isEmptyInterval(interval)) {
+            return;
+        }
 
-    const endNs = interval.end.epochNanoseconds;
-    const inclusive = interval.bounds === "[]";
-    if (interval.kind === "instant") {
+        const endNs = interval.end.epochNanoseconds;
+        const inclusive = interval.bounds === "[]";
+        if (interval.kind === "instant") {
+            let cursor = interval.start;
+            while (
+                inclusive
+                    ? cursor.epochNanoseconds <= endNs
+                    : cursor.epochNanoseconds < endNs
+            ) {
+                yield cursor;
+                cursor = cursor.add({ hours: 1 });
+            }
+            return;
+        }
+
         let cursor = interval.start;
         while (
             inclusive
@@ -1063,16 +1180,5 @@ export function* eachHour(
             yield cursor;
             cursor = cursor.add({ hours: 1 });
         }
-        return;
-    }
-
-    let cursor = interval.start;
-    while (
-        inclusive
-            ? cursor.epochNanoseconds <= endNs
-            : cursor.epochNanoseconds < endNs
-    ) {
-        yield cursor;
-        cursor = cursor.add({ hours: 1 });
-    }
+    })();
 }

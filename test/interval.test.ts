@@ -562,4 +562,144 @@ describe("interval", () => {
             ].length
         ).toBe(2);
     });
+
+    test("unifies Instant/Zoned closed [] and half-open [) intervals on exact nanosecond lattice", () => {
+        const full = instantInterval(
+            inst("2026-06-15T09:00:00Z"),
+            inst("2026-06-15T11:00:00Z"),
+            "[)"
+        );
+        const mid = instantInterval(
+            inst("2026-06-15T09:30:00Z"),
+            inst("2026-06-15T10:30:00Z"),
+            "[]"
+        );
+        const [left, right] = subtract(full, mid);
+        expect(left).toBeDefined();
+        expect(right).toBeDefined();
+
+        expect(abuts(mid, right!)).toBe(true);
+        expect(abuts(right!, mid)).toBe(true);
+        expect(union(mid, right!)).not.toBeNull();
+        expect(merge([left!, mid, right!])).toEqual([full]);
+        expect(gaps([mid, right!])).toEqual([]);
+
+        // Closed [09:00, 10:00] and half-open [09:00, 10:00:00.000000001) represent the same nanosecond set
+        const closed = instantInterval(
+            inst("2026-06-15T09:00:00Z"),
+            inst("2026-06-15T10:00:00Z"),
+            "[]"
+        );
+        const openNextNs = instantInterval(
+            inst("2026-06-15T09:00:00Z"),
+            Temporal.Instant.fromEpochNanoseconds(
+                inst("2026-06-15T10:00:00Z").epochNanoseconds + 1n
+            ),
+            "[)"
+        );
+        expect(contains(closed, openNextNs)).toBe(true);
+        expect(contains(openNextNs, closed)).toBe(true);
+        expect(intersection(closed, openNextNs)).toEqual(
+            intersection(openNextNs, closed)
+        );
+        expect(union(closed, openNextNs)).toEqual(union(openNextNs, closed));
+
+        // Max-instant closed interval never overflows MAX_EPOCH_NS
+        const maxInst =
+            Temporal.Instant.fromEpochNanoseconds(
+                8_640_000_000_000_000_000_000n
+            );
+        const nearMax = instantInterval(
+            Temporal.Instant.fromEpochNanoseconds(
+                8_640_000_000_000_000_000_000n - 10n
+            ),
+            maxInst,
+            "[]"
+        );
+        const sub = subtract(
+            nearMax,
+            instantInterval(
+                Temporal.Instant.fromEpochNanoseconds(
+                    8_640_000_000_000_000_000_000n - 10n
+                ),
+                Temporal.Instant.fromEpochNanoseconds(
+                    8_640_000_000_000_000_000_000n - 5n
+                ),
+                "[)"
+            )
+        );
+        expect(sub).toHaveLength(1);
+        expect(sub[0]!.bounds).toBe("[]");
+        expect(sub[0]!.end.epochNanoseconds).toBe(maxInst.epochNanoseconds);
+    });
+
+    test("gaps(intervals, bounds) runs in O(n log n) with linear cursor sweep", () => {
+        const base = inst("2026-01-01T00:00:00Z");
+        const count = 3000;
+        const slots = Array.from({ length: count }, (_, i) =>
+            instantInterval(
+                base.add({ hours: i * 2 }),
+                base.add({ hours: i * 2 + 1 })
+            )
+        );
+        const bounds = instantInterval(base, base.add({ hours: count * 2 }));
+        const t0 = performance.now();
+        const found = gaps(slots, bounds);
+        const elapsedMs = performance.now() - t0;
+        expect(found).toHaveLength(count);
+        expect(elapsedMs).toBeLessThan(150);
+
+        // Edge cases: out-of-bounds intervals, leading/trailing/full coverage
+        const b = dateRange(d("2026-06-05"), d("2026-06-15"), "[]");
+        const before = dateRange(d("2026-06-01"), d("2026-06-03"), "[]");
+        const after = dateRange(d("2026-06-20"), d("2026-06-25"), "[]");
+        const mid = dateRange(d("2026-06-08"), d("2026-06-10"), "[]");
+        expect(gaps([before, mid, after], b)).toEqual([
+            dateRange(d("2026-06-05"), d("2026-06-07"), "[]"),
+            dateRange(d("2026-06-11"), d("2026-06-15"), "[]"),
+        ]);
+        expect(
+            gaps([dateRange(d("2026-06-01"), d("2026-06-30"), "[]")], b)
+        ).toEqual([]);
+    });
+
+    test("enforces matching timeZoneId on ZonedInterval operations and validates gaps kinds even for empty intervals", () => {
+        const ny = zonedInterval(
+            zdt("2026-06-15T09:00[America/New_York]"),
+            zdt("2026-06-15T11:00[America/New_York]")
+        );
+        const utc = zonedInterval(
+            zdt("2026-06-15T13:00[UTC]"),
+            zdt("2026-06-15T15:00[UTC]")
+        );
+        const utcPoint = zdt("2026-06-15T14:00[UTC]");
+
+        expect(() => contains(ny, utc)).toThrow(RangeError);
+        expect(() => contains(ny, utcPoint)).toThrow(RangeError);
+        expect(() => overlaps(ny, utc)).toThrow(RangeError);
+        expect(() => abuts(ny, utc)).toThrow(RangeError);
+        expect(() => intersection(ny, utc)).toThrow(RangeError);
+        expect(() => union(ny, utc)).toThrow(RangeError);
+        expect(() => subtract(ny, utc)).toThrow(RangeError);
+        expect(() => merge([ny, utc])).toThrow(RangeError);
+        expect(() => gaps([ny], utc)).toThrow(RangeError);
+        expect(() => clampInterval(utcPoint, ny)).toThrow(RangeError);
+
+        const emptyDr = dateRange(d("2026-06-01"), d("2026-06-01"), "[)");
+        const instBounds = instantInterval(
+            inst("2026-06-15T09:00:00Z"),
+            inst("2026-06-15T11:00:00Z")
+        );
+        expect(() =>
+            gaps([emptyDr] as unknown as InstantInterval[], instBounds)
+        ).toThrow(TypeError);
+
+        // Eager generator validation (throws before calling .next())
+        expect(() => eachDay(instBounds as unknown as DateRange)).toThrow(
+            TypeError
+        );
+        expect(() => eachHour(emptyDr as unknown as InstantInterval)).toThrow(
+            TypeError
+        );
+    });
 });
