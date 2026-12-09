@@ -1182,3 +1182,281 @@ export function eachHour(
         }
     })();
 }
+
+/**
+ * Returns the exact `Temporal.Duration` spanned by `interval`.
+ *
+ * - For `DateRange`, returns the number of calendar days covered (`P0D` when empty,
+ *   including `end` when `bounds === "[]"` and excluding `end` when `bounds === "[)"`).
+ * - For `InstantInterval` and `ZonedInterval`, returns the exact elapsed duration
+ *   from `start` to `end` (DST-safe on 23-hour and 25-hour days).
+ *
+ * @param interval - A `DateRange`, `InstantInterval`, or `ZonedInterval`.
+ * @returns The exact `Temporal.Duration` of `interval`.
+ * @throws {TypeError} If `interval` is not a valid interval.
+ * @example
+ * ```ts
+ * import { dateRange, intervalDuration } from "stellar-time/interval";
+ *
+ * intervalDuration(
+ *     dateRange(
+ *         Temporal.PlainDate.from("2026-06-01"),
+ *         Temporal.PlainDate.from("2026-06-03")
+ *     )
+ * ).days; // 3
+ * ```
+ */
+export function intervalDuration(interval: AnyInterval): Temporal.Duration {
+    assertInterval(interval, "interval");
+    if (interval.kind === "date") {
+        if (isEmptyInterval(interval)) {
+            return Temporal.Duration.from({ days: 0 });
+        }
+        return interval.start.until(dateExclEnd(interval));
+    }
+    if (interval.kind === "instant") {
+        return interval.start.until(interval.end);
+    }
+    return interval.start.until(interval.end);
+}
+
+function validateIntervalPairCollections<I extends AnyInterval>(
+    first: Iterable<I>,
+    second: Iterable<I>,
+    nameFirst: string,
+    nameSecond: string
+): { mergedFirst: I[]; mergedSecond: I[] } {
+    assertIterable<I>(first, nameFirst);
+    assertIterable<I>(second, nameSecond);
+
+    const listA: I[] = [];
+    const listB: I[] = [];
+    let expectedKind: IntervalKind | null = null;
+    let expectedTimeZoneId: string | null = null;
+
+    const inspect = (iv: I): void => {
+        assertInterval(iv, "interval");
+        if (expectedKind === null) {
+            expectedKind = iv.kind;
+            if (iv.kind === "zoned") {
+                expectedTimeZoneId = iv.start.timeZoneId;
+            }
+        } else if (iv.kind !== expectedKind) {
+            throw new TypeError(
+                `Cannot combine intervals of different kinds ("${expectedKind}" and "${iv.kind}").`
+            );
+        } else if (
+            iv.kind === "zoned" &&
+            iv.start.timeZoneId !== expectedTimeZoneId
+        ) {
+            throw new RangeError(
+                `Cannot combine ZonedIntervals with different timeZoneId values ("${String(expectedTimeZoneId)}" and "${iv.start.timeZoneId}").`
+            );
+        }
+    };
+
+    for (const iv of first) {
+        inspect(iv);
+        listA.push(iv);
+    }
+    for (const iv of second) {
+        inspect(iv);
+        listB.push(iv);
+    }
+
+    return {
+        mergedFirst: merge(listA),
+        mergedSecond: merge(listB),
+    };
+}
+
+function compareExclEnds(a: AnyInterval, b: AnyInterval): number {
+    if (a.kind === "date") {
+        return Temporal.PlainDate.compare(
+            dateExclEnd(a),
+            dateExclEnd(b as DateRange)
+        );
+    }
+    const aEnd = instantExclEnd(a as InstantInterval | ZonedInterval);
+    const bEnd = instantExclEnd(b as InstantInterval | ZonedInterval);
+    return aEnd < bEnd ? -1 : aEnd > bEnd ? 1 : 0;
+}
+
+function endsBeforeOrAtStart(a: AnyInterval, b: AnyInterval): boolean {
+    if (a.kind === "date") {
+        return (
+            Temporal.PlainDate.compare(
+                dateExclEnd(a),
+                (b as DateRange).start
+            ) <= 0
+        );
+    }
+    const aEnd = instantExclEnd(a as InstantInterval | ZonedInterval);
+    const bStart = (b as InstantInterval | ZonedInterval).start
+        .epochNanoseconds;
+    return aEnd <= bStart;
+}
+
+/**
+ * Subtracts all intervals in `removals` from all intervals in `base`, returning
+ * a minimal sorted array of remaining disjoint intervals.
+ *
+ * Ideal for availability / free-busy calculations (e.g., working-hour windows
+ * minus booked meetings and blackouts).
+ *
+ * Time complexity: O((n + m) log(n + m)).
+ *
+ * @param base - Iterable of base intervals of the same kind.
+ * @param removals - Iterable of intervals to remove from `base`.
+ * @returns Sorted array of remaining disjoint intervals.
+ * @throws {TypeError} If either argument is not iterable or contains invalid/mismatched intervals.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
+ * @example
+ * ```ts
+ * import { instantInterval, subtractAll } from "stellar-time/interval";
+ *
+ * const work = [
+ *     instantInterval(
+ *         Temporal.Instant.from("2026-06-15T09:00:00Z"),
+ *         Temporal.Instant.from("2026-06-15T17:00:00Z")
+ *     ),
+ * ];
+ * const busy = [
+ *     instantInterval(
+ *         Temporal.Instant.from("2026-06-15T10:00:00Z"),
+ *         Temporal.Instant.from("2026-06-15T11:00:00Z")
+ *     ),
+ *     instantInterval(
+ *         Temporal.Instant.from("2026-06-15T13:00:00Z"),
+ *         Temporal.Instant.from("2026-06-15T14:00:00Z")
+ *     ),
+ * ];
+ * const free = subtractAll(work, busy); // 09-10, 11-13, 14-17
+ * ```
+ */
+export function subtractAll<I extends AnyInterval>(
+    base: Iterable<I>,
+    removals: Iterable<I>
+): I[] {
+    const { mergedFirst: mergedBase, mergedSecond: mergedRemovals } =
+        validateIntervalPairCollections(base, removals, "base", "removals");
+
+    if (mergedBase.length === 0) {
+        return [];
+    }
+    if (mergedRemovals.length === 0) {
+        return mergedBase;
+    }
+
+    const result: I[] = [];
+    let rIdx = 0;
+
+    for (const baseIv of mergedBase) {
+        let current: I | null = baseIv;
+
+        while (
+            rIdx < mergedRemovals.length &&
+            endsBeforeOrAtStart(mergedRemovals[rIdx]!, current)
+        ) {
+            rIdx++;
+        }
+
+        while (rIdx < mergedRemovals.length && current !== null) {
+            const rem = mergedRemovals[rIdx]!;
+            if (endsBeforeOrAtStart(current, rem)) {
+                break;
+            }
+            const pieces: I[] = subtract(current, rem);
+            if (pieces.length === 0) {
+                current = null;
+                break;
+            }
+            if (pieces.length === 2) {
+                result.push(pieces[0]!);
+                current = pieces[1]!;
+                rIdx++;
+            } else {
+                const only = pieces[0]!;
+                if (compareExclEnds(rem, current) >= 0) {
+                    // Removal covered the tail of current; keep prefix and stop for this base.
+                    result.push(only);
+                    current = null;
+                    break;
+                }
+                // Removal covered the head of current; advance removal and continue trimming.
+                current = only;
+                rIdx++;
+            }
+        }
+
+        if (current !== null) {
+            result.push(current);
+        }
+    }
+
+    return result;
+}
+
+/**
+ * Returns the set intersection of two interval collections as a minimal sorted
+ * array of disjoint intervals.
+ *
+ * Ideal for finding mutual availability across multiple schedules.
+ *
+ * Time complexity: O((n + m) log(n + m)).
+ *
+ * @param a - First iterable of intervals of the same kind.
+ * @param b - Second iterable of intervals of the same kind.
+ * @returns Sorted array of overlapping intervals present in both `a` and `b`.
+ * @throws {TypeError} If either argument is not iterable or contains invalid/mismatched intervals.
+ * @throws {RangeError} If `ZonedInterval` inputs have different `timeZoneId` values.
+ * @example
+ * ```ts
+ * import { dateRange, intersectAll } from "stellar-time/interval";
+ *
+ * const a = [
+ *     dateRange(
+ *         Temporal.PlainDate.from("2026-06-01"),
+ *         Temporal.PlainDate.from("2026-06-10")
+ *     ),
+ * ];
+ * const b = [
+ *     dateRange(
+ *         Temporal.PlainDate.from("2026-06-05"),
+ *         Temporal.PlainDate.from("2026-06-15")
+ *     ),
+ * ];
+ * const common = intersectAll(a, b); // [2026-06-05..2026-06-10]
+ * ```
+ */
+export function intersectAll<I extends AnyInterval>(
+    a: Iterable<I>,
+    b: Iterable<I>
+): I[] {
+    const { mergedFirst: mergedA, mergedSecond: mergedB } =
+        validateIntervalPairCollections(a, b, "a", "b");
+
+    if (mergedA.length === 0 || mergedB.length === 0) {
+        return [];
+    }
+
+    const result: I[] = [];
+    let i = 0;
+    let j = 0;
+
+    while (i < mergedA.length && j < mergedB.length) {
+        const ivA = mergedA[i]!;
+        const ivB = mergedB[j]!;
+        const hit = intersection(ivA, ivB);
+        if (hit !== null) {
+            result.push(hit);
+        }
+        if (compareExclEnds(ivA, ivB) <= 0) {
+            i++;
+        } else {
+            j++;
+        }
+    }
+
+    return result;
+}

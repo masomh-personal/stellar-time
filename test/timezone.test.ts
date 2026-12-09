@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+    classifyWallTime,
     compareTimeZones,
     formatTimeZoneName,
     getTimeZoneOffset,
@@ -203,5 +204,67 @@ describe("timezone", () => {
         expect(
             isDST(Temporal.ZonedDateTime.from("2026-07-01T12:00+05:30[+05:30]"))
         ).toBe(false);
+    });
+
+    test("classifyWallTime distinguishes unique, ambiguous, and skipped wall times", () => {
+        // Unique wall time
+        const unique = classifyWallTime(
+            Temporal.PlainDateTime.from("2026-06-15T12:00:00"),
+            "America/New_York"
+        );
+        expect(unique.status).toBe("unique");
+        expect(unique.earlier.epochNanoseconds).toBe(
+            unique.later.epochNanoseconds
+        );
+        expect(Object.isFrozen(unique)).toBe(true);
+
+        // Skipped wall time (spring-forward gap: 2026-03-08 02:00 -> 03:00)
+        const skipped = classifyWallTime(
+            Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+            "America/New_York"
+        );
+        expect(skipped.status).toBe("skipped");
+        expect(skipped.earlier.toString()).toBe(
+            "2026-03-08T01:30:00-05:00[America/New_York]"
+        );
+        expect(skipped.later.toString()).toBe(
+            "2026-03-08T03:30:00-04:00[America/New_York]"
+        );
+
+        // Ambiguous wall time (fall-back fold: 2026-11-01 01:00..01:59 occurs twice)
+        const ambiguous = classifyWallTime(
+            Temporal.PlainDateTime.from("2026-11-01T01:30:00"),
+            "America/New_York"
+        );
+        expect(ambiguous.status).toBe("ambiguous");
+        expect(ambiguous.earlier.toString()).toBe(
+            "2026-11-01T01:30:00-04:00[America/New_York]"
+        );
+        expect(ambiguous.later.toString()).toBe(
+            "2026-11-01T01:30:00-05:00[America/New_York]"
+        );
+
+        // Fixed UTC zone is always unique
+        const utc = classifyWallTime(
+            Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+            "UTC"
+        );
+        expect(utc.status).toBe("unique");
+
+        // Boundary validation
+        expect(() =>
+            classifyWallTime(
+                Temporal.PlainDate.from(
+                    "2026-03-08"
+                ) as unknown as Temporal.PlainDateTime,
+                "America/New_York"
+            )
+        ).toThrow(TypeError);
+        expect(() =>
+            classifyWallTime(
+                Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+                "Invalid/Zone"
+            )
+        ).toThrow(RangeError);
     });
 });

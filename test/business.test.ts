@@ -6,6 +6,8 @@ import {
     countBusinessDays,
     createBusinessCalendar,
     eachBusinessDay,
+    eachHoliday,
+    holidaysInYear,
     isBusinessDay,
     isHoliday,
     nextBusinessDay,
@@ -508,6 +510,69 @@ describe("business", () => {
                 { hours: 1 },
                 allHolidays
             )
+        ).toThrow(RangeError);
+    });
+
+    test("holidaysInYear and eachHoliday enumerate observed holidays in chronological order", () => {
+        const cal = createBusinessCalendar({
+            holidays: [
+                {
+                    kind: "fixed",
+                    month: 1,
+                    day: 1,
+                    observance: "nearestWeekday",
+                },
+                {
+                    kind: "fixed",
+                    month: 7,
+                    day: 4,
+                    observance: "nearestWeekday",
+                },
+                {
+                    kind: "nthWeekday",
+                    month: 11,
+                    weekday: 4,
+                    nth: 4,
+                },
+            ],
+        });
+
+        // 2026: Jan 1 (Thu), Jul 4 (Sat -> observed Fri Jul 3), Thanksgiving Nov 26
+        expect(holidaysInYear(2026, cal).map((x) => x.toString())).toEqual([
+            "2026-01-01",
+            "2026-07-03",
+            "2026-11-26",
+        ]);
+
+        // 2027: Jan 1 is Friday, 2028-01-01 is Saturday -> observed Fri 2027-12-31!
+        expect(holidaysInYear(2027, cal).map((x) => x.toString())).toEqual([
+            "2027-01-01",
+            "2027-07-05",
+            "2027-11-25",
+            "2027-12-31",
+        ]);
+
+        // Empty default calendar returns []
+        expect(holidaysInYear(2026)).toEqual([]);
+
+        // eachHoliday spans multiple years cleanly
+        const spanned = Array.from(
+            eachHoliday(d("2026-07-01"), d("2027-07-05"), cal)
+        ).map((x) => x.toString());
+        expect(spanned).toEqual([
+            "2026-07-03",
+            "2026-11-26",
+            "2027-01-01",
+            "2027-07-05",
+        ]);
+
+        // Boundary validation
+        expect(() => holidaysInYear("2026" as unknown as number, cal)).toThrow(
+            TypeError
+        );
+        expect(() => holidaysInYear(2026.5, cal)).toThrow(RangeError);
+        expect(() =>
+            eachHoliday(d("2026-06-10"), d("2026-06-01"), cal)
         ).toThrow(RangeError);
     });
 });

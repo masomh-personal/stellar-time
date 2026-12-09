@@ -116,6 +116,15 @@ export function assertPlainDate(
     }
 }
 
+export function assertPlainDateTime(
+    value: unknown,
+    name: string
+): asserts value is Temporal.PlainDateTime {
+    if (!isPlainDateTime(value)) {
+        throw new TypeError(`Expected ${name} to be a Temporal.PlainDateTime.`);
+    }
+}
+
 export function assertPlainYearMonth(
     value: unknown,
     name: string

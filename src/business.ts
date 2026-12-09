@@ -519,6 +519,111 @@ export function isHoliday(
 }
 
 /**
+ * Returns all observed holiday dates in `calendar` for the given ISO `year`,
+ * sorted in ascending chronological order with observance shifts applied.
+ *
+ * @param year - Integer ISO calendar year (e.g., `2026`).
+ * @param calendar - Optional `BusinessCalendar` (defaults to standard Mon–Fri with no holidays).
+ * @returns Sorted array of unique observed `Temporal.PlainDate` holidays in `year`.
+ * @throws {TypeError} If `year` is not a number or `calendar` is invalid.
+ * @throws {RangeError} If `year` is not a safe integer.
+ * @example
+ * ```ts
+ * import { createBusinessCalendar, holidaysInYear } from "stellar-time/business";
+ *
+ * const cal = createBusinessCalendar({
+ *     holidays: [
+ *         { kind: "fixed", month: 7, day: 4, observance: "nearestWeekday" },
+ *     ],
+ * });
+ * holidaysInYear(2026, cal); // [2026-07-03]
+ * ```
+ */
+export function holidaysInYear(
+    year: number,
+    calendar?: BusinessCalendar
+): Temporal.PlainDate[] {
+    if (typeof year !== "number") {
+        throw new TypeError("Expected year to be a number.");
+    }
+    if (!Number.isSafeInteger(year)) {
+        throw new RangeError(
+            `Expected year to be a safe integer, received ${String(year)}.`
+        );
+    }
+    const cal = resolveCalendar(calendar);
+    if (cal.holidays.length === 0) {
+        return [];
+    }
+    const dates = Array.from(getHolidayDatesForYear(cal, year), (iso) =>
+        Temporal.PlainDate.from(iso)
+    );
+    dates.sort(Temporal.PlainDate.compare);
+    return dates;
+}
+
+/**
+ * Lazily yields every observed holiday in `calendar` falling within `[start, end]`
+ * inclusive, in ascending chronological order.
+ *
+ * @param start - Inclusive start `Temporal.PlainDate`.
+ * @param end - Inclusive end `Temporal.PlainDate`.
+ * @param calendar - Optional `BusinessCalendar`.
+ * @returns A generator yielding each observed holiday in `[start, end]`.
+ * @throws {TypeError} If `start` or `end` is not a `Temporal.PlainDate`, or `calendar` is invalid.
+ * @throws {RangeError} If `start` is after `end`.
+ * @example
+ * ```ts
+ * import { createBusinessCalendar, eachHoliday } from "stellar-time/business";
+ *
+ * const cal = createBusinessCalendar({
+ *     holidays: [{ kind: "fixed", month: 1, day: 1 }],
+ * });
+ * const list = Array.from(
+ *     eachHoliday(
+ *         Temporal.PlainDate.from("2026-01-01"),
+ *         Temporal.PlainDate.from("2027-12-31"),
+ *         cal
+ *     )
+ * ); // [2026-01-01, 2027-01-01]
+ * ```
+ */
+export function eachHoliday(
+    start: Temporal.PlainDate,
+    end: Temporal.PlainDate,
+    calendar?: BusinessCalendar
+): Generator<Temporal.PlainDate, void, undefined> {
+    assertPlainDate(start, "start");
+    assertPlainDate(end, "end");
+    const cal = resolveCalendar(calendar);
+    const startIso = toIsoDate(start);
+    const endIso = toIsoDate(end);
+    if (Temporal.PlainDate.compare(startIso, endIso) > 0) {
+        throw new RangeError("Expected start to be on or before end.");
+    }
+    return (function* iterateHolidays(): Generator<
+        Temporal.PlainDate,
+        void,
+        undefined
+    > {
+        if (cal.holidays.length === 0) {
+            return;
+        }
+        for (let year = startIso.year; year <= endIso.year; year++) {
+            const yearly = holidaysInYear(year, cal);
+            for (const holiday of yearly) {
+                if (
+                    Temporal.PlainDate.compare(holiday, startIso) >= 0 &&
+                    Temporal.PlainDate.compare(holiday, endIso) <= 0
+                ) {
+                    yield holiday;
+                }
+            }
+        }
+    })();
+}
+
+/**
  * Returns `true` if `date` is a business day (neither a weekend day nor a holiday)
  * according to `calendar`.
  *

@@ -3,12 +3,39 @@ import {
     assertInstant,
     assertInstantOrZoned,
     assertOptionsObject,
+    assertPlainDateTime,
     assertString,
     assertValidTimeZone,
     assertZonedDateTime,
     checkValidTimeZone,
     isInstant,
 } from "./internal/validation.js";
+
+/**
+ * Classification of a wall-clock `Temporal.PlainDateTime` in a target IANA time zone.
+ * - `"unique"`: Maps to exactly one instant.
+ * - `"ambiguous"`: Falls within a fall-back DST fold (occurs twice).
+ * - `"skipped"`: Falls within a spring-forward DST gap (does not exist on the wall clock).
+ */
+export type WallTimeStatus = "unique" | "ambiguous" | "skipped";
+
+/**
+ * Result of {@link classifyWallTime}.
+ */
+export interface WallTimeClassification {
+    /**
+     * Whether the wall-clock time is `"unique"`, `"ambiguous"`, or `"skipped"`.
+     */
+    readonly status: WallTimeStatus;
+    /**
+     * Resolution using `disambiguation: "earlier"`.
+     */
+    readonly earlier: Temporal.ZonedDateTime;
+    /**
+     * Resolution using `disambiguation: "later"`.
+     */
+    readonly later: Temporal.ZonedDateTime;
+}
 
 /**
  * Time zone name formatting styles supported by {@link formatTimeZoneName}.
@@ -361,4 +388,56 @@ export function compareTimeZones(
     const offsetA = instant.toZonedDateTimeISO(tzA).offsetNanoseconds;
     const offsetB = instant.toZonedDateTimeISO(tzB).offsetNanoseconds;
     return (offsetA - offsetB) / 1e9;
+}
+
+/**
+ * Classifies whether a wall-clock `Temporal.PlainDateTime` is `"unique"`,
+ * `"ambiguous"` (fall-back DST fold), or `"skipped"` (spring-forward DST gap)
+ * in `timeZone`, and returns both its `"earlier"` and `"later"` disambiguated
+ * `Temporal.ZonedDateTime` resolutions.
+ *
+ * @param plainDateTime - Local wall-clock date and time to inspect.
+ * @param timeZone - Target IANA time zone identifier.
+ * @returns A frozen {@link WallTimeClassification} object.
+ * @throws {TypeError} If `plainDateTime` is not a `Temporal.PlainDateTime` or `timeZone` is not a string.
+ * @throws {RangeError} If `timeZone` is not a valid time zone identifier.
+ * @example
+ * ```ts
+ * import { classifyWallTime } from "stellar-time/timezone";
+ *
+ * classifyWallTime(
+ *     Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+ *     "America/New_York"
+ * ).status; // "skipped"
+ *
+ * classifyWallTime(
+ *     Temporal.PlainDateTime.from("2026-11-01T01:30:00"),
+ *     "America/New_York"
+ * ).status; // "ambiguous"
+ * ```
+ */
+export function classifyWallTime(
+    plainDateTime: Temporal.PlainDateTime,
+    timeZone: string
+): WallTimeClassification {
+    assertPlainDateTime(plainDateTime, "plainDateTime");
+    assertValidTimeZone(timeZone, "timeZone");
+
+    const earlier = plainDateTime.toZonedDateTime(timeZone, {
+        disambiguation: "earlier",
+    });
+    const later = plainDateTime.toZonedDateTime(timeZone, {
+        disambiguation: "later",
+    });
+
+    let status: WallTimeStatus;
+    if (!later.toPlainDateTime().equals(plainDateTime)) {
+        status = "skipped";
+    } else if (earlier.epochNanoseconds !== later.epochNanoseconds) {
+        status = "ambiguous";
+    } else {
+        status = "unique";
+    }
+
+    return Object.freeze({ status, earlier, later });
 }

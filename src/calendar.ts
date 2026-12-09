@@ -62,6 +62,17 @@ export interface MonthGridOptions {
     readonly fixedWeeks?: boolean;
 }
 
+/**
+ * Options for fiscal calendar calculations.
+ */
+export interface FiscalOptions {
+    /**
+     * 1-based calendar month (`1` = January through `12` = December) on which the fiscal year begins.
+     * Defaults to `1` (January).
+     */
+    readonly startMonth?: number;
+}
+
 const DEFAULT_WEEKEND_DAYS: readonly DayOfWeek[] = [6, 7];
 
 function extractPlainDate(value: CalendarDateInput): Temporal.PlainDate {
@@ -124,6 +135,69 @@ function resolveWeekStartsOn(options?: WeekOptions): DayOfWeek {
     const weekStartsOn = options?.weekStartsOn ?? 1;
     assertDayOfWeek(weekStartsOn, "options.weekStartsOn");
     return weekStartsOn;
+}
+
+function resolveFiscalStartMonth(options?: FiscalOptions): number {
+    assertOptionsObject(options);
+    const startMonth = options?.startMonth ?? 1;
+    if (typeof startMonth !== "number") {
+        throw new TypeError(
+            "Expected options.startMonth to be a number between 1 and 12."
+        );
+    }
+    if (!Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12) {
+        throw new RangeError(
+            `Expected options.startMonth to be an integer between 1 and 12, received ${String(startMonth)}.`
+        );
+    }
+    return startMonth;
+}
+
+/**
+ * Returns the start of the calendar day containing `value`, preserving its
+ * `Temporal` type.
+ *
+ * For `Temporal.ZonedDateTime`, this is DST-safe even when `00:00` is skipped
+ * due to a midnight spring-forward transition.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @returns The start of the day in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @example
+ * ```ts
+ * import { startOfDay } from "stellar-time/calendar";
+ *
+ * startOfDay(Temporal.PlainDateTime.from("2026-06-17T14:35:00"));
+ * // 2026-06-17T00:00:00
+ * ```
+ */
+export function startOfDay<T extends CalendarDateInput>(value: T): T {
+    const date = extractPlainDate(value);
+    return toBoundaryStart(value, date);
+}
+
+/**
+ * Returns the last representable nanosecond of the calendar day containing
+ * `value`, preserving its `Temporal` type.
+ *
+ * For `Temporal.ZonedDateTime`, this computes the exact nanosecond before the
+ * next day's `startOfDay()`, guaranteeing exactness on 23-hour, 25-hour, and
+ * midnight-transition DST days.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @returns The end of the day in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @example
+ * ```ts
+ * import { endOfDay } from "stellar-time/calendar";
+ *
+ * endOfDay(Temporal.PlainDateTime.from("2026-06-17T14:35:00"));
+ * // 2026-06-17T23:59:59.999999999
+ * ```
+ */
+export function endOfDay<T extends CalendarDateInput>(value: T): T {
+    const date = extractPlainDate(value);
+    return toBoundaryEnd(value, date);
 }
 
 /**
@@ -341,6 +415,206 @@ export function quarterOfYear(value: CalendarMonthInput): 1 | 2 | 3 | 4 {
     }
     assertTwelveMonthCalendar(value);
     return (Math.floor((value.month - 1) / 3) + 1) as 1 | 2 | 3 | 4;
+}
+
+function assertCalendarMonthInput(
+    value: unknown
+): asserts value is CalendarMonthInput {
+    if (
+        !isPlainDate(value) &&
+        !isPlainDateTime(value) &&
+        !isZonedDateTime(value) &&
+        !isPlainYearMonth(value)
+    ) {
+        throw new TypeError(
+            "Expected value to be a Temporal.PlainDate, Temporal.PlainDateTime, Temporal.ZonedDateTime, or Temporal.PlainYearMonth."
+        );
+    }
+}
+
+/**
+ * Returns the fiscal year number containing `value`.
+ *
+ * When `startMonth` is `1` (January), the fiscal year equals `value.year`.
+ * When `startMonth > 1` (e.g., `10` for October), the fiscal year is named
+ * after the calendar year in which it ends (e.g., `2026-10-01` is in FY `2027`).
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, `ZonedDateTime`, or `PlainYearMonth`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns The fiscal year number.
+ * @throws {TypeError} If `value` is not a supported month-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { fiscalYear } from "stellar-time/calendar";
+ *
+ * fiscalYear(Temporal.PlainDate.from("2026-10-01"), { startMonth: 10 }); // 2027
+ * fiscalYear(Temporal.PlainDate.from("2026-09-30"), { startMonth: 10 }); // 2026
+ * ```
+ */
+export function fiscalYear(
+    value: CalendarMonthInput,
+    options?: FiscalOptions
+): number {
+    assertCalendarMonthInput(value);
+    assertTwelveMonthCalendar(value);
+    const startMonth = resolveFiscalStartMonth(options);
+    if (startMonth === 1) {
+        return value.year;
+    }
+    return value.month >= startMonth ? value.year + 1 : value.year;
+}
+
+/**
+ * Returns the 1-based fiscal quarter (`1`, `2`, `3`, or `4`) containing `value`.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, `ZonedDateTime`, or `PlainYearMonth`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns `1`, `2`, `3`, or `4`.
+ * @throws {TypeError} If `value` is not a supported month-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { fiscalQuarter } from "stellar-time/calendar";
+ *
+ * fiscalQuarter(Temporal.PlainDate.from("2026-10-01"), { startMonth: 10 }); // 1
+ * fiscalQuarter(Temporal.PlainDate.from("2026-09-30"), { startMonth: 10 }); // 4
+ * ```
+ */
+export function fiscalQuarter(
+    value: CalendarMonthInput,
+    options?: FiscalOptions
+): 1 | 2 | 3 | 4 {
+    assertCalendarMonthInput(value);
+    assertTwelveMonthCalendar(value);
+    const startMonth = resolveFiscalStartMonth(options);
+    const offsetMonths = (value.month - startMonth + 12) % 12;
+    return (Math.floor(offsetMonths / 3) + 1) as 1 | 2 | 3 | 4;
+}
+
+/**
+ * Returns the start of the fiscal year containing `value`, preserving its
+ * `Temporal` type.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns The start of the fiscal year in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { startOfFiscalYear } from "stellar-time/calendar";
+ *
+ * startOfFiscalYear(Temporal.PlainDate.from("2026-08-19"), { startMonth: 10 });
+ * // 2025-10-01
+ * ```
+ */
+export function startOfFiscalYear<T extends CalendarDateInput>(
+    value: T,
+    options?: FiscalOptions
+): T {
+    const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
+    const startMonth = resolveFiscalStartMonth(options);
+    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
+    const target = date.with({ year: fyStartYear, month: startMonth, day: 1 });
+    return toBoundaryStart(value, target);
+}
+
+/**
+ * Returns the end of the fiscal year containing `value`, preserving its
+ * `Temporal` type.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns The end of the fiscal year in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { endOfFiscalYear } from "stellar-time/calendar";
+ *
+ * endOfFiscalYear(Temporal.PlainDate.from("2026-08-19"), { startMonth: 10 });
+ * // 2026-09-30
+ * ```
+ */
+export function endOfFiscalYear<T extends CalendarDateInput>(
+    value: T,
+    options?: FiscalOptions
+): T {
+    const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
+    const startMonth = resolveFiscalStartMonth(options);
+    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
+    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
+    const target = fyStart.add({ years: 1 }).subtract({ days: 1 });
+    return toBoundaryEnd(value, target);
+}
+
+/**
+ * Returns the start of the fiscal quarter containing `value`, preserving its
+ * `Temporal` type.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns The start of the fiscal quarter in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { startOfFiscalQuarter } from "stellar-time/calendar";
+ *
+ * startOfFiscalQuarter(Temporal.PlainDate.from("2026-11-15"), { startMonth: 10 });
+ * // 2026-10-01
+ * ```
+ */
+export function startOfFiscalQuarter<T extends CalendarDateInput>(
+    value: T,
+    options?: FiscalOptions
+): T {
+    const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
+    const startMonth = resolveFiscalStartMonth(options);
+    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
+    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
+    const offsetMonths = (date.month - startMonth + 12) % 12;
+    const qStartMonths = Math.floor(offsetMonths / 3) * 3;
+    const target = fyStart.add({ months: qStartMonths });
+    return toBoundaryStart(value, target);
+}
+
+/**
+ * Returns the end of the fiscal quarter containing `value`, preserving its
+ * `Temporal` type.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
+ * @param options - Optional fiscal configuration (`startMonth`, default `1`).
+ * @returns The end of the fiscal quarter in the same `Temporal` type as `value`.
+ * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @example
+ * ```ts
+ * import { endOfFiscalQuarter } from "stellar-time/calendar";
+ *
+ * endOfFiscalQuarter(Temporal.PlainDate.from("2026-11-15"), { startMonth: 10 });
+ * // 2026-12-31
+ * ```
+ */
+export function endOfFiscalQuarter<T extends CalendarDateInput>(
+    value: T,
+    options?: FiscalOptions
+): T {
+    const date = extractPlainDate(value);
+    assertTwelveMonthCalendar(date);
+    const startMonth = resolveFiscalStartMonth(options);
+    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
+    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
+    const offsetMonths = (date.month - startMonth + 12) % 12;
+    const qStartMonths = Math.floor(offsetMonths / 3) * 3;
+    const target = fyStart
+        .add({ months: qStartMonths + 3 })
+        .subtract({ days: 1 });
+    return toBoundaryEnd(value, target);
 }
 
 /**

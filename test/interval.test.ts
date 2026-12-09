@@ -8,12 +8,15 @@ import {
     eachHour,
     gaps,
     instantInterval,
+    intersectAll,
     intersection,
+    intervalDuration,
     isEmptyInterval,
     merge,
     overlaps,
     splitBy,
     subtract,
+    subtractAll,
     union,
     zonedInterval,
     type DateRange,
@@ -701,5 +704,136 @@ describe("interval", () => {
         expect(() => eachHour(emptyDr as unknown as InstantInterval)).toThrow(
             TypeError
         );
+    });
+
+    test("intervalDuration returns exact duration across DateRange, InstantInterval, and DST ZonedInterval", () => {
+        expect(
+            intervalDuration(dateRange(d("2026-06-01"), d("2026-06-03"))).days
+        ).toBe(3);
+        expect(
+            intervalDuration(dateRange(d("2026-06-01"), d("2026-06-03"), "[)"))
+                .days
+        ).toBe(2);
+        expect(
+            intervalDuration(dateRange(d("2026-06-01"), d("2026-06-01"), "[)"))
+                .days
+        ).toBe(0);
+
+        const ii = instantInterval(
+            inst("2026-06-15T09:00:00Z"),
+            inst("2026-06-15T11:30:00Z")
+        );
+        expect(intervalDuration(ii).total("minutes")).toBe(150);
+
+        // 23-hour spring-forward day in America/New_York
+        const spring = zonedInterval(
+            zdt("2026-03-08T00:00:00[America/New_York]"),
+            zdt("2026-03-09T00:00:00[America/New_York]")
+        );
+        expect(intervalDuration(spring).hours).toBe(23);
+
+        // 25-hour fall-back day in America/New_York
+        const fall = zonedInterval(
+            zdt("2026-11-01T00:00:00[America/New_York]"),
+            zdt("2026-11-02T00:00:00[America/New_York]")
+        );
+        expect(intervalDuration(fall).hours).toBe(25);
+    });
+
+    test("subtractAll and intersectAll handle free-busy and mutual availability", () => {
+        const work = [
+            instantInterval(
+                inst("2026-06-15T09:00:00Z"),
+                inst("2026-06-15T17:00:00Z")
+            ),
+        ];
+        const busy = [
+            instantInterval(
+                inst("2026-06-15T13:00:00Z"),
+                inst("2026-06-15T14:00:00Z")
+            ),
+            instantInterval(
+                inst("2026-06-15T10:00:00Z"),
+                inst("2026-06-15T11:00:00Z")
+            ),
+            instantInterval(
+                inst("2026-06-15T10:30:00Z"),
+                inst("2026-06-15T11:30:00Z")
+            ),
+            instantInterval(
+                inst("2026-06-15T16:30:00Z"),
+                inst("2026-06-15T18:00:00Z")
+            ),
+        ];
+        const free = subtractAll(work, busy);
+        expect(
+            free.map((iv) => `${iv.start.toString()}..${iv.end.toString()}`)
+        ).toEqual([
+            "2026-06-15T09:00:00Z..2026-06-15T10:00:00Z",
+            "2026-06-15T11:30:00Z..2026-06-15T13:00:00Z",
+            "2026-06-15T14:00:00Z..2026-06-15T16:30:00Z",
+        ]);
+
+        // Empty removals returns merged base; empty base returns []
+        expect(subtractAll(work, [])).toHaveLength(1);
+        expect(subtractAll([], busy)).toEqual([]);
+
+        // Full coverage removes everything
+        expect(
+            subtractAll(work, [
+                instantInterval(
+                    inst("2026-06-15T08:00:00Z"),
+                    inst("2026-06-15T19:00:00Z")
+                ),
+            ])
+        ).toEqual([]);
+
+        // Mutual availability via intersectAll
+        const alice = [
+            instantInterval(
+                inst("2026-06-15T09:00:00Z"),
+                inst("2026-06-15T12:00:00Z")
+            ),
+            instantInterval(
+                inst("2026-06-15T14:00:00Z"),
+                inst("2026-06-15T17:00:00Z")
+            ),
+        ];
+        const bob = [
+            instantInterval(
+                inst("2026-06-15T10:30:00Z"),
+                inst("2026-06-15T15:00:00Z")
+            ),
+        ];
+        const mutual = intersectAll(alice, bob);
+        expect(
+            mutual.map((iv) => `${iv.start.toString()}..${iv.end.toString()}`)
+        ).toEqual([
+            "2026-06-15T10:30:00Z..2026-06-15T12:00:00Z",
+            "2026-06-15T14:00:00Z..2026-06-15T15:00:00Z",
+        ]);
+
+        // DateRange support
+        const drBase = [dateRange(d("2026-06-01"), d("2026-06-10"))];
+        const drRem = [dateRange(d("2026-06-04"), d("2026-06-06"))];
+        expect(
+            subtractAll(drBase, drRem).map(
+                (iv) => `${iv.start.toString()}..${iv.end.toString()}`
+            )
+        ).toEqual(["2026-06-01..2026-06-03", "2026-06-07..2026-06-10"]);
+
+        // Kind and timeZoneId mismatch errors
+        expect(() =>
+            subtractAll(drBase, work as unknown as DateRange[])
+        ).toThrow(TypeError);
+        const ny = zonedInterval(
+            zdt("2026-06-15T09:00[America/New_York]"),
+            zdt("2026-06-15T11:00[America/New_York]")
+        );
+        const utc = zonedInterval(
+            zdt("2026-06-15T13:00[UTC]"),
+            zdt("2026-06-15T15:00[UTC]")
+        );
+        expect(() => intersectAll([ny], [utc])).toThrow(RangeError);
     });
 });

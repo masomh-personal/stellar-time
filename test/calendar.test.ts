@@ -2,14 +2,22 @@ import { describe, expect, test } from "bun:test";
 import {
     eachDayOfInterval,
     eachDayOfMonth,
+    endOfDay,
+    endOfFiscalQuarter,
+    endOfFiscalYear,
     endOfMonth,
     endOfQuarter,
     endOfWeek,
     endOfYear,
+    fiscalQuarter,
+    fiscalYear,
     isLeapYear,
     isWeekend,
     monthGrid,
     quarterOfYear,
+    startOfDay,
+    startOfFiscalQuarter,
+    startOfFiscalYear,
     startOfMonth,
     startOfQuarter,
     startOfWeek,
@@ -167,5 +175,125 @@ describe("calendar", () => {
         expect(() => quarterOfYear(hebrewLeap)).toThrow(RangeError);
         expect(() => startOfQuarter(hebrewLeap)).toThrow(RangeError);
         expect(() => endOfQuarter(hebrewLeap)).toThrow(RangeError);
+        expect(() => fiscalYear(hebrewLeap)).toThrow(RangeError);
+        expect(() => fiscalQuarter(hebrewLeap)).toThrow(RangeError);
+        expect(() => startOfFiscalYear(hebrewLeap)).toThrow(RangeError);
+        expect(() => endOfFiscalYear(hebrewLeap)).toThrow(RangeError);
+        expect(() => startOfFiscalQuarter(hebrewLeap)).toThrow(RangeError);
+        expect(() => endOfFiscalQuarter(hebrewLeap)).toThrow(RangeError);
+    });
+
+    test("startOfDay and endOfDay preserve type and are DST-safe", () => {
+        const pd = Temporal.PlainDate.from("2026-06-17");
+        expect(startOfDay(pd).toString()).toBe("2026-06-17");
+        expect(endOfDay(pd).toString()).toBe("2026-06-17");
+
+        const pdt = Temporal.PlainDateTime.from("2026-06-17T14:35:12.500");
+        expect(startOfDay(pdt).toString()).toBe("2026-06-17T00:00:00");
+        expect(endOfDay(pdt).toString()).toBe("2026-06-17T23:59:59.999999999");
+
+        // Spring-forward 23-hour day in America/New_York
+        const springDay = Temporal.ZonedDateTime.from(
+            "2026-03-08T12:00:00[America/New_York]"
+        );
+        const sStart = startOfDay(springDay);
+        const sEnd = endOfDay(springDay);
+        expect(sStart.toString()).toBe(
+            "2026-03-08T00:00:00-05:00[America/New_York]"
+        );
+        expect(sEnd.toString()).toBe(
+            "2026-03-08T23:59:59.999999999-04:00[America/New_York]"
+        );
+        expect(sStart.until(sEnd.add({ nanoseconds: 1 })).hours).toBe(23);
+
+        // Fall-back 25-hour day in America/New_York
+        const fallDay = Temporal.ZonedDateTime.from(
+            "2026-11-01T12:00:00[America/New_York]"
+        );
+        const fStart = startOfDay(fallDay);
+        const fEnd = endOfDay(fallDay);
+        expect(fStart.until(fEnd.add({ nanoseconds: 1 })).hours).toBe(25);
+
+        // Midnight spring-forward transition (America/Havana 2026-03-08 skips 00:00..00:59)
+        const havana = Temporal.ZonedDateTime.from(
+            "2026-03-08T12:00:00[America/Havana]"
+        );
+        expect(startOfDay(havana).hour).toBe(1);
+    });
+
+    test("fiscal year and fiscal quarter helpers support custom startMonth", () => {
+        // Default startMonth = 1 (calendar year)
+        const jun = Temporal.PlainDate.from("2026-06-15");
+        expect(fiscalYear(jun)).toBe(2026);
+        expect(fiscalQuarter(jun)).toBe(2);
+        expect(startOfFiscalYear(jun).toString()).toBe("2026-01-01");
+        expect(endOfFiscalYear(jun).toString()).toBe("2026-12-31");
+        expect(startOfFiscalQuarter(jun).toString()).toBe("2026-04-01");
+        expect(endOfFiscalQuarter(jun).toString()).toBe("2026-06-30");
+
+        // US federal fiscal year (startMonth = 10, October)
+        const sep30 = Temporal.PlainDate.from("2026-09-30");
+        const oct01 = Temporal.PlainDate.from("2026-10-01");
+        expect(fiscalYear(sep30, { startMonth: 10 })).toBe(2026);
+        expect(fiscalQuarter(sep30, { startMonth: 10 })).toBe(4);
+        expect(startOfFiscalYear(sep30, { startMonth: 10 }).toString()).toBe(
+            "2025-10-01"
+        );
+        expect(endOfFiscalYear(sep30, { startMonth: 10 }).toString()).toBe(
+            "2026-09-30"
+        );
+        expect(startOfFiscalQuarter(sep30, { startMonth: 10 }).toString()).toBe(
+            "2026-07-01"
+        );
+        expect(endOfFiscalQuarter(sep30, { startMonth: 10 }).toString()).toBe(
+            "2026-09-30"
+        );
+
+        expect(fiscalYear(oct01, { startMonth: 10 })).toBe(2027);
+        expect(fiscalQuarter(oct01, { startMonth: 10 })).toBe(1);
+        expect(startOfFiscalYear(oct01, { startMonth: 10 }).toString()).toBe(
+            "2026-10-01"
+        );
+        expect(endOfFiscalYear(oct01, { startMonth: 10 }).toString()).toBe(
+            "2027-09-30"
+        );
+        expect(startOfFiscalQuarter(oct01, { startMonth: 10 }).toString()).toBe(
+            "2026-10-01"
+        );
+        expect(endOfFiscalQuarter(oct01, { startMonth: 10 }).toString()).toBe(
+            "2026-12-31"
+        );
+
+        // Leap year end of fiscal year (startMonth = 3 -> ends Feb 29 on leap year 2024)
+        const mar2023 = Temporal.PlainDate.from("2023-05-10");
+        expect(endOfFiscalYear(mar2023, { startMonth: 3 }).toString()).toBe(
+            "2024-02-29"
+        );
+
+        // Preserves ZonedDateTime and PlainYearMonth support
+        const ym = Temporal.PlainYearMonth.from("2026-04");
+        expect(fiscalYear(ym, { startMonth: 4 })).toBe(2027);
+        expect(fiscalQuarter(ym, { startMonth: 4 })).toBe(1);
+
+        const zdt = Temporal.ZonedDateTime.from(
+            "2026-11-15T10:30[America/New_York]"
+        );
+        expect(startOfFiscalQuarter(zdt, { startMonth: 10 }).toString()).toBe(
+            "2026-10-01T00:00:00-04:00[America/New_York]"
+        );
+        expect(endOfFiscalQuarter(zdt, { startMonth: 10 }).toString()).toBe(
+            "2026-12-31T23:59:59.999999999-05:00[America/New_York]"
+        );
+
+        // Boundary validation
+        expect(() => fiscalYear(jun, { startMonth: 0 })).toThrow(RangeError);
+        expect(() => fiscalYear(jun, { startMonth: 13 })).toThrow(RangeError);
+        expect(() => fiscalYear(jun, { startMonth: 1.5 })).toThrow(RangeError);
+        expect(() =>
+            fiscalYear(jun, { startMonth: "10" as unknown as number })
+        ).toThrow(TypeError);
+        expect(() =>
+            fiscalQuarter("2026-06-15" as unknown as Temporal.PlainDate)
+        ).toThrow(TypeError);
     });
 });
