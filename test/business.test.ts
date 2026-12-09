@@ -345,5 +345,169 @@ describe("business", () => {
             ],
         });
         expect(() => isHoliday(d("2026-01-01"), badCustom)).toThrow(TypeError);
+
+        // Eager generator validation (throws before calling .next())
+        expect(() => eachBusinessDay(d("2026-06-20"), d("2026-06-10"))).toThrow(
+            RangeError
+        );
+
+        // Safe integer check on days
+        expect(() => addBusinessDays(d("2026-06-15"), 1e20)).toThrow(
+            RangeError
+        );
+        expect(() => subtractBusinessDays(d("2026-06-15"), 1e20)).toThrow(
+            RangeError
+        );
+
+        // Impossible fixed holiday month/day pairs rejected at creation
+        expect(() =>
+            createBusinessCalendar({
+                holidays: [{ kind: "fixed", month: 2, day: 30 }],
+            })
+        ).toThrow(RangeError);
+        expect(() =>
+            createBusinessCalendar({
+                holidays: [{ kind: "fixed", month: 4, day: 31 }],
+            })
+        ).toThrow(RangeError);
+        // Feb 29 remains valid
+        expect(() =>
+            createBusinessCalendar({
+                holidays: [{ kind: "fixed", month: 2, day: 29 }],
+            })
+        ).not.toThrow();
+
+        // Forged calendar object rejected by private WeakMap brand
+        const forged = {
+            weekendDays: new Set([6, 7]),
+            holidays: [],
+            workingHours: {
+                start: t("09:00"),
+                end: t("17:00"),
+                timeZone: "UTC",
+            },
+        } as unknown as BusinessCalendar;
+        expect(() => isBusinessDay(d("2026-06-15"), forged)).toThrow(TypeError);
+    });
+
+    test("weekendDays is frozen and immutable, non-ISO dates work, and O(1) holiday-free fast path matches", () => {
+        const cal = createBusinessCalendar({
+            holidays: [
+                { kind: "date", date: d("2026-07-04").withCalendar("hebrew") },
+            ],
+        });
+        expect(Object.isFrozen(cal.weekendDays)).toBe(true);
+        expect("add" in cal.weekendDays).toBe(false);
+        expect("delete" in cal.weekendDays).toBe(false);
+        expect("clear" in cal.weekendDays).toBe(false);
+        expect(cal.weekendDays.size).toBe(2);
+        expect([...cal.weekendDays]).toEqual([6, 7]);
+        expect([...cal.weekendDays.keys()]).toEqual([6, 7]);
+        expect([...cal.weekendDays.values()]).toEqual([6, 7]);
+        expect([...cal.weekendDays.entries()]).toEqual([
+            [6, 6],
+            [7, 7],
+        ]);
+        const seen: number[] = [];
+        cal.weekendDays.forEach((v) => {
+            seen.push(v);
+        });
+        expect(seen).toEqual([6, 7]);
+
+        // Non-ISO PlainDate matches holiday and business day accurately
+        const hebrewJuly4 = d("2026-07-04").withCalendar("hebrew");
+        expect(isHoliday(hebrewJuly4, cal)).toBe(true);
+
+        // O(1) fast path for holiday-free calendar (including starting on weekend)
+        const noHolidays = createBusinessCalendar();
+        expect(addBusinessDays(d("2026-06-13"), 5, noHolidays).toString()).toBe(
+            "2026-06-19"
+        );
+        expect(
+            addBusinessDays(d("2026-06-13"), 10, noHolidays).toString()
+        ).toBe("2026-06-26");
+        expect(
+            addBusinessDays(d("2026-06-15"), -10, noHolidays).toString()
+        ).toBe("2026-06-01");
+        expect(
+            countBusinessDays(d("2026-01-01"), d("2026-12-31"), noHolidays)
+        ).toBe(261);
+    });
+
+    test("handles DST spring-forward working windows without inversion and guards all-holiday calendars", () => {
+        // 2026-03-08 is Sunday spring-forward in America/New_York (02:00 -> 03:00 skipped)
+        const makeSunCal = (start: string, end: string) =>
+            createBusinessCalendar({
+                weekendDays: [],
+                workingHours: {
+                    start: t(start),
+                    end: t(end),
+                    timeZone: "America/New_York",
+                },
+            });
+
+        const dayStart = zdt("2026-03-08T00:00[America/New_York]");
+        const dayEnd = zdt("2026-03-08T06:00[America/New_York]");
+
+        // 02:30-03:15 -> snaps start to 03:00 -> 15 minutes
+        expect(
+            businessHoursBetween(
+                dayStart,
+                dayEnd,
+                makeSunCal("02:30", "03:15")
+            ).toString()
+        ).toBe("PT15M");
+
+        // 01:30-02:30 -> snaps end to 03:00 (= 02:00 EST) -> 30 minutes
+        expect(
+            businessHoursBetween(
+                dayStart,
+                dayEnd,
+                makeSunCal("01:30", "02:30")
+            ).toString()
+        ).toBe("PT30M");
+
+        // 02:15-02:45 -> both snap to 03:00 -> 0 minutes
+        expect(
+            businessHoursBetween(
+                dayStart,
+                dayEnd,
+                makeSunCal("02:15", "02:45")
+            ).toString()
+        ).toBe("PT0S");
+
+        // All-holiday calendar terminates quickly with RangeError
+        const allHolidays = createBusinessCalendar({
+            weekendDays: [1, 2, 3, 4, 5, 6],
+            holidays: Array.from({ length: 53 }, (_, i) => ({
+                kind: "custom" as const,
+                resolve: (year: number) => {
+                    const jan1 = Temporal.PlainDate.from({
+                        year,
+                        month: 1,
+                        day: 1,
+                    });
+                    const offset = (7 - jan1.dayOfWeek + 7) % 7;
+                    const candidate = jan1.add({ days: offset + i * 7 });
+                    return candidate.year === year ? candidate : null;
+                },
+            })),
+        });
+        expect(() => nextBusinessDay(d("2026-01-01"), allHolidays)).toThrow(
+            RangeError
+        );
+        expect(() => previousBusinessDay(d("2026-01-01"), allHolidays)).toThrow(
+            RangeError
+        );
+        expect(() => addBusinessDays(d("2026-01-01"), 1, allHolidays)).toThrow(
+            RangeError
+        );
+        expect(() =>
+            addBusinessHours(
+                zdt("2026-01-01T10:00[UTC]"),
+                { hours: 1 },
+                allHolidays
+            )
+        ).toThrow(RangeError);
     });
 });

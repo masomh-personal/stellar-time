@@ -1,17 +1,22 @@
+import type { DayOfWeek } from "./calendar.js";
 import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertDayOfWeek,
     assertInstantOrZoned,
+    assertOptionsObject,
     assertPlainDate,
+    assertString,
     assertValidTimeZone,
     isDuration,
     isPlainDate,
     isPlainTime,
-    type DayOfWeek,
 } from "./internal/validation.js";
 
+export type { DayOfWeek };
+
 /**
- * Weekend observance shift rule for fixed annual holidays:
+ * Weekend observance shift rule for fixed annual holidays (applies to standard
+ * Saturday/Sunday weekends):
  * - `"none"` — observed on the exact calendar date.
  * - `"nearestWeekday"` — Saturday shifts to Friday; Sunday shifts to Monday.
  * - `"followingMonday"` — Saturday or Sunday shifts to the following Monday.
@@ -104,12 +109,56 @@ const VALID_OBSERVANCES = new Set<string>([
 
 const VALID_NTH = new Set<number>([1, 2, 3, 4, 5, -1]);
 
-const holidayYearCaches = new WeakMap<
-    BusinessCalendar,
-    Map<string, ReadonlySet<string>>
->();
+const MAX_DAYS_IN_MONTH = [
+    0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+] as const;
+
+const MAX_CONSECUTIVE_NON_BUSINESS_DAYS = 1461;
+
+interface InternalCalendarState {
+    readonly weekendSet: ReadonlySet<DayOfWeek>;
+    readonly holidayYearCache: Map<string, ReadonlySet<string>>;
+}
+
+const calendarStates = new WeakMap<BusinessCalendar, InternalCalendarState>();
 
 let defaultCalendarInstance: BusinessCalendar | null = null;
+
+function toIsoDate(date: Temporal.PlainDate): Temporal.PlainDate {
+    return date.calendarId === "iso8601" ? date : date.withCalendar("iso8601");
+}
+
+function createFrozenReadonlySet<T>(source: Set<T>): ReadonlySet<T> {
+    const view: ReadonlySet<T> = {
+        get size(): number {
+            return source.size;
+        },
+        has(value: T): boolean {
+            return source.has(value);
+        },
+        forEach(
+            callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void,
+            thisArg?: unknown
+        ): void {
+            source.forEach((v) => {
+                callbackfn.call(thisArg, v, v, view);
+            });
+        },
+        entries(): SetIterator<[T, T]> {
+            return source.entries();
+        },
+        keys(): SetIterator<T> {
+            return source.keys();
+        },
+        values(): SetIterator<T> {
+            return source.values();
+        },
+        [Symbol.iterator](): SetIterator<T> {
+            return source[Symbol.iterator]();
+        },
+    };
+    return Object.freeze(view);
+}
 
 function getDefaultCalendar(): BusinessCalendar {
     if (defaultCalendarInstance === null) {
@@ -151,7 +200,7 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
         assertPlainDate(candidate["date"], `holidays[${index}].date`);
         return Object.freeze({
             kind: "date",
-            date: candidate["date"],
+            date: toIsoDate(candidate["date"]),
             ...(name !== undefined ? { name } : {}),
         });
     }
@@ -163,9 +212,15 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
             12,
             `holidays[${index}].month`
         );
-        assertIntegerInRange(candidate["day"], 1, 31, `holidays[${index}].day`);
-        const observance = (candidate["observance"] ??
-            "none") as HolidayObservance;
+        const maxDay = MAX_DAYS_IN_MONTH[candidate["month"]]!;
+        assertIntegerInRange(
+            candidate["day"],
+            1,
+            maxDay,
+            `holidays[${index}].day`
+        );
+        const observance = candidate["observance"] ?? "none";
+        assertString(observance, `holidays[${index}].observance`);
         if (!VALID_OBSERVANCES.has(observance)) {
             throw new RangeError(
                 `Invalid holidays[${index}].observance "${String(observance)}". Expected "none", "nearestWeekday", "followingMonday", or "precedingFriday".`
@@ -175,7 +230,7 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
             kind: "fixed",
             month: candidate["month"],
             day: candidate["day"],
-            observance,
+            observance: observance as HolidayObservance,
             ...(name !== undefined ? { name } : {}),
         });
     }
@@ -229,9 +284,7 @@ function assertBusinessCalendar(
     if (
         typeof calendar !== "object" ||
         calendar === null ||
-        !(calendar as BusinessCalendar).weekendDays ||
-        !Array.isArray((calendar as BusinessCalendar).holidays) ||
-        !(calendar as BusinessCalendar).workingHours
+        !calendarStates.has(calendar as BusinessCalendar)
     ) {
         throw new TypeError(
             "Expected calendar to be a BusinessCalendar created by createBusinessCalendar()."
@@ -272,12 +325,7 @@ function resolveCalendar(calendar?: BusinessCalendar): BusinessCalendar {
 export function createBusinessCalendar(
     options?: BusinessCalendarOptions
 ): BusinessCalendar {
-    if (
-        options !== undefined &&
-        (typeof options !== "object" || options === null)
-    ) {
-        throw new TypeError("Expected options to be an object when provided.");
-    }
+    assertOptionsObject(options);
 
     const weekendInput = options?.weekendDays ?? [6, 7];
     if (!Array.isArray(weekendInput)) {
@@ -340,11 +388,16 @@ export function createBusinessCalendar(
         });
     }
 
-    return Object.freeze({
-        weekendDays: weekendSet,
+    const calendar: BusinessCalendar = Object.freeze({
+        weekendDays: createFrozenReadonlySet(weekendSet),
         holidays,
         workingHours,
     });
+    calendarStates.set(calendar, {
+        weekendSet,
+        holidayYearCache: new Map(),
+    });
+    return calendar;
 }
 
 function applyObservance(
@@ -418,7 +471,7 @@ function resolveRuleForYear(
             "Expected custom holiday rule resolve(year) to return a Temporal.PlainDate or null."
         );
     }
-    return resolved;
+    return resolved !== null ? toIsoDate(resolved) : null;
 }
 
 function getHolidayDatesForYear(
@@ -428,12 +481,8 @@ function getHolidayDatesForYear(
     if (calendar.holidays.length === 0) {
         return new Set();
     }
-    let cache = holidayYearCaches.get(calendar);
-    if (cache === undefined) {
-        cache = new Map();
-        holidayYearCaches.set(calendar, cache);
-    }
-    return getOrCreateCached(cache, String(year), () => {
+    const state = calendarStates.get(calendar)!;
+    return getOrCreateCached(state.holidayYearCache, String(year), () => {
         const dates = new Set<string>();
         // Check adjacent years so observance shifts across Dec 31 / Jan 1 are captured.
         for (let y = year - 1; y <= year + 1; y++) {
@@ -465,7 +514,8 @@ export function isHoliday(
     if (cal.holidays.length === 0) {
         return false;
     }
-    return getHolidayDatesForYear(cal, date.year).has(date.toString());
+    const iso = toIsoDate(date);
+    return getHolidayDatesForYear(cal, iso.year).has(iso.toString());
 }
 
 /**
@@ -483,10 +533,15 @@ export function isBusinessDay(
 ): boolean {
     assertPlainDate(date, "date");
     const cal = resolveCalendar(calendar);
-    if (cal.weekendDays.has(date.dayOfWeek as DayOfWeek)) {
+    const iso = toIsoDate(date);
+    const state = calendarStates.get(cal)!;
+    if (state.weekendSet.has(iso.dayOfWeek as DayOfWeek)) {
         return false;
     }
-    return !isHoliday(date, cal);
+    if (cal.holidays.length === 0) {
+        return true;
+    }
+    return !getHolidayDatesForYear(cal, iso.year).has(iso.toString());
 }
 
 /**
@@ -496,6 +551,7 @@ export function isBusinessDay(
  * @param calendar - Optional `BusinessCalendar`.
  * @returns Next business day after `date`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
+ * @throws {RangeError} If no business day is found within 4 years.
  */
 export function nextBusinessDay(
     date: Temporal.PlainDate,
@@ -504,7 +560,14 @@ export function nextBusinessDay(
     assertPlainDate(date, "date");
     const cal = resolveCalendar(calendar);
     let cursor = date.add({ days: 1 });
+    let skipped = 0;
     while (!isBusinessDay(cursor, cal)) {
+        skipped++;
+        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
+            throw new RangeError(
+                "No business day found within 4 years; check calendar weekendDays and holiday rules."
+            );
+        }
         cursor = cursor.add({ days: 1 });
     }
     return cursor;
@@ -517,6 +580,7 @@ export function nextBusinessDay(
  * @param calendar - Optional `BusinessCalendar`.
  * @returns Previous business day before `date`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
+ * @throws {RangeError} If no business day is found within 4 years.
  */
 export function previousBusinessDay(
     date: Temporal.PlainDate,
@@ -525,7 +589,14 @@ export function previousBusinessDay(
     assertPlainDate(date, "date");
     const cal = resolveCalendar(calendar);
     let cursor = date.subtract({ days: 1 });
+    let skipped = 0;
     while (!isBusinessDay(cursor, cal)) {
+        skipped++;
+        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
+            throw new RangeError(
+                "No business day found within 4 years; check calendar weekendDays and holiday rules."
+            );
+        }
         cursor = cursor.subtract({ days: 1 });
     }
     return cursor;
@@ -533,14 +604,14 @@ export function previousBusinessDay(
 
 /**
  * Adds `days` business days to `date` (supporting positive, zero, and negative
- * integer values).
+ * safe integer values).
  *
  * @param date - Starting `Temporal.PlainDate`.
- * @param days - Integer number of business days to add (negative subtracts).
+ * @param days - Safe integer number of business days to add (negative subtracts).
  * @param calendar - Optional `BusinessCalendar`.
  * @returns The resulting `Temporal.PlainDate`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate`, `days` is not a number, or `calendar` is invalid.
- * @throws {RangeError} If `days` is not a finite integer.
+ * @throws {RangeError} If `days` is not a safe integer or no business day is found within 4 years.
  */
 export function addBusinessDays(
     date: Temporal.PlainDate,
@@ -551,9 +622,9 @@ export function addBusinessDays(
     if (typeof days !== "number") {
         throw new TypeError("Expected days to be a number.");
     }
-    if (!Number.isInteger(days)) {
+    if (!Number.isSafeInteger(days)) {
         throw new RangeError(
-            `Expected days to be an integer, received ${String(days)}.`
+            `Expected days to be a safe integer, received ${String(days)}.`
         );
     }
     const cal = resolveCalendar(calendar);
@@ -563,10 +634,30 @@ export function addBusinessDays(
     const step = days > 0 ? 1 : -1;
     let remaining = Math.abs(days);
     let cursor = date;
+
+    if (cal.holidays.length === 0) {
+        const state = calendarStates.get(cal)!;
+        const businessDaysPerWeek = 7 - state.weekendSet.size;
+        const fullWeeks = Math.floor((remaining - 1) / businessDaysPerWeek);
+        if (fullWeeks > 0) {
+            cursor = cursor.add({ days: step * fullWeeks * 7 });
+            remaining -= fullWeeks * businessDaysPerWeek;
+        }
+    }
+
+    let skipped = 0;
     while (remaining > 0) {
         cursor = cursor.add({ days: step });
         if (isBusinessDay(cursor, cal)) {
             remaining--;
+            skipped = 0;
+        } else {
+            skipped++;
+            if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
+                throw new RangeError(
+                    "No business day found within 4 years; check calendar weekendDays and holiday rules."
+                );
+            }
         }
     }
     return cursor;
@@ -576,11 +667,11 @@ export function addBusinessDays(
  * Subtracts `days` business days from `date`.
  *
  * @param date - Starting `Temporal.PlainDate`.
- * @param days - Integer number of business days to subtract.
+ * @param days - Safe integer number of business days to subtract.
  * @param calendar - Optional `BusinessCalendar`.
  * @returns The resulting `Temporal.PlainDate`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate`, `days` is not a number, or `calendar` is invalid.
- * @throws {RangeError} If `days` is not a finite integer.
+ * @throws {RangeError} If `days` is not a safe integer or no business day is found within 4 years.
  */
 export function subtractBusinessDays(
     date: Temporal.PlainDate,
@@ -590,9 +681,9 @@ export function subtractBusinessDays(
     if (typeof days !== "number") {
         throw new TypeError("Expected days to be a number.");
     }
-    if (!Number.isInteger(days)) {
+    if (!Number.isSafeInteger(days)) {
         throw new RangeError(
-            `Expected days to be an integer, received ${String(days)}.`
+            `Expected days to be a safe integer, received ${String(days)}.`
         );
     }
     return addBusinessDays(date, -days, calendar);
@@ -619,6 +710,22 @@ export function countBusinessDays(
     if (Temporal.PlainDate.compare(start, end) > 0) {
         throw new RangeError("Expected start to be less than or equal to end.");
     }
+    if (cal.holidays.length === 0) {
+        const state = calendarStates.get(cal)!;
+        const businessDaysPerWeek = 7 - state.weekendSet.size;
+        const totalDays = start.until(end, { largestUnit: "day" }).days + 1;
+        const fullWeeks = Math.floor(totalDays / 7);
+        const remainder = totalDays % 7;
+        let count = fullWeeks * businessDaysPerWeek;
+        let dow = start.dayOfWeek;
+        for (let i = 0; i < remainder; i++) {
+            if (!state.weekendSet.has(dow as DayOfWeek)) {
+                count++;
+            }
+            dow = (dow % 7) + 1;
+        }
+        return count;
+    }
     let count = 0;
     let cursor = start;
     while (Temporal.PlainDate.compare(cursor, end) <= 0) {
@@ -640,24 +747,30 @@ export function countBusinessDays(
  * @throws {TypeError} If `start` or `end` is not a `Temporal.PlainDate` or `calendar` is invalid.
  * @throws {RangeError} If `start > end`.
  */
-export function* eachBusinessDay(
+export function eachBusinessDay(
     start: Temporal.PlainDate,
     end: Temporal.PlainDate,
     calendar?: BusinessCalendar
-): Generator<Temporal.PlainDate> {
+): Generator<Temporal.PlainDate, void, undefined> {
     assertPlainDate(start, "start");
     assertPlainDate(end, "end");
     const cal = resolveCalendar(calendar);
     if (Temporal.PlainDate.compare(start, end) > 0) {
         throw new RangeError("Expected start to be less than or equal to end.");
     }
-    let cursor = start;
-    while (Temporal.PlainDate.compare(cursor, end) <= 0) {
-        if (isBusinessDay(cursor, cal)) {
-            yield cursor;
+    return (function* iterateBusinessDays(): Generator<
+        Temporal.PlainDate,
+        void,
+        undefined
+    > {
+        let cursor = start;
+        while (Temporal.PlainDate.compare(cursor, end) <= 0) {
+            if (isBusinessDay(cursor, cal)) {
+                yield cursor;
+            }
+            cursor = cursor.add({ days: 1 });
         }
-        cursor = cursor.add({ days: 1 });
-    }
+    })();
 }
 
 function durationToNanoseconds(
@@ -691,18 +804,30 @@ function durationToNanoseconds(
     );
 }
 
+function resolveWallTimeOnDay(
+    day: Temporal.PlainDate,
+    wallTime: Temporal.PlainTime,
+    timeZone: string
+): Temporal.ZonedDateTime {
+    const zdt = day.toZonedDateTime({
+        timeZone,
+        plainTime: wallTime,
+    });
+    if (Temporal.PlainTime.compare(zdt.toPlainTime(), wallTime) !== 0) {
+        const transition = zdt.getTimeZoneTransition("previous");
+        if (transition !== null) {
+            return transition;
+        }
+    }
+    return zdt;
+}
+
 function dayWorkingWindow(
     day: Temporal.PlainDate,
     wh: WorkingHours
 ): { readonly startNs: bigint; readonly endNs: bigint } {
-    const startZdt = day.toZonedDateTime({
-        timeZone: wh.timeZone,
-        plainTime: wh.start,
-    });
-    const endZdt = day.toZonedDateTime({
-        timeZone: wh.timeZone,
-        plainTime: wh.end,
-    });
+    const startZdt = resolveWallTimeOnDay(day, wh.start, wh.timeZone);
+    const endZdt = resolveWallTimeOnDay(day, wh.end, wh.timeZone);
     return {
         startNs: startZdt.epochNanoseconds,
         endNs: endZdt.epochNanoseconds,
@@ -757,13 +882,17 @@ export function addBusinessHours(
     }
 
     let day = startZdt.toPlainDate();
-    let cursorNs = startZdt.epochNanoseconds;
+    const initialNs = startZdt.epochNanoseconds;
+    let isFirstDay = true;
+    let skipped = 0;
 
     for (;;) {
         if (isBusinessDay(day, cal)) {
             const { startNs, endNs } = dayWorkingWindow(day, wh);
-            const effectiveStart = cursorNs > startNs ? cursorNs : startNs;
+            const effectiveStart =
+                isFirstDay && initialNs > startNs ? initialNs : startNs;
             if (effectiveStart < endNs) {
+                skipped = 0;
                 const available = endNs - effectiveStart;
                 if (remainingNs <= available) {
                     return Temporal.Instant.fromEpochNanoseconds(
@@ -771,10 +900,19 @@ export function addBusinessHours(
                     ).toZonedDateTimeISO(wh.timeZone);
                 }
                 remainingNs -= available;
+            } else if (!isFirstDay) {
+                skipped++;
             }
+        } else {
+            skipped++;
         }
+        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
+            throw new RangeError(
+                "No business day found within 4 years; check calendar weekendDays and holiday rules."
+            );
+        }
+        isFirstDay = false;
         day = day.add({ days: 1 });
-        cursorNs = dayWorkingWindow(day, wh).startNs;
     }
 }
 
