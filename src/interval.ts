@@ -778,8 +778,9 @@ function nextCut(
             throw error;
         }
         const next = coordinate(to);
-        // A wall time on a skipped civil date resolves forward to the next
-        // cut's instant (Pacific/Apia skipped 2011-12-30). Drop the empty part.
+        // A wall time on a skipped civil date resolves forward past the gap and
+        // can land on the following cut (daily steps across Pacific/Apia's
+        // missing 2011-12-30). Drop the empty part.
         if (calendar && next === cursor) continue;
         if (next < cursor)
             throw new RangeError(
@@ -797,9 +798,9 @@ function nextCut(
  * cut `n` is `start.add(n × step)`, never the previous cut plus `step`. Month ends
  * therefore do not drift — splitting from Jan 31 by `{ months: 1 }` cuts at Feb 28,
  * then Mar 31 (not Mar 28) — and a zoned wall time moved by a DST gap returns on
- * later days. A cut on a civil date the zone skipped resolves to the same instant as
- * the following cut and is dropped, so no part is empty (a daily split across
- * Pacific/Apia's missing 2011-12-30 goes from Dec 29 to Dec 31). Parts can differ in
+ * later days. A cut on a civil date the zone skipped resolves forward past the gap;
+ * if it then coincides with the following cut it is dropped, so no part is empty (a
+ * daily split across Pacific/Apia's missing 2011-12-30 goes from Dec 29 to Dec 31). Parts can differ in
  * length. Hours and smaller units are exact elapsed time, so every part except the
  * clipped last one has the same length.
  * @param interval - Interval to split.

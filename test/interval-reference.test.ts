@@ -512,6 +512,15 @@ test("calendar cuts on a skipped civil date are dropped, not empty or rejected",
     for (let i = 1; i < parts.length; i++)
         expect(parts[i]?.start.equals(parts[i - 1]!.end)).toBe(true);
 
+    // With 2-day steps the skipped-date cut moves to Dec 31 but stays distinct.
+    const twoDay = zonedInterval(
+        z("2011-12-28T12:00[Pacific/Apia]"),
+        z("2012-01-03T12:00[Pacific/Apia]")
+    );
+    expect(
+        splitBy(twoDay, { days: 2 }).map((p) => String(p.start.toPlainDate()))
+    ).toEqual(["2011-12-28", "2011-12-31", "2012-01-01"]);
+
     // A closed interval ending exactly on a cut keeps its final singleton.
     const closed = zonedInterval(
         apia.start,

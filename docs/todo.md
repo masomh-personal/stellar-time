@@ -13,7 +13,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 - [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
 - [ ] [P1] v2 phase 13 remainder (plan §18): coverage gate, website accessibility checks, scheduled extended verification (`verify:business`, bench), post-release verification workflow (published version, tarball integrity, provenance, fresh install, docs routes) (added 2026-12-12)
-- [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
 <!-- Add active items sorted by priority (P0 -> P3):
@@ -27,6 +26,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P2] v2 phase 3 review of interval/calendar/timezone vs spec (subagent, findings re-verified): no behavior bugs (~257k randomized/reference cases); fixed 2 stale doc statements (skipped-date cut wording, spec §3.3 zoned `endOf*` formula) (done 2026-12-12)
 
 - [x] [P1] `splitBy`/`eachInterval` drop calendar cuts on skipped civil dates instead of throwing "Expected step to advance" (Apia 2011-12-30 daily split: Dec 29→31, then daily); spec, TSDoc, guide, CHANGELOG, baseline updated (done 2026-12-12)
 
