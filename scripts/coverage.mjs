@@ -7,6 +7,11 @@ const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
 // `--uncovered` also lists every unexecuted statement, function and branch arm.
 const listUncovered = args.includes("--uncovered");
+// `--min=<percent>` fails when any total metric falls below the threshold.
+const minArg = args.find((arg) => arg.startsWith("--min="));
+const minimum = minArg === undefined ? undefined : Number(minArg.slice(6));
+if (minimum !== undefined && !(minimum >= 0 && minimum <= 100))
+    throw new Error(`Invalid ${minArg}; expected --min=<0..100>.`);
 const input = resolve(args.find((arg) => !arg.startsWith("--")) ?? root);
 const work = mkdtempSync(join(tmpdir(), "stellar-coverage-"));
 
@@ -111,7 +116,18 @@ try {
     );
     for (const file of map.files().sort())
         report(file, map.fileCoverageFor(file).toSummary());
-    report("Total", map.getCoverageSummary());
+    const total = map.getCoverageSummary();
+    report("Total", total);
+    if (minimum !== undefined) {
+        const low = ["statements", "branches", "functions", "lines"].filter(
+            (kind) => total[kind].pct < minimum
+        );
+        if (low.length)
+            throw new Error(
+                `Coverage below ${minimum}%: ${low.map((k) => `${k} ${total[k].pct}%`).join(", ")}`
+            );
+        console.log(`All coverage totals are at least ${minimum}%.`);
+    }
     if (listUncovered) {
         for (const file of map.files().sort()) {
             const { s, statementMap, f, fnMap, b, branchMap } =
