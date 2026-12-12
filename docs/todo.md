@@ -12,7 +12,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Active
 
 - [ ] [P1] v2 phase 14 independent audit, then release prep; after an approved release and deploy, re-verify the production site and npm package (added 2026-12-12)
-- [ ] [P1] v2 phase 13 remainder (plan §18): coverage gate, website accessibility checks, scheduled extended verification (`verify:business`, bench), post-release verification workflow (published version, tarball integrity, provenance, fresh install, docs routes) (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
 <!-- Add active items sorted by priority (P0 -> P3):
@@ -26,6 +25,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] v2 phase 13: CI coverage gate (`coverage.mjs --min=99`) and `verify:business`; weekly `extended.yml` (bench on Node/Bun, Lighthouse a11y/BP/SEO = 100 via `docs-site/scripts/lighthouse.mjs`); `post-release.yml` (registry integrity, signatures, SLSA provenance via `verify-package.mjs --published=<v>`, consumer matrix, deployed docs routes); actionlint clean. Post-release and extended workflows are untested until they first run on GitHub (done 2026-12-12)
 
 - [x] [P1] v2 phase 12: migration guide on the site, v2 APIs in examples and module picker, stale cron/interop/contract/benchmark pages fixed, Safari 27.3 beta corrected, site metadata checks in `docs:build`, Lighthouse 96–100/100/100/100 and viewport sweep recorded in [baseline](v2-baseline.md#phase-12-documentation-site) (done 2026-12-12)
 

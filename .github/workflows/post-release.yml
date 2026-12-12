@@ -1,0 +1,81 @@
+name: Post-release verification
+
+# Verifies what users actually receive after a release: the npm artifact and the
+# deployed documentation. Read-only; never publishes or deploys.
+on:
+    workflow_run:
+        workflows: [Publish]
+        types: [completed]
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Published version to verify (e.g. 2.0.0)
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    npm:
+        if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: .bun-version
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Resolve version
+              id: version
+              env:
+                  INPUT_VERSION: ${{ inputs.version }}
+              run: echo "value=${INPUT_VERSION:-$(node -p "require('./package.json').version")}" >> "$GITHUB_OUTPUT"
+
+            - name: Wait for the registry
+              env:
+                  VERSION: ${{ steps.version.outputs.value }}
+              run: |
+                  for attempt in $(seq 1 30); do
+                    if [ "$(npm view "stellar-time@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then exit 0; fi
+                    sleep 20
+                  done
+                  echo "stellar-time@$VERSION is not on the registry after 10 minutes" >&2
+                  exit 1
+
+            # Registry tarball integrity, signatures and SLSA provenance, then the
+            # Node 22/24/26, Bun and TypeScript 6/7 consumer checks on that tarball.
+            - name: Verify the published package
+              env:
+                  VERSION: ${{ steps.version.outputs.value }}
+              run: node scripts/verify-package.mjs "--published=$VERSION"
+
+    docs:
+        if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+            - name: Check deployed documentation routes
+              env:
+                  INPUT_VERSION: ${{ inputs.version }}
+              run: |
+                  VERSION="${INPUT_VERSION:-$(node -p "require('./package.json').version")}"
+                  SITE=https://stellar-time.hamadeh.dev
+                  # The deployment may lag the release; the footer shows the package version.
+                  for attempt in $(seq 1 30); do
+                    if curl -fsS "$SITE/" | grep -q "v$VERSION"; then break; fi
+                    if [ "$attempt" = 30 ]; then echo "$SITE does not show v$VERSION after 15 minutes" >&2; exit 1; fi
+                    sleep 30
+                  done
+                  for route in / /guides/getting-started/ /guides/migrating-to-v2/ /guides/compatibility-and-setup/ /examples/business/ /api/ /api/functions/splitby/ /sitemap-index.xml /robots.txt; do
+                    curl -fsS -o /dev/null -w "%{http_code} $route\n" "$SITE$route"
+                  done
