@@ -10,6 +10,7 @@ import {
     isPlainTime,
     isZonedDateTime,
 } from "./internal/validation.js";
+import { validateBrackets } from "./internal/pattern.js";
 
 /**
  * Union of `Temporal` types accepted by {@link format}.
@@ -183,23 +184,6 @@ function formatShortZoneName(
     return tzPart?.value ?? zdt.offset;
 }
 
-function validateBrackets(pattern: string): void {
-    let inEscape = false;
-    for (let i = 0; i < pattern.length; i += 1) {
-        const ch = pattern[i];
-        if (ch === "[" && !inEscape) {
-            inEscape = true;
-        } else if (ch === "]" && inEscape) {
-            inEscape = false;
-        }
-    }
-    if (inEscape) {
-        throw new RangeError(
-            `Unclosed escape bracket "[" in format pattern: "${pattern}".`
-        );
-    }
-}
-
 /**
  * Formats a `Temporal` value using a token pattern string.
  *
@@ -246,7 +230,7 @@ export function format(
     options?: FormatOptions
 ): string {
     assertString(pattern, "pattern");
-    validateBrackets(pattern);
+    validateBrackets(pattern, "format");
     assertOptionsObject(options);
 
     const { locale = "en-US", timeZone } = options ?? {};

@@ -4,6 +4,7 @@ import {
     assertOptionsObject,
     assertString,
 } from "./internal/validation.js";
+import { validateBrackets } from "./internal/pattern.js";
 
 /**
  * Options for strict date parsing ({@link parsePlainDate} and {@link parsePlainDateTime}).
@@ -135,23 +136,6 @@ function escapeRegexLiteral(literal: string): string {
     return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function validateBrackets(pattern: string): void {
-    let inEscape = false;
-    for (let i = 0; i < pattern.length; i += 1) {
-        const ch = pattern[i];
-        if (ch === "[" && !inEscape) {
-            inEscape = true;
-        } else if (ch === "]" && inEscape) {
-            inEscape = false;
-        }
-    }
-    if (inEscape) {
-        throw new RangeError(
-            `Unclosed escape bracket "[" in parse pattern: "${pattern}".`
-        );
-    }
-}
-
 function compilePattern(
     pattern: string,
     allowedTokens: Set<ParseToken>,
@@ -159,7 +143,7 @@ function compilePattern(
 ): CompiledPattern {
     const cacheKey = `${context}\0${pattern}`;
     return getOrCreateCached(compiledPatternCache, cacheKey, () => {
-        validateBrackets(pattern);
+        validateBrackets(pattern, "parse");
         const tokens: ParseToken[] = [];
         let regexSource = "^";
         let lastIndex = 0;

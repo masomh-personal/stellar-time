@@ -150,6 +150,8 @@ function checkFiles({ files, dir }) {
         "index",
         ...modules,
         "internal/cache",
+        "internal/dates",
+        "internal/pattern",
         "internal/validation",
     ]) {
         const source = `src/${name}.ts`;
