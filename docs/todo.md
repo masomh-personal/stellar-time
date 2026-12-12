@@ -11,7 +11,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
+- [ ] [P1] v2 phase 14 independent audit, then release prep; after an approved release and deploy, re-verify the production site and npm package (added 2026-12-12)
 - [ ] [P1] v2 phase 13 remainder (plan §18): coverage gate, website accessibility checks, scheduled extended verification (`verify:business`, bench), post-release verification workflow (published version, tarball integrity, provenance, fresh install, docs routes) (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
@@ -26,6 +26,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] v2 phase 12: migration guide on the site, v2 APIs in examples and module picker, stale cron/interop/contract/benchmark pages fixed, Safari 27.3 beta corrected, site metadata checks in `docs:build`, Lighthouse 96–100/100/100/100 and viewport sweep recorded in [baseline](v2-baseline.md#phase-12-documentation-site) (done 2026-12-12)
 
 - [x] [P2] v2 phase 3 review of interval/calendar/timezone vs spec (subagent, findings re-verified): no behavior bugs (~257k randomized/reference cases); fixed 2 stale doc statements (skipped-date cut wording, spec §3.3 zoned `endOf*` formula) (done 2026-12-12)
 

@@ -216,3 +216,22 @@ I confirmed both failure modes by introducing them on purpose: an unexpected mod
 | root namespace                         |   74,951 | 22,823 |  20,301 | 25,216 |
 
 The root namespace grew 12% in gzip (minified +0.1%) with all v2 fixes and phase 8 APIs. Interval shrank. The largest growth (business +975 B, parse +814 B, calendar +647 B) matches the code growth explained in the emitted-size rebudget. `verify-package.mjs` passed (78 files; Node 22/24/26, Bun, TypeScript 6/7 with NodeNext and Bundler); `env bun audit` found no vulnerabilities; `npx --yes publint` reported "All good!".
+
+## Phase 12 documentation site
+
+Clean `env bun run docs:build` (193 pages), served by `astro preview` on the same host. `docs:build` now also fails on broken internal links or fragments (44,177 checked), missing or duplicate titles and descriptions, non-self canonical URLs, and pages missing from the sitemap. `astro check` reports 0 errors and is a CI job.
+
+Lighthouse 13.8.0 CLI, default mobile emulation and throttling, Chromium 1255 headless, one run per page (performance/accessibility/best practices/SEO):
+
+| Page                       |          Scores | LCP   | CLS | TBT  |
+| -------------------------- | --------------: | ----- | --- | ---- |
+| `/`                        | 100/100/100/100 | 1.1 s | 0   | 0 ms |
+| `/guides/getting-started/` |  96/100/100/100 | 2.7 s | 0   | 0 ms |
+| `/guides/migrating-to-v2/` |  96/100/100/100 | 2.7 s | 0   | 0 ms |
+| `/guides/benchmarks/`      |  96/100/100/100 | 2.7 s | 0   | 0 ms |
+| `/examples/business/`      |  96/100/100/100 | 2.7 s | 0   | 0 ms |
+| `/api/functions/splitby/`  |  97/100/100/100 | 2.6 s | 0   | 0 ms |
+
+The phase 0 contrast failures are gone. On content pages the LCP element is body text; its simulated time comes from three render-blocking stylesheets (Starlight base plus theme, 20.7 kB gzip for the largest), estimated at 400 ms. That is a local, uncached measurement; it stays above the 2.5 s "good" threshold under simulated slow 4G and is left as a known limitation rather than splitting Starlight's CSS.
+
+A Playwright sweep (playwright-core 1.66 in a scratch directory, not a project dependency) loaded home, getting started, migration, business example, benchmarks and an API page at 360, 390, 768, 1,000, 1,440 and 1,920 px in dark and light schemes with reduced motion. It found one page-level horizontal overflow (the migration guide's API table at 1,000 px, replaced with a list) and, after the fix, no overflow, exactly one `h1` per page, a visible focus indicator on the first four tab stops at 390 and 1,440 px, and no console errors.
