@@ -182,7 +182,7 @@ String(toUnixSeconds(instant)); // "1700000000.1234567" (v1: 1700000000.123)
 
 ### Options and validation
 
-Options use their default only when omitted or `undefined`. An explicit `null` for an option field, such as `{ weekStartsOn: null }`, `{ weekendDays: null }` or `{ twoDigitYearBase: null }`, now throws `TypeError`. v1 treated it as omitted. Iterators validate their arguments before they are returned, and some error messages changed. Arrays passed where an options object or holiday rule is expected, sparse arrays and unsafe integer counts are rejected.
+Options use their default only when omitted or `undefined`. An explicit `null` for an option field, such as `{ weekStartsOn: null }`, `{ weekendDays: null }` or `{ twoDigitYearBase: null }`, now throws `TypeError`. v1 treated it as omitted. Iterators validate their arguments before they are returned, and some error messages changed. Arrays passed where an options object or holiday rule is expected, sparse arrays and unsafe integer counts are rejected. Wrong types in recurrence selectors (`byWeekday`, `byMonth`, `byMonthDay`, `nthWeekday.nth`) and holiday `nth` values are `TypeError`, not `RangeError`. Working-time durations must be a `Temporal.Duration` or duration object; ISO strings such as `"PT1H"` were accepted at runtime by v1 but never typed, and now throw `TypeError`.
 
 ## New APIs
 

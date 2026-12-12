@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
+import { createRecurrenceRule, occurrences } from "../src/recurrence.js";
 import {
+    addBusinessDays,
     addBusinessHours,
     createBusinessCalendar,
+    eachBusinessDay,
     eachHoliday,
     holidaysInYear,
     previousWorkingTime,
@@ -113,4 +116,59 @@ test("pattern parsing accepts trailing literals, morning meridiems and omitted m
     expect(
         parsePlainDateTime("2026-01-01 14", "YYYY-MM-DD HH").toString()
     ).toBe("2026-01-01T14:00:00");
+});
+
+test("a null duration is a TypeError, not working-time navigation", () => {
+    const saturday = Temporal.Instant.from("2026-06-13T12:00Z");
+    expect(() => addBusinessHours(saturday, null as never)).toThrow(TypeError);
+    expect(() => subtractBusinessHours(saturday, null as never)).toThrow(
+        TypeError
+    );
+});
+
+test("selector lists and nth values report wrong types as TypeError", () => {
+    const dtstart = Temporal.ZonedDateTime.from(
+        "2026-01-05T09:00[America/New_York]"
+    );
+    const rule = (extra: object) => () =>
+        createRecurrenceRule({ dtstart, frequency: "yearly", ...extra });
+    for (const extra of [
+        { byWeekday: null },
+        { byMonth: "1" },
+        { byMonth: Object.assign(new Array<number>(3), { 0: 1, 2: 3 }) },
+        { byMonthDay: ["5"] },
+        { nthWeekday: { weekday: 1, nth: "1" } },
+    ])
+        expect(rule(extra as never), JSON.stringify(extra)).toThrow(TypeError);
+    for (const extra of [
+        { byMonth: [] },
+        { byMonth: [13] },
+        { byMonthDay: [0] },
+    ])
+        expect(rule(extra as never), JSON.stringify(extra)).toThrow(RangeError);
+    expect(() =>
+        createBusinessCalendar({
+            holidays: [
+                { kind: "nthWeekday", month: 1, weekday: 1, nth: "1" as never },
+            ],
+        })
+    ).toThrow(TypeError);
+});
+
+test("results never return a caller's Temporal subclass", () => {
+    class Zoned extends Temporal.ZonedDateTime {}
+    const rule = createRecurrenceRule({
+        dtstart: new Zoned(1_781_000_000_000_000_000n, "UTC"),
+        frequency: "daily",
+        count: 2,
+    });
+    expect(rule.dtstart.constructor).toBe(Temporal.ZonedDateTime);
+    for (const run of occurrences(rule))
+        expect(run.constructor).toBe(Temporal.ZonedDateTime);
+
+    class Day extends Temporal.PlainDate {}
+    const monday = new Day(2026, 6, 15);
+    expect(addBusinessDays(monday, 0).constructor).toBe(Temporal.PlainDate);
+    for (const day of eachBusinessDay(monday, monday.add({ days: 1 })))
+        expect(day.constructor).toBe(Temporal.PlainDate);
 });

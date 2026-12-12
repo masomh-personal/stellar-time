@@ -3,12 +3,15 @@ import {
     assertBoolean,
     assertDayOfWeek,
     assertInstantOrZoned,
+    assertNonEmptyArray,
+    assertNumber,
     assertOptionsObject,
     assertString,
     assertZonedDateTime,
     isPlainDate,
     isZonedDateTime,
 } from "./internal/validation.js";
+import { nthWeekdayOfMonth } from "./internal/dates.js";
 
 export type { DayOfWeek };
 
@@ -275,16 +278,14 @@ export function createRecurrenceRule(
     let until: Temporal.Instant | undefined;
     if (limit !== undefined) {
         assertInstantOrZoned(limit, "options.until");
-        until = limit instanceof Temporal.Instant ? limit : limit.toInstant();
+        until = Temporal.Instant.from(
+            limit instanceof Temporal.Instant ? limit : limit.toInstant()
+        );
     }
 
     let byWeekday: readonly DayOfWeek[] | undefined;
     if (weekdays !== undefined) {
-        if (!Array.isArray(weekdays) || weekdays.length === 0) {
-            throw new RangeError(
-                "Expected options.byWeekday to be a non-empty array of weekdays (1..7)."
-            );
-        }
+        assertNonEmptyArray(weekdays, "options.byWeekday", "weekdays (1..7)");
         const unique = new Set<DayOfWeek>();
         for (let i = 0; i < weekdays.length; i++) {
             const d = weekdays[i];
@@ -296,21 +297,16 @@ export function createRecurrenceRule(
 
     let byMonthDay: readonly number[] | undefined;
     if (monthDays !== undefined) {
-        if (!Array.isArray(monthDays) || monthDays.length === 0) {
-            throw new RangeError(
-                "Expected options.byMonthDay to be a non-empty array of integers (-31..-1 or 1..31)."
-            );
-        }
+        assertNonEmptyArray(
+            monthDays,
+            "options.byMonthDay",
+            "integers (-31..-1 or 1..31)"
+        );
         const unique = new Set<number>();
         for (let i = 0; i < monthDays.length; i++) {
             const md = monthDays[i];
-            if (
-                typeof md !== "number" ||
-                !Number.isInteger(md) ||
-                md === 0 ||
-                md < -31 ||
-                md > 31
-            ) {
+            assertNumber(md, `options.byMonthDay[${i}]`);
+            if (!Number.isInteger(md) || md === 0 || md < -31 || md > 31) {
                 throw new RangeError(
                     `Invalid options.byMonthDay[${i}] "${String(md)}". Expected an integer in -31..-1 or 1..31.`
                 );
@@ -322,20 +318,12 @@ export function createRecurrenceRule(
 
     let byMonth: readonly number[] | undefined;
     if (months !== undefined) {
-        if (!Array.isArray(months) || months.length === 0) {
-            throw new RangeError(
-                "Expected options.byMonth to be a non-empty array of months (1..12)."
-            );
-        }
+        assertNonEmptyArray(months, "options.byMonth", "months (1..12)");
         const unique = new Set<number>();
         for (let i = 0; i < months.length; i++) {
             const m = months[i];
-            if (
-                typeof m !== "number" ||
-                !Number.isInteger(m) ||
-                m < 1 ||
-                m > 12
-            ) {
+            assertNumber(m, `options.byMonth[${i}]`);
+            if (!Number.isInteger(m) || m < 1 || m > 12) {
                 throw new RangeError(
                     `Invalid options.byMonth[${i}] "${String(m)}". Expected an integer between 1 and 12.`
                 );
@@ -356,7 +344,8 @@ export function createRecurrenceRule(
         }
         const { weekday, nth } = selector;
         assertDayOfWeek(weekday, "options.nthWeekday.weekday");
-        if (typeof nth !== "number" || !VALID_NTH.has(nth)) {
+        assertNumber(nth, "options.nthWeekday.nth");
+        if (!VALID_NTH.has(nth)) {
             throw new RangeError(
                 "Expected options.nthWeekday.nth to be 1, 2, 3, 4, 5, or -1."
             );
@@ -424,7 +413,8 @@ export function createRecurrenceRule(
     assertDayOfWeek(weekStartsOn, "options.weekStartsOn");
 
     const rule: RecurrenceRule = Object.freeze({
-        dtstart,
+        // Snapshot as the base class so derived occurrences never mix classes.
+        dtstart: Temporal.ZonedDateTime.from(dtstart),
         frequency,
         interval,
         ...(count !== undefined ? { count } : {}),
@@ -439,30 +429,6 @@ export function createRecurrenceRule(
     });
     recurrenceRules.add(rule);
     return rule;
-}
-
-function resolveNthWeekdayInMonth(
-    year: number,
-    month: number,
-    selector: NthWeekdaySelector
-): Temporal.PlainDate | null {
-    const ym = Temporal.PlainYearMonth.from({ year, month });
-    if (selector.nth === -1) {
-        const last = Temporal.PlainDate.from({
-            year,
-            month,
-            day: ym.daysInMonth,
-        });
-        const diff = (last.dayOfWeek - selector.weekday + 7) % 7;
-        return last.subtract({ days: diff });
-    }
-    const first = Temporal.PlainDate.from({ year, month, day: 1 });
-    const offset = (selector.weekday - first.dayOfWeek + 7) % 7;
-    const day = 1 + offset + (selector.nth - 1) * 7;
-    if (day > ym.daysInMonth) {
-        return null;
-    }
-    return Temporal.PlainDate.from({ year, month, day });
 }
 
 function resolveMonthDays(
@@ -527,7 +493,12 @@ function resolveMonthCandidates(
     defaultDay: number
 ): Temporal.PlainDate[] {
     if (rule.nthWeekday !== undefined) {
-        const d = resolveNthWeekdayInMonth(year, month, rule.nthWeekday);
+        const d = nthWeekdayOfMonth(
+            year,
+            month,
+            rule.nthWeekday.weekday,
+            rule.nthWeekday.nth
+        );
         return d !== null ? [d] : [];
     }
     if (rule.byMonthDay !== undefined && rule.byWeekday !== undefined) {

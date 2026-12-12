@@ -20,7 +20,7 @@ Planned as 2.0.0. See the [v1 → v2 migration guide](https://stellar-time.hamad
 - `stellar-time/format`: Numeric fields and localized names follow the input's calendar, overriding locale `-u-ca-` extensions. Plain values format independently of the host time zone.
 - `stellar-time/calendar`: Zoned boundaries enclose the input and use the first or last instant of the civil period, even on discontinuous historical days (America/Goose_Bay). Fiscal helpers reject calendars without twelve months every year (Hebrew, Chinese, Dangi). Boundary helpers are typed as the base Temporal class.
 - `stellar-time/relative`, `stellar-time/interop`: Plain relative targets compare ISO coordinates regardless of calendar. `toUnixSeconds` keeps sub-millisecond precision. `fromUnixSeconds` rounds to the nearest nanosecond, ties away from zero; Date and millisecond outputs floor.
-- All modules: Explicit `null` option fields throw `TypeError` instead of selecting defaults. Arrays in place of options objects, sparse arrays and unsafe integer counts are rejected. Some error messages changed.
+- All modules: Explicit `null` option fields throw `TypeError` instead of selecting defaults. Arrays in place of options objects, sparse arrays and unsafe integer counts are rejected. Some error messages changed. Wrong-typed recurrence selectors and holiday `nth` values throw `TypeError` instead of `RangeError`. `addBusinessHours`/`subtractBusinessHours` reject ISO duration strings and `null` with `TypeError`. Recurrence rules snapshot `dtstart`/`until` as base Temporal classes.
 
 ### Added
 

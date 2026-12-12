@@ -4,6 +4,7 @@ import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertDayOfWeek,
     assertInstantOrZoned,
+    assertNumber,
     assertOptionsObject,
     assertPlainDate,
     assertString,
@@ -12,6 +13,7 @@ import {
     isPlainDate,
     isPlainTime,
 } from "./internal/validation.js";
+import { nthWeekdayOfMonth } from "./internal/dates.js";
 
 export type { DayOfWeek };
 
@@ -254,7 +256,8 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
         );
         assertDayOfWeek(candidate["weekday"], `holidays[${index}].weekday`);
         const nth = candidate["nth"];
-        if (typeof nth !== "number" || !VALID_NTH.has(nth)) {
+        assertNumber(nth, `holidays[${index}].nth`);
+        if (!VALID_NTH.has(nth)) {
             throw new RangeError(
                 `Expected holidays[${index}].nth to be 1, 2, 3, 4, 5, or -1.`
             );
@@ -470,27 +473,7 @@ function resolveRuleForYear(
         return applyObservance(raw, rule.observance ?? "none");
     }
     if (rule.kind === "nthWeekday") {
-        const ym = Temporal.PlainYearMonth.from({ year, month: rule.month });
-        if (rule.nth === -1) {
-            const lastDay = Temporal.PlainDate.from({
-                year,
-                month: rule.month,
-                day: ym.daysInMonth,
-            });
-            const diff = (lastDay.dayOfWeek - rule.weekday + 7) % 7;
-            return lastDay.subtract({ days: diff });
-        }
-        const firstDay = Temporal.PlainDate.from({
-            year,
-            month: rule.month,
-            day: 1,
-        });
-        const offset = (rule.weekday - firstDay.dayOfWeek + 7) % 7;
-        const day = 1 + offset + (rule.nth - 1) * 7;
-        if (day > ym.daysInMonth) {
-            return null;
-        }
-        return Temporal.PlainDate.from({ year, month: rule.month, day });
+        return nthWeekdayOfMonth(year, rule.month, rule.weekday, rule.nth);
     }
     const resolved = rule.resolve(year);
     if (resolved !== null && !isPlainDate(resolved)) {
@@ -793,7 +776,7 @@ export function addBusinessDays(
     }
     const cal = resolveCalendar(calendar);
     if (days === 0) {
-        return date;
+        return Temporal.PlainDate.from(date);
     }
     const step = days > 0 ? 1 : -1;
     let remaining = Math.abs(days);
@@ -948,7 +931,7 @@ export function eachBusinessDay(
         void,
         undefined
     > {
-        let cursor = start;
+        let cursor = Temporal.PlainDate.from(start);
         while (Temporal.PlainDate.compare(cursor, end) <= 0) {
             if (isBusinessDay(cursor, cal)) {
                 yield cursor;
@@ -962,6 +945,16 @@ export function eachBusinessDay(
 function durationToNanoseconds(
     duration: Temporal.Duration | Temporal.DurationLike
 ): bigint {
+    if (
+        !isDuration(duration) &&
+        (typeof duration !== "object" ||
+            duration === null ||
+            Array.isArray(duration))
+    ) {
+        throw new TypeError(
+            "Expected duration to be a Temporal.Duration or duration object."
+        );
+    }
     const dur = isDuration(duration)
         ? duration
         : Temporal.Duration.from(duration);
@@ -1093,26 +1086,35 @@ export function addBusinessHours(
     return moveWorkingTime(start, calendar, false, duration);
 }
 
+// Navigation mode for moveWorkingTime: find the nearest working instant instead
+// of consuming a duration. A symbol keeps caller-supplied `null` a TypeError.
+const NAVIGATE: unique symbol = Symbol("navigate");
+
 function moveWorkingTime(
     start: Temporal.Instant | Temporal.ZonedDateTime,
     calendar: BusinessCalendar | undefined,
     reverse: boolean,
-    duration: Temporal.Duration | Temporal.DurationLike | null
+    duration: Temporal.Duration | Temporal.DurationLike | typeof NAVIGATE
 ): Temporal.ZonedDateTime {
     assertInstantOrZoned(start, "start");
     const cal = resolveCalendar(calendar);
-    let remainingNs = duration === null ? 0n : durationToNanoseconds(duration);
+    let remainingNs =
+        duration === NAVIGATE ? 0n : durationToNanoseconds(duration);
     const calendarId =
         start instanceof Temporal.Instant ? "iso8601" : start.calendarId;
     const at = (ns: bigint) =>
         new Temporal.ZonedDateTime(ns, cal.workingHours.timeZone, calendarId);
     const ns = start.epochNanoseconds;
-    if (duration !== null && !remainingNs) return at(ns);
-    const from = reverse && duration === null ? ns + 1n : ns;
-    const limit = reverse ? -MAX_NS : duration === null ? MAX_NS + 1n : MAX_NS;
+    if (duration !== NAVIGATE && !remainingNs) return at(ns);
+    const from = reverse && duration === NAVIGATE ? ns + 1n : ns;
+    const limit = reverse
+        ? -MAX_NS
+        : duration === NAVIGATE
+          ? MAX_NS + 1n
+          : MAX_NS;
     if (remainingNs <= (reverse ? from - limit : limit - from)) {
         for (const [lo, hi] of workingSegments(from, limit, cal, true)) {
-            if (duration === null) return at(reverse ? hi - 1n : lo);
+            if (duration === NAVIGATE) return at(reverse ? hi - 1n : lo);
             if (remainingNs <= hi - lo)
                 return at(reverse ? hi - remainingNs : lo + remainingNs);
             remainingNs -= hi - lo;
@@ -1162,7 +1164,7 @@ export function nextWorkingTime(
     start: Temporal.Instant | Temporal.ZonedDateTime,
     calendar?: BusinessCalendar
 ): Temporal.ZonedDateTime {
-    return moveWorkingTime(start, calendar, false, null);
+    return moveWorkingTime(start, calendar, false, NAVIGATE);
 }
 
 /**
@@ -1182,7 +1184,7 @@ export function previousWorkingTime(
     start: Temporal.Instant | Temporal.ZonedDateTime,
     calendar?: BusinessCalendar
 ): Temporal.ZonedDateTime {
-    return moveWorkingTime(start, calendar, true, null);
+    return moveWorkingTime(start, calendar, true, NAVIGATE);
 }
 
 /**
