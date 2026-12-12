@@ -68,6 +68,31 @@ export interface RelativeTimeOptions {
     readonly unit?: RelativeTimeUnit;
 }
 
+type CalendarTarget = Exclude<RelativeTimeTarget, Temporal.Instant>;
+
+/**
+ * Required calendar reference and unit for {@link formatCalendarRelative}.
+ * Locale, style and numeric display default to `"en-US"`, `"long"` and `"auto"`.
+ *
+ * @typeParam T - The target's Temporal class.
+ * @example
+ * ```ts
+ * import { formatCalendarRelative, type CalendarRelativeOptions } from "stellar-time/relative";
+ *
+ * const now = Temporal.PlainDate.from("2024-02-01");
+ * const options: CalendarRelativeOptions<Temporal.PlainDate> = { now, unit: "month" };
+ * formatCalendarRelative(now.add({ days: 15 }), options); // "next month"
+ * ```
+ */
+export interface CalendarRelativeOptions<
+    T extends CalendarTarget = CalendarTarget,
+> extends Pick<RelativeTimeOptions, "locale" | "style" | "numeric"> {
+    /** Reference with the same class, calendar and, when zoned, time zone as the target. */
+    readonly now: T;
+    /** Calendar unit used for both rounding and display. */
+    readonly unit: "year" | "month" | "week" | "day";
+}
+
 /**
  * Formatting style for {@link formatDuration}.
  */
@@ -87,28 +112,22 @@ export interface DurationFormatOptions {
     readonly style?: DurationFormatStyle;
 }
 
-const SECONDS_PER_MINUTE = 60;
-const SECONDS_PER_HOUR = 3600;
-const SECONDS_PER_DAY = 86400;
-const SECONDS_PER_WEEK = 7 * SECONDS_PER_DAY;
-const SECONDS_PER_MONTH = 30 * SECONDS_PER_DAY;
-const SECONDS_PER_QUARTER = 91 * SECONDS_PER_DAY;
-const SECONDS_PER_YEAR = 365 * SECONDS_PER_DAY;
-
-const UNIT_DIVISORS: Record<RelativeTimeUnit, number> = {
-    second: 1,
-    minute: SECONDS_PER_MINUTE,
-    hour: SECONDS_PER_HOUR,
-    day: SECONDS_PER_DAY,
-    week: SECONDS_PER_WEEK,
-    month: SECONDS_PER_MONTH,
-    quarter: SECONDS_PER_QUARTER,
-    year: SECONDS_PER_YEAR,
+const NS_PER_SECOND = 1_000_000_000n;
+const NS_PER_DAY = 86400n * NS_PER_SECOND;
+const UNIT_NS: Record<RelativeTimeUnit, bigint> = {
+    second: NS_PER_SECOND,
+    minute: 60n * NS_PER_SECOND,
+    hour: 3600n * NS_PER_SECOND,
+    day: NS_PER_DAY,
+    week: 7n * NS_PER_DAY,
+    month: 30n * NS_PER_DAY,
+    quarter: 91n * NS_PER_DAY,
+    year: 365n * NS_PER_DAY,
 };
 
 const VALID_RELATIVE_STYLES = new Set<string>(["long", "short", "narrow"]);
 const VALID_RELATIVE_NUMERIC = new Set<string>(["always", "auto"]);
-const VALID_RELATIVE_UNITS = new Set<string>(Object.keys(UNIT_DIVISORS));
+const VALID_RELATIVE_UNITS = new Set<string>(Object.keys(UNIT_NS));
 const VALID_DURATION_STYLES = new Set<string>([
     "long",
     "short",
@@ -147,7 +166,50 @@ const DURATION_UNITS = [
 
 type DurationUnit = (typeof DURATION_UNITS)[number];
 
-const NANOSECONDS_PER_SECOND_BIGINT = 1_000_000_000n;
+function createClockFormatter(locale: string) {
+    const hours = new Intl.NumberFormat(locale, { useGrouping: false });
+    const twoDigit = new Intl.NumberFormat(locale, {
+        minimumIntegerDigits: 2,
+        useGrouping: false,
+    });
+    const decimal = hours
+        .formatToParts(1.5)
+        .find((part) => part.type === "decimal")!.value;
+    const separator =
+        new Intl.DateTimeFormat(locale, {
+            timeZone: "UTC",
+            hourCycle: "h23",
+            hour: "numeric",
+            minute: "numeric",
+        })
+            .formatToParts(0)
+            .find((part) => part.type === "literal")?.value ?? ":";
+
+    return (duration: Temporal.Duration, signed: boolean): string => {
+        const subNs =
+            BigInt(Math.abs(duration.milliseconds)) * 1_000_000n +
+            BigInt(Math.abs(duration.microseconds)) * 1_000n +
+            BigInt(Math.abs(duration.nanoseconds));
+        const seconds =
+            BigInt(Math.abs(duration.seconds)) + subNs / NS_PER_SECOND;
+        const remainder = subNs % NS_PER_SECOND;
+        const fraction =
+            remainder === 0n
+                ? ""
+                : decimal +
+                  remainder
+                      .toString()
+                      .padStart(9, "0")
+                      .replace(/0+$/, "")
+                      .replace(/\d/g, (digit) => hours.format(Number(digit)));
+        const sign = !signed && duration.sign < 0 ? -1 : 1;
+        return [
+            hours.format(sign * Math.abs(duration.hours)),
+            twoDigit.format(Math.abs(duration.minutes)),
+            twoDigit.format(seconds) + fraction,
+        ].join(separator);
+    };
+}
 
 function createFallbackDurationFormatter(
     locale: string,
@@ -172,17 +234,8 @@ function createFallbackDurationFormatter(
         return nf.format(value);
     };
 
-    const twoDigit =
-        style === "digital"
-            ? new Intl.NumberFormat(locale, {
-                  minimumIntegerDigits: 2,
-                  useGrouping: false,
-              })
-            : null;
-    const hoursFormat =
-        style === "digital"
-            ? new Intl.NumberFormat(locale, { useGrouping: false })
-            : null;
+    const clock =
+        style === "digital" ? createClockFormatter(locale) : undefined;
 
     return {
         format(duration: Temporal.Duration): string {
@@ -197,25 +250,8 @@ function createFallbackDurationFormatter(
                     signed = true;
                 }
             }
-            if (style === "digital") {
-                const totalSubNs =
-                    BigInt(Math.abs(duration.milliseconds)) * 1_000_000n +
-                    BigInt(Math.abs(duration.microseconds)) * 1_000n +
-                    BigInt(Math.abs(duration.nanoseconds));
-                const carrySec = totalSubNs / NANOSECONDS_PER_SECOND_BIGINT;
-                const remNs = totalSubNs % NANOSECONDS_PER_SECOND_BIGINT;
-                const totalSeconds =
-                    BigInt(Math.abs(duration.seconds)) + carrySec;
-
-                const h = hoursFormat!.format(Math.abs(duration.hours));
-                const m = twoDigit!.format(Math.abs(duration.minutes));
-                const s = twoDigit!.format(totalSeconds);
-                const frac =
-                    remNs > 0n
-                        ? `.${remNs.toString().padStart(9, "0").replace(/0+$/, "")}`
-                        : "";
-                const prefix = !signed && duration.sign < 0 ? "-" : "";
-                parts.push(`${prefix}${h}:${m}:${s}${frac}`);
+            if (clock) {
+                parts.push(clock(duration, signed));
                 return listFormat.format(parts);
             }
             return parts.length === 0
@@ -225,10 +261,10 @@ function createFallbackDurationFormatter(
     };
 }
 
-function computeDeltaSeconds(
+function computeDeltaNanoseconds(
     target: RelativeTimeTarget,
     now: RelativeTimeTarget | undefined
-): { readonly seconds: number; readonly isDateOnly: boolean } {
+): bigint {
     if (isInstant(target) || isZonedDateTime(target)) {
         let ref: Temporal.Instant | Temporal.ZonedDateTime;
         if (now === undefined) {
@@ -240,11 +276,7 @@ function computeDeltaSeconds(
                 "Expected options.now to be a Temporal.Instant or Temporal.ZonedDateTime when target is an Instant or ZonedDateTime."
             );
         }
-        return {
-            seconds:
-                Number(target.epochNanoseconds - ref.epochNanoseconds) / 1e9,
-            isDateOnly: false,
-        };
+        return target.epochNanoseconds - ref.epochNanoseconds;
     }
 
     if (isPlainDate(target)) {
@@ -258,8 +290,10 @@ function computeDeltaSeconds(
                 "Expected options.now to be a Temporal.PlainDate when target is a Temporal.PlainDate."
             );
         }
-        const days = ref.until(target, { largestUnit: "day" }).days;
-        return { seconds: days * SECONDS_PER_DAY, isDateOnly: true };
+        const days = ref
+            .withCalendar("iso8601")
+            .until(target.withCalendar("iso8601")).days;
+        return BigInt(days) * NS_PER_DAY;
     }
 
     if (isPlainDateTime(target)) {
@@ -273,13 +307,15 @@ function computeDeltaSeconds(
                 "Expected options.now to be a Temporal.PlainDateTime when target is a Temporal.PlainDateTime."
             );
         }
-        const diff = ref.until(target, { largestUnit: "second" });
-        const seconds =
-            diff.seconds +
-            diff.milliseconds / 1e3 +
-            diff.microseconds / 1e6 +
-            diff.nanoseconds / 1e9;
-        return { seconds, isDateOnly: false };
+        const diff = ref
+            .withCalendar("iso8601")
+            .until(target.withCalendar("iso8601"), { largestUnit: "second" });
+        return (
+            BigInt(diff.seconds) * NS_PER_SECOND +
+            BigInt(diff.milliseconds) * 1_000_000n +
+            BigInt(diff.microseconds) * 1_000n +
+            BigInt(diff.nanoseconds)
+        );
     }
 
     throw new TypeError(
@@ -287,36 +323,35 @@ function computeDeltaSeconds(
     );
 }
 
-function selectAutoUnit(
-    seconds: number,
-    isDateOnly: boolean
-): RelativeTimeUnit {
-    const abs = Math.abs(seconds);
+function selectAutoUnit(abs: bigint, isDateOnly: boolean): RelativeTimeUnit {
     if (!isDateOnly) {
-        if (abs < SECONDS_PER_MINUTE) {
+        if (abs < UNIT_NS.minute) {
             return "second";
         }
-        if (abs < SECONDS_PER_HOUR) {
+        if (abs < UNIT_NS.hour) {
             return "minute";
         }
-        if (abs < SECONDS_PER_DAY) {
+        if (abs < UNIT_NS.day) {
             return "hour";
         }
     }
-    if (abs < SECONDS_PER_WEEK) {
+    if (abs < UNIT_NS.week) {
         return "day";
     }
-    if (abs < SECONDS_PER_MONTH) {
+    if (abs < UNIT_NS.month) {
         return "week";
     }
-    if (abs < SECONDS_PER_YEAR) {
+    if (abs < UNIT_NS.year) {
         return "month";
     }
     return "year";
 }
 
-function roundSymmetric(n: number): number {
-    return n === 0 ? 0 : Math.sign(n) * Math.round(Math.abs(n));
+function roundSymmetric(ns: bigint, unit: RelativeTimeUnit): number {
+    const divisor = UNIT_NS[unit];
+    const half = divisor / 2n;
+    // BigInt division truncates toward zero. Even the full Instant span fits in safe integer seconds.
+    return Number((ns + (ns < 0n ? -half : half)) / divisor);
 }
 
 const AUTO_UNIT_ROLLOVER: Partial<
@@ -333,31 +368,129 @@ const AUTO_UNIT_ROLLOVER: Partial<
 };
 
 function selectAutoUnitAndValue(
-    seconds: number,
+    ns: bigint,
     isDateOnly: boolean
 ): { readonly unit: RelativeTimeUnit; readonly value: number } {
-    let unit = selectAutoUnit(seconds, isDateOnly);
-    let value = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
+    let unit = selectAutoUnit(ns < 0n ? -ns : ns, isDateOnly);
+    let value = roundSymmetric(ns, unit);
 
     let rule = AUTO_UNIT_ROLLOVER[unit];
     while (rule !== undefined && Math.abs(value) >= rule.threshold) {
         unit = rule.next;
-        value = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
+        value = roundSymmetric(ns, unit);
         rule = AUTO_UNIT_ROLLOVER[unit];
     }
 
-    return { unit, value: value === 0 ? 0 : value };
+    return { unit, value };
+}
+
+function getRelativeFormatter({
+    locale = "en-US",
+    style = "long",
+    numeric = "auto",
+}: RelativeTimeOptions): Intl.RelativeTimeFormat {
+    assertString(locale, "options.locale");
+    assertString(style, "options.style");
+    if (!VALID_RELATIVE_STYLES.has(style)) {
+        throw new RangeError(
+            `Invalid style "${String(style)}". Expected "long", "short", or "narrow".`
+        );
+    }
+    assertString(numeric, "options.numeric");
+    if (!VALID_RELATIVE_NUMERIC.has(numeric)) {
+        throw new RangeError(
+            `Invalid numeric option "${String(numeric)}". Expected "always" or "auto".`
+        );
+    }
+    return getOrCreateCached(
+        relativeFormatCache,
+        `${locale}|${style}|${numeric}`,
+        () => new Intl.RelativeTimeFormat(locale, { style, numeric })
+    );
+}
+
+/**
+ * Formats a calendar difference from `options.now` to `target`. Temporal rounds
+ * to the nearest whole requested unit, with ties away from zero (`halfExpand`).
+ * Unlike {@link formatRelative}, this uses actual calendar months and years
+ * and accounts for offset changes during local days.
+ *
+ * @typeParam T - The target's Temporal class.
+ * @param target - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
+ * @param options - Matching reference, calendar unit and optional display settings.
+ * @returns A localized relative phrase in the requested unit.
+ * @throws {TypeError} For missing or malformed options, unsupported or mismatched
+ * Temporal classes, or non-string unit, locale, style or numeric settings.
+ * @throws {RangeError} For mismatched calendars or time zones, invalid unit or
+ * display settings, or a difference outside Temporal's supported range.
+ * @example
+ * ```ts
+ * import { formatCalendarRelative } from "stellar-time/relative";
+ *
+ * const now = Temporal.ZonedDateTime.from("2024-03-10T00:00[America/New_York]");
+ * const target = now.add({ minutes: 690 }); // Half of a 23-hour day.
+ * formatCalendarRelative(target, { now, unit: "day" }); // "tomorrow"
+ * ```
+ */
+export function formatCalendarRelative<T extends CalendarTarget>(
+    target: T,
+    options: CalendarRelativeOptions<NoInfer<T>>
+): string {
+    assertOptionsObject(options);
+    if (options === undefined) {
+        throw new TypeError("Expected options with now and unit.");
+    }
+    const { now, unit } = options;
+    assertString(unit, "options.unit");
+    if (
+        unit !== "year" &&
+        unit !== "month" &&
+        unit !== "week" &&
+        unit !== "day"
+    ) {
+        throw new RangeError(
+            'Expected options.unit to be "year", "month", "week" or "day".'
+        );
+    }
+    const rounding = {
+        largestUnit: unit,
+        smallestUnit: unit,
+        roundingMode: "halfExpand",
+    } as const;
+    let difference: Temporal.Duration;
+    if (isPlainDate(now) && isPlainDate(target)) {
+        difference = now.until(target, rounding);
+    } else if (isPlainDateTime(now) && isPlainDateTime(target)) {
+        difference = now.until(target, rounding);
+    } else if (isZonedDateTime(now) && isZonedDateTime(target)) {
+        if (now.timeZoneId !== target.timeZoneId) {
+            throw new RangeError(
+                "Expected target and options.now to have the same time zone."
+            );
+        }
+        difference = now.until(target, rounding);
+    } else {
+        throw new TypeError(
+            "Expected target and options.now to be matching Temporal.PlainDate, PlainDateTime or ZonedDateTime values."
+        );
+    }
+    return getRelativeFormatter(options).format(difference[`${unit}s`], unit);
 }
 
 /**
  * Formats the relative time between `target` and `now` using
  * `Intl.RelativeTimeFormat` with automatic unit selection and injectable `now`
- * for deterministic output.
+ * for deterministic output. Instants and zoned values compare elapsed time;
+ * plain values compare ISO dates or wall times regardless of calendar.
+ * Rounds to nearest, ties away from zero. Days are 24 hours; months, quarters
+ * and years are fixed at 30, 91 and 365 days respectively. Use
+ * {@link formatCalendarRelative} for calendar units of variable length.
  *
  * @param target - Target `Instant`, `ZonedDateTime`, `PlainDate`, or `PlainDateTime`.
  * @param options - Optional `now`, `locale` (default `"en-US"`), `style` (default `"long"`), `numeric` (default `"auto"`), and explicit `unit`.
  * @returns The localized relative time string (e.g., `"in 3 hours"`, `"2 days ago"`, `"yesterday"`).
- * @throws {TypeError} If `target` or `options.now` has an invalid or incompatible type, or `locale` is not a string.
+ * @throws {TypeError} For invalid options objects, incompatible target/reference
+ * types, or non-string locale, style, numeric or unit options.
  * @throws {RangeError} If `style`, `numeric`, `unit`, or `locale` is invalid.
  * @example
  * ```ts
@@ -373,49 +506,22 @@ export function formatRelative(
     options?: RelativeTimeOptions
 ): string {
     assertOptionsObject(options);
-    const { seconds, isDateOnly } = computeDeltaSeconds(target, options?.now);
+    const formatter = getRelativeFormatter(options ?? {});
+    const { unit: explicitUnit, now } = options ?? {};
 
-    const locale = options?.locale ?? "en-US";
-    assertString(locale, "options.locale");
-    const style = options?.style ?? "long";
-    assertString(style, "options.style");
-    if (!VALID_RELATIVE_STYLES.has(style)) {
-        throw new RangeError(
-            `Invalid style "${String(style)}". Expected "long", "short", or "narrow".`
-        );
-    }
-    const numeric = options?.numeric ?? "auto";
-    assertString(numeric, "options.numeric");
-    if (!VALID_RELATIVE_NUMERIC.has(numeric)) {
-        throw new RangeError(
-            `Invalid numeric option "${String(numeric)}". Expected "always" or "auto".`
-        );
-    }
-
-    let unit: RelativeTimeUnit;
-    let value: number;
-    if (options?.unit !== undefined) {
-        assertString(options.unit, "options.unit");
-        if (!VALID_RELATIVE_UNITS.has(options.unit)) {
+    if (explicitUnit !== undefined) {
+        assertString(explicitUnit, "options.unit");
+        if (!VALID_RELATIVE_UNITS.has(explicitUnit)) {
             throw new RangeError(
-                `Invalid unit "${String(options.unit)}". Expected one of: year, quarter, month, week, day, hour, minute, second.`
+                `Invalid unit "${explicitUnit}". Expected one of: year, quarter, month, week, day, hour, minute, second.`
             );
         }
-        unit = options.unit;
-        const rawValue = roundSymmetric(seconds / UNIT_DIVISORS[unit]);
-        value = rawValue === 0 ? 0 : rawValue;
-    } else {
-        const selected = selectAutoUnitAndValue(seconds, isDateOnly);
-        unit = selected.unit;
-        value = selected.value;
     }
-
-    const cacheKey = `${locale}|${style}|${numeric}`;
-    const formatter = getOrCreateCached(
-        relativeFormatCache,
-        cacheKey,
-        () => new Intl.RelativeTimeFormat(locale, { style, numeric })
-    );
+    const ns = computeDeltaNanoseconds(target, now);
+    const { unit, value } =
+        explicitUnit === undefined
+            ? selectAutoUnitAndValue(ns, isPlainDate(target))
+            : { unit: explicitUnit, value: roundSymmetric(ns, explicitUnit) };
 
     return formatter.format(value, unit);
 }
@@ -424,12 +530,13 @@ export function formatRelative(
  * Formats a `Temporal.Duration` into a localized human-readable string using
  * `Intl.DurationFormat`, with a zero-dependency `Intl.NumberFormat` /
  * `Intl.ListFormat` fallback on runtimes where `Intl.DurationFormat` is unavailable
- * (such as Node 22).
+ * (such as Node 22). Digital fallback uses localized digits, signs, decimals
+ * and clock separators; exact punctuation depends on host locale data.
  *
  * @param duration - A `Temporal.Duration` instance.
  * @param options - Optional `locale` (default `"en-US"`) and `style` (`"long" | "short" | "narrow" | "digital"`, default `"long"`).
  * @returns The localized duration string (e.g., `"2 hours, 30 minutes"`).
- * @throws {TypeError} If `duration` is not a `Temporal.Duration` or `locale` is not a string.
+ * @throws {TypeError} For invalid durations, invalid options objects or non-string locale or style.
  * @throws {RangeError} If `style` or `locale` is invalid.
  * @example
  * ```ts
@@ -448,9 +555,8 @@ export function formatDuration(
     assertDuration(duration, "duration");
     assertOptionsObject(options);
 
-    const locale = options?.locale ?? "en-US";
+    const { locale = "en-US", style = "long" } = options ?? {};
     assertString(locale, "options.locale");
-    const style = options?.style ?? "long";
     assertString(style, "options.style");
     if (!VALID_DURATION_STYLES.has(style)) {
         throw new RangeError(
