@@ -175,12 +175,14 @@ Measured with Bun's minifier, one function from the root costs about 0.4–0.5 k
 
 ## Runtime & TypeScript Support
 
-| Environment                                                    | Stage 4 `Temporal` | Setup                                   |
-| -------------------------------------------------------------- | ------------------ | --------------------------------------- |
-| **Node.js >= 26**, **Bun >= 1.4**, **Deno >= 2.7**             | Native (0 kB)      | Works out of the box                    |
-| **Chrome/Edge >= 144**, **Firefox >= 139**, **Safari >= 27.3** | Native (0 kB)      | Works out of the box                    |
-| **Cloudflare Workers** (`compatibility_date >= 2026-12-01`)    | Native (0 kB)      | Works out of the box                    |
-| **Node.js 22 / 24 LTS**, **Safari <= 27.2**, **Hermes**        | Polyfill           | Preload `temporal-polyfill/global` once |
+| Environment                                                 | Stage 4 `Temporal` | Setup                                   |
+| ----------------------------------------------------------- | ------------------ | --------------------------------------- |
+| **Node.js >= 26**, **Bun >= 1.4**, **Deno >= 2.7**          | Native (0 kB)      | Works out of the box                    |
+| **Chrome/Edge >= 144**, **Firefox >= 139**                  | Native (0 kB)      | Works out of the box                    |
+| **Cloudflare Workers** (`compatibility_date >= 2026-12-01`) | Native (0 kB)      | Works out of the box                    |
+| **Node.js 22 / 24 LTS**, **Safari <= 27.2**, **Hermes**     | Polyfill           | Preload `temporal-polyfill/global` once |
+
+Safari 27.3, currently in beta, adds native `Temporal`; until it ships, load the polyfill for Safari users.
 
 For runtimes without native Stage 4 `Temporal`, install [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) `v1.x` as an application dependency and load it once, before any `stellar-time` call:
 
