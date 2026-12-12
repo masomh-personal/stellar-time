@@ -235,3 +235,18 @@ Lighthouse 13.8.0 CLI, default mobile emulation and throttling, Chromium 1255 he
 The phase 0 contrast failures are gone. On content pages the LCP element is body text; its simulated time comes from three render-blocking stylesheets (Starlight base plus theme, 20.7 kB gzip for the largest), estimated at 400 ms. That is a local, uncached measurement; it stays above the 2.5 s "good" threshold under simulated slow 4G and is left as a known limitation rather than splitting Starlight's CSS.
 
 A Playwright sweep (playwright-core 1.66 in a scratch directory, not a project dependency) loaded home, getting started, migration, business example, benchmarks and an API page at 360, 390, 768, 1,000, 1,440 and 1,920 px in dark and light schemes with reduced motion. It found one page-level horizontal overflow (the migration guide's API table at 1,000 px, replaced with a list) and, after the fix, no overflow, exactly one `h1` per page, a visible focus indicator on the first four tab stops at 390 and 1,440 px, and no console errors.
+
+## Phase 14 audit and final verification
+
+Two read-only reviews, every finding reproduced before fixing. Interval, calendar and timezone: no behavior bugs in about 257k randomized and reference comparisons; two stale doc statements fixed. Business, recurrence, cron, parse, format, relative, interop, compare and internals: cron matched a brute-force reference on 432 zone/expression/policy combinations, recurrence matched forward expansion on 3,975 randomized queries and RFC 5545 examples, and working time matched minute sampling on 48 transition cases. Three verified contract issues, all fixed with tests: a `null` duration silently switched `addBusinessHours`/`subtractBusinessHours` into navigation; wrong-typed recurrence selectors and holiday `nth` threw `RangeError` instead of `TypeError`; and a caller's Temporal subclass could leak into results (first occurrence, `addBusinessDays(d, 0)`, first `eachBusinessDay`). Duplicate nth-weekday resolution and bracket validation moved to `src/internal/` (the package now has 88 files).
+
+Verified locally at the final commit:
+
+- `env bun run check`: format, lint, typecheck, build, 277 tests, native and forced-polyfill smoke, emitted and consumer bundle budgets, 145 documentation snippets with 120 asserted results, complete README export tables, Markdown links.
+- `node scripts/verify-package.mjs`: 88 packed files; Node 22/24/26, Bun, TypeScript 6/7 with NodeNext and Bundler.
+- `env bun scripts/coverage.mjs --min=99`: statements 99.65%, branches 99.05%, functions 99.68%, lines 99.77%.
+- `env bun run verify:business` (native and polyfill); `node scripts/bench.mjs`: all 40 cases pass their correctness checks.
+- `env bun audit` (root): no vulnerabilities. `npx --yes publint`: all good. docs-site: 5 moderate advisories in build-time tooling (see `docs/todo.md`).
+- docs-site `astro check` (0 errors), `env bun run docs:build` (193 pages; links, fragments, titles, descriptions, canonical URLs, sitemap), Lighthouse and the viewport sweep in phase 12.
+
+CI-only until pushed: the `ci.yml` jobs mirror the local commands above. `extended.yml` (weekly bench and Lighthouse) and `post-release.yml` have not run on GitHub yet; `verify-package.mjs --published` was exercised locally against 1.0.1 for registry integrity, signatures and provenance. Post-release only: the published 2.0.0 tarball, its provenance, and the deployed site routes.

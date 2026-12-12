@@ -11,7 +11,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phase 14 independent audit, then release prep; after an approved release and deploy, re-verify the production site and npm package (added 2026-12-12)
+- [ ] [P1] v2 release prep (plan §20): bump to 2.0.0, CHANGELOG `[Unreleased]` → `[2.0.0] - date`, roadmap, release summary, PR; then (with approval) merge, tag, publish, deploy, and watch `post-release.yml` (added 2026-12-12)
 - [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
@@ -26,6 +26,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] v2 phase 14: independent audit (3 verified contract issues fixed with tests, duplicate helpers moved to `src/internal/`) and full local verification recorded in [baseline](v2-baseline.md#phase-14-audit-and-final-verification) (done 2026-12-12)
 
 - [x] [P1] v2 phase 13: CI coverage gate (`coverage.mjs --min=99`) and `verify:business`; weekly `extended.yml` (bench on Node/Bun, Lighthouse a11y/BP/SEO = 100 via `docs-site/scripts/lighthouse.mjs`); `post-release.yml` (registry integrity, signatures, SLSA provenance via `verify-package.mjs --published=<v>`, consumer matrix, deployed docs routes); actionlint clean. Post-release and extended workflows are untested until they first run on GitHub (done 2026-12-12)
 
