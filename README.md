@@ -24,9 +24,9 @@
 
 - **Zero wrapper classes** — Operates directly on native `Temporal.*` values (`PlainDate`, `ZonedDateTime`, `Instant`, `Duration`). No lock-in, no `.toTemporal()` ceremony.
 - **Zero runtime dependencies & 100% synchronous** — `"dependencies": {}`, `"peerDependencies": {}`, zero top-level `await`, and zero bundled polyfill weight.
-- **12 tree-shakeable subpath exports** — `"sideEffects": false` with strict per-subpath gzip budgets. Import only what you use (`stellar-time/format`, `stellar-time/cron`, etc.).
+- **12 tree-shakeable subpath exports** — `"sideEffects": false` with gzip budgets enforced in CI. Import only what you use (`stellar-time/format`, `stellar-time/cron`, etc.).
 - **Built for real production & enterprise edge cases** — DST-safe 23h/25h days, wall-time ambiguity classification, interval free-busy set math, business-hour SLAs, fiscal calendars, RFC 5545 `RRULE`, and DST-safe cron schedules.
-- **Strict boundary validation** — Rejects invalid inputs, `NaN` dates, invalid IANA zones, and impossible dates like `2026-02-30` with actionable `TypeError` / `RangeError` messages.
+- **Strict boundary validation** — Rejects invalid inputs, `NaN` dates, invalid IANA zones, and impossible dates like `2026-02-30` with actionable `TypeError` (wrong type) / `RangeError` (invalid value) messages. `assertTemporalSupport()` throws an `Error` when `Temporal` is missing.
 
 ---
 
@@ -144,7 +144,17 @@ nextCronRun(
 
 ## Subpath Modules
 
-Every module is available as a dedicated tree-shakeable subpath and re-exported from the root entry `stellar-time`.
+Every module is available as a dedicated tree-shakeable subpath and re-exported from the root entry `stellar-time`. Bundlers keep only what you import, so both forms produce the same code:
+
+```ts
+import { isLeapYear } from "stellar-time";
+import { isWeekend } from "stellar-time/calendar";
+
+isLeapYear(2028); // true
+isWeekend(Temporal.PlainDate.from("2026-06-13")); // true
+```
+
+Measured with Bun's minifier, one function from the root costs about 0.4–0.5 kB gzip, a whole subpath 0.5–5.2 kB, and the entire root namespace about 22.8 kB. See the [bundle measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#phase-10-consumer-bundles).
 
 | Subpath                   | Exports                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -172,10 +182,14 @@ Every module is available as a dedicated tree-shakeable subpath and re-exported 
 | **Cloudflare Workers** (`compatibility_date >= 2026-12-01`)    | Native (0 kB)      | Works out of the box                    |
 | **Node.js 22 / 24 LTS**, **Safari <= 27.2**, **Hermes**        | Polyfill           | Preload `temporal-polyfill/global` once |
 
-For runtimes without native Stage 4 `Temporal`, preload [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) (`v1.x`) once at startup:
+For runtimes without native Stage 4 `Temporal`, install [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) `v1.x` as an application dependency and load it once, before any `stellar-time` call:
+
+```bash
+npm install temporal-polyfill@1
+```
 
 ```ts
-// Browser / SSR entry:
+// Browser / SSR entry. The global entry leaves native Temporal in place.
 import "temporal-polyfill/global";
 ```
 
@@ -184,9 +198,11 @@ import "temporal-polyfill/global";
 node --import temporal-polyfill/global ./app.mjs
 ```
 
+To load the polyfill only where needed, or to fail fast with a clear message, see the [setup guide](https://stellar-time.hamadeh.dev/guides/compatibility-and-setup/) and `assertTemporalSupport` in `stellar-time/probe`.
+
 ### TypeScript
 
-`stellar-time` exposes native `Temporal.*` types directly in its `.d.ts` files. Requires **TypeScript 6+** with `ESNext.Temporal` (or `ESNext`) in `tsconfig.json`:
+`stellar-time` exposes native `Temporal.*` types directly in its `.d.ts` files. Requires **TypeScript 6 or 7** (both are tested with `NodeNext` and `Bundler` resolution) with `ESNext.Temporal` (or `ESNext`) in `tsconfig.json`. TypeScript 5 is not supported:
 
 ```json
 {
@@ -195,6 +211,12 @@ node --import temporal-polyfill/global ./app.mjs
     }
 }
 ```
+
+---
+
+## Upgrading from v1
+
+v2 keeps every v1 export and import path. It corrects results around DST transitions, calendar month ends, cron day matching and YEARLY recurrence, and rejects ambiguous parse patterns and explicit `null` options. Read the [migration guide](https://github.com/masomh-personal/stellar-time/blob/main/docs/migration-v2.md) before upgrading.
 
 ---
 

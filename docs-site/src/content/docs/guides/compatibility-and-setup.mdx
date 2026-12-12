@@ -143,4 +143,4 @@ const ny = inTimeZone(Temporal.Now.instant(), "America/New_York");
 - **What about `Intl.DurationFormat` on Node 22?**
   `stellar-time/relative`'s `formatDuration()` includes a zero-dependency `Intl.NumberFormat` + `Intl.ListFormat` fallback so it works cleanly even on Node 22 where `Intl.DurationFormat` is absent.
 - **TypeScript says `Cannot find namespace 'Temporal'`:**
-  Add `"ESNext.Temporal"` (or `"ESNext"`) to `compilerOptions.lib` in `tsconfig.json` on TypeScript 6+. If you are still on TypeScript 5.x, install `temporal-polyfill` as a dev dependency and include `"temporal-polyfill/global"` in your `tsconfig.json` types/files.
+  Add `"ESNext.Temporal"` (or `"ESNext"`) to `compilerOptions.lib` in `tsconfig.json`. `stellar-time` requires TypeScript 6 or 7, which provide those declarations; TypeScript 5 is not supported.
