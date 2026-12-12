@@ -20,11 +20,11 @@ if (id === "api") {
     description = `${title} — ${summary || "TypeScript API reference for stellar-time."}`;
 }
 
-for (const item of head) {
-    if (item.tag !== "meta") continue;
-    if (home && item.attrs.property === "og:type") item.attrs.content = "website";
-    if (description && (item.attrs.name === "description" || item.attrs.property === "og:description")) {
-        item.attrs.content = description;
+for (const { tag, attrs } of head) {
+    if (tag !== "meta" || !attrs) continue;
+    if (home && attrs.property === "og:type") attrs.content = "website";
+    if (description && (attrs.name === "description" || attrs.property === "og:description")) {
+        attrs.content = description;
     }
 }
 const schema = {
