@@ -100,3 +100,40 @@ env bun scripts/bench.mjs
 Six subpaths exceeded v1 gzip budgets after the v2 fixes. Minified gzip (comments stripped) isolates code growth from TSDoc: calendar 1,766→2,143 B, parse 2,052→2,654 B (strict interchange parsers, precision tokens), relative 2,011→2,315 B (calendar-aware formatting), business 3,730→4,656 B (working-time navigation and segments), recurrence 4,571→5,015 B, cron 2,999→3,292 B; interval shrank 3,487→3,014 B. No avoidable duplication found (only a few shared nanosecond constants). Budgets reset to measured emitted size + ~10%, rounded up to 128 B.
 
 Phase 8 ISO week dates then pushed format past 3,072 B (emitted 3,201 B). Minified gzip (Bun, per-module) grew 1,472→1,621 B for `formatIsoWeekDate`; the budget reset to 3,584 B by the same rule. Same phase, same measure: calendar 1,928→2,154 B (`localeWeekSettings`), parse 2,483→2,640 B (`parseIsoWeekDate`), interval 2,906→2,921 B (`eachInterval`); all stay within budget.
+
+## Phase 7 benchmark rerun
+
+Same host, Node 26.15.0 and Bun 1.4.5, native Temporal. The current `scripts/bench.mjs` ran against v1.0.1 (`93cd72a`, built in a detached worktree) and the integrated v2 `dist/`. Every case's correctness check passed on both builds. Values are p50 µs per operation, the lower of two full runs per build and runtime.
+
+```sh
+git worktree add --detach ../st-v1 93cd72a && ln -s "$PWD/node_modules" ../st-v1/
+(cd ../st-v1 && npm run build) && mkdir -p ../st-v1/scripts
+cp scripts/bench.mjs scripts/force-polyfill.mjs ../st-v1/scripts/
+for rt in node "env bun"; do $rt ../st-v1/scripts/bench.mjs --json; $rt scripts/bench.mjs --json; done
+```
+
+| Case                                     | Node v1 | Node v2 | Bun v1 | Bun v2 |
+| ---------------------------------------- | ------: | ------: | -----: | -----: |
+| nextCronRun, dense, transition day       |  19,432 |    4.45 | 11,837 |   3.29 |
+| nextCronRun, dense, ordinary day         |    5.15 |    4.62 |   3.15 |   3.25 |
+| previousOccurrence, sparse, dtstart 1900 |  51,140 |     127 |  7,071 |  35.26 |
+| previousOccurrence, sparse, dtstart 2025 |     566 |     125 |  86.22 |  34.00 |
+| merge, 1,000 unsorted slots              |   5,443 |     280 |    961 |    179 |
+| gaps, 1,000 slots with bounds            |   6,023 |     534 |  1,015 |    220 |
+| businessHoursBetween, 30 days across DST |   78.19 |   42.86 |  36.54 |  38.53 |
+| occurrences, 100 monthly third Tuesdays  |     372 |     248 |    131 |  78.47 |
+| nextOccurrence, 50 years                 |   12.52 |    9.76 |   5.57 |   3.95 |
+| splitBy, 23 h DST day into 1 h parts     |   11.34 |   12.20 |   1.86 |   2.80 |
+| startOfWeek, ZonedDateTime               |    1.29 |    2.83 |  0.729 |   1.53 |
+| isDST, UTC                               |   0.220 |   0.064 |  0.122 |  0.019 |
+| isDST, New York                          |    5.27 |    5.68 |   4.13 |   4.32 |
+| formatRelative, auto unit                |   0.649 |   0.626 |  0.489 |  0.593 |
+
+The two pathological lookups the plan named are fixed: the dense cron transition-day case and the 1900 sparse previous recurrence now cost about the same as their ordinary counterparts. All other cases are within run-to-run noise (about ±10%) or faster.
+
+Explained regressions:
+
+- `splitBy`/`eachInterval` first measured 55.5 µs on Node and 10.3 µs on Bun, because each part rebuilt three `ZonedDateTime`s from bigint coordinates. Partitions now reuse the start value and the cut produced by the step addition, and `test/perf.test.ts` guards the reuse and lazy early stop. What remains is the shared span/materialize path that makes the v2 anchoring and bounds rules work.
+- Zoned `startOfWeek` (and the other zoned boundaries) inspects the offset segments around the wall boundary, so dates skipped or revisited by a transition resolve correctly (Goose Bay). That adds about 1.5 µs on Node; left as is.
+- `isDST` checks the transition instant inclusively, which costs one extra `ZonedDateTime` construction. UTC and fixed-offset zones now return early, faster than v1; IANA zones cost about the same as before.
+- `formatRelative` on Bun (+0.1 µs) comes from the calendar-aware unit selection. Node is unchanged.

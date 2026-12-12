@@ -11,7 +11,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phase 7: rerun `scripts/bench.mjs` on integrated dist and record before/after; review perf invariants (added 2026-12-12)
 - [ ] [P1] v2 phase 9: raise `src/timezone.ts` branch coverage (76.66%) to ≥90%; record per-module coverage (`env bun scripts/coverage.mjs`) (added 2026-12-12)
 - [ ] [P1] v2 phase 10: consumer bundle measurement/budgets (`verify-bundles.mjs` never written); wire `verify-package.mjs` into CI (added 2026-12-12)
 - [ ] [P1] v2 phases 11–14: migration guide (incl. breaking: `splitBy` calendar steps now anchor to start, Jan 31 by month → Feb 28, Mar 31), CHANGELOG, docs-site review (agent edits unreviewed), CI gates, independent audit (added 2026-12-12)
@@ -33,6 +32,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] v2 phase 7: bench rerun v1.0.1 vs v2 on Node/Bun recorded in [baseline](v2-baseline.md); dense cron transition 19 ms→4.5 µs, sparse 1900 previous 51 ms→127 µs; fixed `splitBy` per-part ZonedDateTime rebuilds (55→12 µs Node), `isDST` UTC/fixed-offset fast path; added eachInterval laziness/reuse invariant (done 2026-12-12)
 - [x] [P1] Anchor `splitBy`/`eachInterval` calendar-unit cuts at `start + n × step` (no month-end or DST wall-time drift); TSDoc, spec, docs-site example and polyfill smoke updated (done 2026-12-12)
 - [x] [P1] v2 phase 8: `eachInterval` (shared with `splitBy`), `formatIsoWeekDate`/`parseIsoWeekDate` (week 53 checked against an independent rule for 0000–9999) and `localeWeekSettings`; format budget 3,072→3,584 B; check + docs:build green, 256 tests (done 2026-12-12)
 - [x] [P1] Ship `src` so published source/declaration maps resolve; `verify-package.mjs` passes (78 files, Node 22/24/26, Bun, TS 6/7) (done 2026-12-12)
