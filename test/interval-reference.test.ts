@@ -485,3 +485,41 @@ test("zoned day steps restore a wall time shifted by a DST gap", () => {
         )
     ).toEqual([12, 12, 1]);
 });
+
+test("calendar cuts on a skipped civil date are dropped, not empty or rejected", () => {
+    const z = (s: string) => Temporal.ZonedDateTime.from(s);
+    const apia = zonedInterval(
+        z("2011-12-29T12:00[Pacific/Apia]"),
+        z("2012-01-02T12:00[Pacific/Apia]")
+    );
+    const parts = splitBy(apia, { days: 1 });
+    // 2011-12-30 does not exist; its cut resolves to Dec 31 12:00, the next cut.
+    expect(
+        parts.map((p) => `${p.start.toPlainDate()}/${p.end.toPlainDate()}`)
+    ).toEqual([
+        "2011-12-29/2011-12-31",
+        "2011-12-31/2012-01-01",
+        "2012-01-01/2012-01-02",
+    ]);
+    expect(parts.map((p) => p.start.until(p.end).total("hours"))).toEqual([
+        24, 24, 24,
+    ]);
+    expect([...eachInterval(apia, { days: 1 })]).toEqual(parts);
+
+    // Contiguous and covering: the parts' union is the original interval.
+    expect(parts[0]?.start.equals(apia.start)).toBe(true);
+    expect(parts.at(-1)?.end.equals(apia.end)).toBe(true);
+    for (let i = 1; i < parts.length; i++)
+        expect(parts[i]?.start.equals(parts[i - 1]!.end)).toBe(true);
+
+    // A closed interval ending exactly on a cut keeps its final singleton.
+    const closed = zonedInterval(
+        apia.start,
+        z("2011-12-31T12:00[Pacific/Apia]"),
+        "[]"
+    );
+    expect(splitBy(closed, { days: 1 }).map((p) => p.bounds)).toEqual([
+        "[)",
+        "[]",
+    ]);
+});

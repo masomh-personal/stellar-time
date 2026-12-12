@@ -757,6 +757,7 @@ function scale(step: Temporal.Duration, n: number): Temporal.Duration {
 // clamped month ends and DST-shifted wall times do not accumulate: Jan 31 by
 // one month cuts at Feb 28 then Mar 31, not Mar 28. Exact time units give the
 // same cut either way, so they add to the previous cut and never scale n.
+// Returns the index of the cut used, which skips cuts that add no time.
 function nextCut(
     iv: AnyInterval,
     from: AnyInterval["start"],
@@ -764,24 +765,28 @@ function nextCut(
     n: number,
     limit: bigint,
     step: Temporal.Duration
-): [bigint, AnyInterval["start"]?] {
-    let to: AnyInterval["start"];
-    try {
-        to = hasCalendarUnits(step)
-            ? iv.start.add(scale(step, n))
-            : from.add(step);
-    } catch (error) {
-        // A validated positive step can overshoot Temporal's maximum before
-        // reaching a representable cut. Only the clipped remainder is needed.
-        if (error instanceof RangeError) return [limit];
-        throw error;
+): [number, bigint, AnyInterval["start"]?] {
+    const calendar = hasCalendarUnits(step);
+    for (; ; n++) {
+        let to: AnyInterval["start"];
+        try {
+            to = calendar ? iv.start.add(scale(step, n)) : from.add(step);
+        } catch (error) {
+            // A validated positive step can overshoot Temporal's maximum before
+            // reaching a representable cut. Only the clipped remainder is needed.
+            if (error instanceof RangeError) return [n, limit];
+            throw error;
+        }
+        const next = coordinate(to);
+        // A wall time on a skipped civil date resolves forward to the next
+        // cut's instant (Pacific/Apia skipped 2011-12-30). Drop the empty part.
+        if (calendar && next === cursor) continue;
+        if (next < cursor)
+            throw new RangeError(
+                `Expected step to advance the ${iv.kind} interval.`
+            );
+        return next < limit ? [n, next, to] : [n, limit];
     }
-    const next = coordinate(to);
-    if (next <= cursor)
-        throw new RangeError(
-            `Expected step to advance the ${iv.kind} interval.`
-        );
-    return next < limit ? [next, to] : [limit];
 }
 
 /**
@@ -792,15 +797,18 @@ function nextCut(
  * cut `n` is `start.add(n × step)`, never the previous cut plus `step`. Month ends
  * therefore do not drift — splitting from Jan 31 by `{ months: 1 }` cuts at Feb 28,
  * then Mar 31 (not Mar 28) — and a zoned wall time moved by a DST gap returns on
- * later days. Parts can differ in length. Hours and smaller units are exact elapsed
- * time, so every part except the clipped last one has the same length.
+ * later days. A cut on a civil date the zone skipped resolves to the same instant as
+ * the following cut and is dropped, so no part is empty (a daily split across
+ * Pacific/Apia's missing 2011-12-30 goes from Dec 29 to Dec 31). Parts can differ in
+ * length. Hours and smaller units are exact elapsed time, so every part except the
+ * clipped last one has the same length.
  * @param interval - Interval to split.
  * @param step - Positive duration. Use calendar units or multiples of 24 hours for
  * dates, hours or smaller units for instants, and Temporal zoned addition for zoned intervals.
  * @returns Ordered, contiguous nonempty parts; an empty interval returns `[]`.
  * @throws {TypeError} For malformed intervals or duration objects.
  * @throws {RangeError} For invalid bounds, order, calendar, zone, unsafe duration
- * fields, incompatible units, nonpositive or nonadvancing steps.
+ * fields, incompatible units or nonpositive steps, or if a cut ever moves backwards.
  * @example
  * ```ts
  * import { instantInterval, splitBy } from "stellar-time/interval";
@@ -824,10 +832,11 @@ function* partitions<I extends AnyInterval>(
     let from: AnyInterval["start"] | undefined = interval.start;
     for (let n = 1; cursor < limit; n++) {
         from ??= pointAt(interval, cursor);
-        const [next, to]: [bigint, AnyInterval["start"]?] =
-            cursor === limit - 1n
-                ? [limit]
-                : nextCut(interval, from, cursor, n, limit, duration);
+        let next: bigint;
+        let to: AnyInterval["start"] | undefined;
+        if (cursor === limit - 1n) next = limit;
+        else
+            [n, next, to] = nextCut(interval, from, cursor, n, limit, duration);
         yield materialize<I>({
             source: interval,
             start: cursor,
@@ -850,7 +859,8 @@ function* partitions<I extends AnyInterval>(
  * @returns A generator of ordered, contiguous nonempty parts.
  * @throws {TypeError} For malformed intervals or duration objects.
  * @throws {RangeError} For invalid bounds, order, calendar, zone, unsafe duration
- * fields, incompatible units or nonpositive steps; nonadvancing steps throw on iteration.
+ * fields, incompatible units or nonpositive steps; a cut that moves backwards
+ * would throw during iteration.
  * @example
  * ```ts
  * import { eachInterval, instantInterval } from "stellar-time/interval";
