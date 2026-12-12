@@ -149,6 +149,18 @@ assert.strictEqual(
 );
 const slot = interval.instantInterval(inst, later);
 assert.strictEqual(interval.splitBy(slot, { hours: 1 }).length, 3);
+assert.deepStrictEqual(
+    interval
+        .splitBy(
+            interval.dateRange(
+                Temporal.PlainDate.from("2026-01-31"),
+                Temporal.PlainDate.from("2026-03-31")
+            ),
+            { months: 1 }
+        )
+        .map((part) => String(part.start)),
+    ["2026-01-31", "2026-02-28", "2026-03-31"]
+);
 assert.strictEqual([...interval.eachHour(slot)].length, 3);
 assert.strictEqual(
     String(interval.eachInterval(slot, { hours: 1 }).next().value?.end),

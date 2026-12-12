@@ -735,23 +735,44 @@ function splitStep(
     return d;
 }
 
+function hasCalendarUnits(step: Temporal.Duration): boolean {
+    return Boolean(step.years || step.months || step.weeks || step.days);
+}
+
+function scale(step: Temporal.Duration, n: number): Temporal.Duration {
+    const fields: Temporal.DurationLike = {};
+    for (const unit of units) {
+        const value = step[unit] * n;
+        if (!Number.isSafeInteger(value))
+            throw new RangeError("Step multiple exceeds safe integers.");
+        if (value) fields[unit] = value;
+    }
+    return Temporal.Duration.from(fields);
+}
+
+// Cut n is `interval.start + n × step` when the step has calendar units, so
+// clamped month ends and DST-shifted wall times do not accumulate: Jan 31 by
+// one month cuts at Feb 28 then Mar 31, not Mar 28. Exact time units give the
+// same cut either way, so they add to the previous cut and never scale n.
 function nextLimit(
     iv: AnyInterval,
-    start: bigint,
+    cursor: bigint,
+    n: number,
     limit: bigint,
     step: Temporal.Duration
 ): bigint {
-    const cursor = pointAt(iv, start);
     let next: bigint;
     try {
-        next = coordinate(cursor.add(step));
+        next = hasCalendarUnits(step)
+            ? coordinate(iv.start.add(scale(step, n)))
+            : coordinate(pointAt(iv, cursor).add(step));
     } catch (error) {
         // A validated positive step can overshoot Temporal's maximum before
         // reaching a representable cut. Only the clipped remainder is needed.
         if (error instanceof RangeError) return limit;
         throw error;
     }
-    if (next <= start)
+    if (next <= cursor)
         throw new RangeError(
             `Expected step to advance the ${iv.kind} interval.`
         );
@@ -761,6 +782,13 @@ function nextLimit(
 /**
  * Partitions the included days or nanoseconds, clipping the last part. A closed
  * endpoint exactly on a cut starts a final singleton. O(k) time and space for k parts.
+ *
+ * Steps with years, months, weeks or days are measured from the interval start:
+ * cut `n` is `start.add(n × step)`, never the previous cut plus `step`. Month ends
+ * therefore do not drift — splitting from Jan 31 by `{ months: 1 }` cuts at Feb 28,
+ * then Mar 31 (not Mar 28) — and a zoned wall time moved by a DST gap returns on
+ * later days. Parts can differ in length. Hours and smaller units are exact elapsed
+ * time, so every part except the clipped last one has the same length.
  * @param interval - Interval to split.
  * @param step - Positive duration. Use calendar units or multiples of 24 hours for
  * dates, hours or smaller units for instants, and Temporal zoned addition for zoned intervals.
@@ -788,11 +816,11 @@ function* partitions<I extends AnyInterval>(
 ): Generator<Result<I>, void, undefined> {
     const { start, limit } = span(interval);
     let cursor = start;
-    while (cursor < limit) {
+    for (let n = 1; cursor < limit; n++) {
         const next =
             cursor === limit - 1n
                 ? limit
-                : nextLimit(interval, cursor, limit, duration);
+                : nextLimit(interval, cursor, n, limit, duration);
         yield materialize<I>({ source: interval, start: cursor, limit: next });
         cursor = next;
     }
@@ -801,6 +829,8 @@ function* partitions<I extends AnyInterval>(
 /**
  * Lazily yields the same parts as {@link splitBy}, computing each cut on demand.
  * Arguments are validated eagerly. O(1) space and O(1) amortized time per part.
+ * Calendar-unit cuts are measured from the interval start (`start.add(n × step)`),
+ * so month ends and DST-shifted wall times do not drift; see `splitBy`.
  * @param interval - Interval to partition.
  * @param step - Positive duration with the same unit rules as `splitBy`.
  * @returns A generator of ordered, contiguous nonempty parts.

@@ -353,3 +353,94 @@ test("eachInterval partitions lazily and validates before iteration", () => {
     expect(() => eachInterval(huge, null as never)).toThrow(TypeError);
     expect(() => eachInterval({} as never, { hours: 1 })).toThrow(TypeError);
 });
+
+test("calendar steps cut at start + n × step instead of chaining", () => {
+    const d = (s: string) => Temporal.PlainDate.from(s);
+    const cuts = (parts: { start: Temporal.PlainDate }[]) =>
+        parts.map((p) => String(p.start));
+
+    // Month ends: chaining would clamp to Feb 28 and then stay on the 28th.
+    const monthEnd = dateRange(d("2026-01-31"), d("2026-05-31"), "[)");
+    const parts = splitBy(monthEnd, { months: 1 });
+    expect(cuts(parts)).toEqual([
+        "2026-01-31",
+        "2026-02-28",
+        "2026-03-31",
+        "2026-04-30",
+    ]);
+    expect(parts.map((p) => `${p.end}${p.bounds}`)).toEqual([
+        "2026-02-28[)",
+        "2026-03-31[)",
+        "2026-04-30[)",
+        "2026-05-31[)",
+    ]);
+    expect([...eachInterval(monthEnd, { months: 1 })]).toEqual(parts);
+
+    // Leap day by years returns to Feb 29 in the next leap year.
+    expect(
+        cuts(splitBy(dateRange(d("2024-02-29"), d("2028-03-01")), { years: 1 }))
+    ).toEqual([
+        "2024-02-29",
+        "2025-02-28",
+        "2026-02-28",
+        "2027-02-28",
+        "2028-02-29",
+    ]);
+
+    // Oracle: every cut equals Temporal addition of the scaled step.
+    for (const start of [
+        "2026-01-29",
+        "2026-01-30",
+        "2026-08-31",
+        "2027-12-31",
+    ]) {
+        for (const step of [
+            { months: 1 },
+            { months: 1, days: 1 },
+            { weeks: 3 },
+        ]) {
+            const range = dateRange(d(start), d(start).add({ years: 3 }));
+            splitBy(range, step).forEach((part, n) => {
+                const fields = Object.fromEntries(
+                    Object.entries(step).map(([k, v]) => [k, v * n])
+                );
+                expect(
+                    String(part.start),
+                    `${start} ${JSON.stringify(step)} #${n}`
+                ).toBe(String(d(start).add(fields)));
+            });
+        }
+    }
+});
+
+test("zoned day steps restore a wall time shifted by a DST gap", () => {
+    const z = (s: string) => Temporal.ZonedDateTime.from(s);
+    const iv = zonedInterval(
+        z("2026-03-07T02:30-05:00[America/New_York]"),
+        z("2026-03-11T00:00-04:00[America/New_York]")
+    );
+    const starts = [...eachInterval(iv, { days: 1 })].map((p) =>
+        p.start.toPlainDateTime().toString()
+    );
+    // 2026-03-08 02:30 is skipped and resolves to 03:30; chaining would keep 03:30.
+    expect(starts).toEqual([
+        "2026-03-07T02:30:00",
+        "2026-03-08T03:30:00",
+        "2026-03-09T02:30:00",
+        "2026-03-10T02:30:00",
+    ]);
+    expect(splitBy(iv, { days: 1 })).toEqual([
+        ...eachInterval(iv, { days: 1 }),
+    ]);
+
+    // Exact units are unaffected: 12-hour parts across fall-back stay 12h long.
+    const fall = zonedInterval(
+        z("2026-11-01T00:00-04:00[America/New_York]"),
+        z("2026-11-02T00:00-05:00[America/New_York]")
+    );
+    expect(
+        splitBy(fall, { hours: 12 }).map((p) =>
+            p.start.until(p.end).total("hours")
+        )
+    ).toEqual([12, 12, 1]);
+});
