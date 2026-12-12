@@ -88,10 +88,52 @@ for (const page of pages) {
     }
 }
 
+// SEO metadata: unique titles and descriptions, self-canonical URLs, sitemap coverage.
+const sitemapFile = path.join(DIST, "sitemap-0.xml");
+const sitemap = new Set(
+    existsSync(sitemapFile)
+        ? Array.from(
+              readFileSync(sitemapFile, "utf8").matchAll(
+                  /<loc>([^<]+)<\/loc>/g
+              ),
+              (m) => m[1]
+          )
+        : []
+);
+const seen = { title: new Map(), description: new Map() };
+for (const page of pages) {
+    const rel = path.relative(DIST, page).split(path.sep).join("/");
+    if (rel === "404.html") continue;
+    const html = readFileSync(page, "utf8");
+    const url = `${SITE_ORIGIN}/${rel.replace(/(^|\/)index\.html$/, "$1")}`;
+    const meta = {
+        title: html.match(/<title>([^<]*)<\/title>/)?.[1],
+        description: html.match(
+            /<meta name="description" content="([^"]*)"/
+        )?.[1],
+    };
+    for (const [kind, value] of Object.entries(meta)) {
+        if (!value?.trim()) {
+            failures.push(`${rel}: missing ${kind}`);
+            continue;
+        }
+        const other = seen[kind].get(value);
+        if (other)
+            failures.push(
+                `${rel}: duplicate ${kind} (also ${other}): ${decodeHtml(value)}`
+            );
+        else seen[kind].set(value, rel);
+    }
+    const canonical = html.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
+    if (canonical !== url)
+        failures.push(`${rel}: canonical ${canonical} is not ${url}`);
+    if (!sitemap.has(url)) failures.push(`${rel}: missing from sitemap`);
+}
+
 if (failures.length) {
     console.error(failures.slice(0, 50).join("\n"));
-    throw new Error(
-        `${failures.length} broken internal link(s) in the built site.`
-    );
+    throw new Error(`${failures.length} site verification failure(s).`);
 }
-console.log(`Verified ${checked} internal links across ${pages.length} pages.`);
+console.log(
+    `Verified ${checked} internal links and unique titles, descriptions, canonical URLs and sitemap entries across ${pages.length} pages.`
+);
