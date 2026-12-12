@@ -4,6 +4,7 @@ import {
     assertOptionsObject,
     assertPlainDate,
     assertPlainYearMonth,
+    assertString,
     isPlainDate,
     isPlainDateTime,
     isPlainYearMonth,
@@ -725,6 +726,71 @@ export function isWeekend(
         assertDayOfWeek(day, "options.weekendDays[]");
     }
     return weekendDays.includes(date.dayOfWeek as DayOfWeek);
+}
+
+/**
+ * Week conventions of a locale, as reported by `Intl.Locale` week info.
+ */
+export interface LocaleWeekSettings {
+    /** First day of the week, usable as `weekStartsOn`. */
+    readonly firstDay: DayOfWeek;
+    /** Ascending weekend days, usable as `weekendDays`. */
+    readonly weekend: readonly DayOfWeek[];
+}
+
+interface WeekInfoLocale {
+    getWeekInfo?: () => unknown;
+    weekInfo?: unknown;
+}
+
+/**
+ * Reads a locale's first day of week and weekend days from the runtime's
+ * CLDR data. ECMA-402 does not expose minimum days in the first week, so
+ * none is returned. Results can change with runtime ICU updates. O(1).
+ *
+ * @param locale - BCP 47 locale tag. A `-u-fw-` extension overrides `firstDay`.
+ * @returns Frozen settings with a frozen `weekend` array.
+ * @throws {TypeError} If `locale` is not a string or week days are not numbers.
+ * @throws {RangeError} If `locale` is not a valid locale tag or week days are
+ * outside `1..7`.
+ * @throws {Error} If the runtime lacks `Intl.Locale` week info.
+ * @example
+ * ```ts
+ * import { localeWeekSettings, startOfWeek } from "stellar-time/calendar";
+ *
+ * const { firstDay } = localeWeekSettings("en-US"); // 7 (Sunday)
+ * startOfWeek(Temporal.PlainDate.from("2026-06-17"), { weekStartsOn: firstDay }).toString(); // "2026-06-14"
+ * ```
+ */
+export function localeWeekSettings(locale: string): LocaleWeekSettings {
+    assertString(locale, "locale");
+    const tag = new Intl.Locale(locale) as Intl.Locale & WeekInfoLocale;
+    const info =
+        typeof tag.getWeekInfo === "function"
+            ? tag.getWeekInfo()
+            : tag.weekInfo;
+    if (typeof info !== "object" || info === null) {
+        throw new Error(
+            "Intl.Locale week info is unavailable in this runtime; pass weekStartsOn and weekendDays explicitly."
+        );
+    }
+    const { firstDay, weekend } = info as {
+        firstDay?: unknown;
+        weekend?: unknown;
+    };
+    assertDayOfWeek(firstDay, "weekInfo.firstDay");
+    if (!Array.isArray(weekend)) {
+        throw new RangeError("Expected weekInfo.weekend to be an array.");
+    }
+    const days: DayOfWeek[] = [];
+    for (const day of weekend as unknown[]) {
+        assertDayOfWeek(day, "weekInfo.weekend[]");
+        days.push(day);
+    }
+    return Object.freeze({
+        firstDay,
+        weekend: Object.freeze(days.sort((a, b) => a - b)),
+    });
 }
 
 /**

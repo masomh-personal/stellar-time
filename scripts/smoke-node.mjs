@@ -154,6 +154,16 @@ assert.strictEqual(
     String(interval.eachInterval(slot, { hours: 1 }).next().value?.end),
     String(inst.add({ hours: 1 }))
 );
+assert.strictEqual(
+    formatMod.formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")),
+    "2026-W53-5"
+);
+assert.strictEqual(
+    parse.parseIsoWeekDate("2026-W53-5").toString(),
+    "2027-01-01"
+);
+assert.throws(() => parse.parseIsoWeekDate("2025-W53-1"), RangeError);
+assert.strictEqual(calendar.localeWeekSettings("de-DE").firstDay, 1);
 
 const bizCal = business.createBusinessCalendar({
     holidays: [

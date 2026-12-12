@@ -607,6 +607,44 @@ export function parseIsoDate(input: string): Temporal.PlainDate {
 }
 
 /**
+ * Parses an ISO 8601 extended week date. Week 53 is accepted only in week
+ * years that have 53 weeks. O(1).
+ *
+ * @param input - `YYYY-Www-D` with a four-digit week year, week `01..53` and
+ * weekday `1` (Monday) through `7` (Sunday).
+ * @returns The ISO-calendar `Temporal.PlainDate`, which can fall in the
+ * adjacent calendar year.
+ * @throws {TypeError} If `input` is not a string.
+ * @throws {RangeError} If the syntax is invalid or the week does not exist.
+ * @example
+ * ```ts
+ * import { parseIsoWeekDate } from "stellar-time/parse";
+ *
+ * parseIsoWeekDate("2026-W53-5").toString(); // "2027-01-01"
+ * ```
+ */
+export function parseIsoWeekDate(input: string): Temporal.PlainDate {
+    assertString(input, "input");
+    const match = /^(\d{4})-W(\d{2})-([1-7])$/.exec(input);
+    const year = Number(match?.[1]);
+    const week = Number(match?.[2]);
+    if (!match || week < 1 || week > 53) {
+        throw new RangeError(
+            "Expected an ISO week date in YYYY-Www-D format with week 01–53 and weekday 1–7."
+        );
+    }
+    // Week 1 contains January 4, so its Monday is January 4 minus (weekday - 1).
+    const jan4 = new Temporal.PlainDate(year, 1, 4);
+    const date = jan4.add({
+        days: (week - 1) * 7 + Number(match[3]) - jan4.dayOfWeek,
+    });
+    if (date.yearOfWeek !== year) {
+        throw new RangeError(`ISO week year ${match[1]} has no week 53.`);
+    }
+    return date;
+}
+
+/**
  * Parses a strict application profile of RFC 3339. Requires uppercase `T`,
  * seconds and a known offset. Rejects leap seconds, `-00:00` and annotations.
  *

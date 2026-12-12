@@ -33,6 +33,7 @@ export {
     fiscalYear,
     isLeapYear,
     isWeekend,
+    localeWeekSettings,
     monthGrid,
     quarterOfYear,
     startOfDay,
@@ -46,6 +47,7 @@ export {
     type CalendarMonthInput,
     type DayOfWeek,
     type FiscalOptions,
+    type LocaleWeekSettings,
     type MonthGridOptions,
     type WeekendOptions,
     type WeekOptions,
@@ -67,12 +69,14 @@ export {
 } from "./timezone.js";
 export {
     format,
+    formatIsoWeekDate,
     type FormatOptions,
     type FormattableTemporal,
 } from "./format.js";
 export {
     parseInstant,
     parseIsoDate,
+    parseIsoWeekDate,
     parsePlainDate,
     parsePlainDateTime,
     parsePlainTime,

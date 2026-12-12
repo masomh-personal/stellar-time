@@ -1,6 +1,7 @@
 import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertOptionsObject,
+    assertPlainDate,
     assertString,
     assertValidTimeZone,
     isInstant,
@@ -415,4 +416,36 @@ export function format(
             }
         }
     );
+}
+
+/**
+ * Formats an ISO 8601 calendar date as an ISO week date. The week year can
+ * differ from the calendar year near January 1. O(1).
+ *
+ * @param date - ISO-calendar date whose week year is in `0000..9999`.
+ * @returns `YYYY-Www-D`, where `D` is `1` (Monday) through `7` (Sunday).
+ * @throws {TypeError} If `date` is not a `Temporal.PlainDate`.
+ * @throws {RangeError} If `date` uses another calendar or its week year needs
+ * more than four digits.
+ * @example
+ * ```ts
+ * import { formatIsoWeekDate } from "stellar-time/format";
+ *
+ * formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")); // "2026-W53-5"
+ * ```
+ */
+export function formatIsoWeekDate(date: Temporal.PlainDate): string {
+    assertPlainDate(date, "date");
+    if (date.calendarId !== "iso8601") {
+        throw new RangeError(
+            'Expected an ISO 8601 calendar date; call date.withCalendar("iso8601") first.'
+        );
+    }
+    const year = date.yearOfWeek ?? -1;
+    if (year < 0 || year > 9999) {
+        throw new RangeError(
+            "Expected an ISO week year from 0000 through 9999."
+        );
+    }
+    return `${pad(year, 4)}-W${pad(date.weekOfYear ?? 0, 2)}-${date.dayOfWeek}`;
 }

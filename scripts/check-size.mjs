@@ -5,14 +5,15 @@ import { gzipSync } from "node:zlib";
 // Per-subpath gzipped byte budgets (unminified tsc ESM emit, TSDoc included).
 // v2 raised calendar, parse, relative, business, recurrence and cron to the
 // measured size + ~10%: growth is complete TSDoc plus correctness fixes and new
-// APIs (minified code grew 293–926 B each). See docs/v2-baseline.md.
+// APIs (minified code grew 293–926 B each); format followed for ISO week dates.
+// See docs/v2-baseline.md.
 const BUDGETS = [
     { file: "dist/probe.js", maxGzipBytes: 1024 },
     { file: "dist/interop.js", maxGzipBytes: 2048 },
     { file: "dist/compare.js", maxGzipBytes: 3072 },
     { file: "dist/calendar.js", maxGzipBytes: 5504 },
     { file: "dist/timezone.js", maxGzipBytes: 3584 },
-    { file: "dist/format.js", maxGzipBytes: 3072 },
+    { file: "dist/format.js", maxGzipBytes: 3584 },
     { file: "dist/parse.js", maxGzipBytes: 5504 },
     { file: "dist/relative.js", maxGzipBytes: 4736 },
     { file: "dist/interval.js", maxGzipBytes: 8192 },

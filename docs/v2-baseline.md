@@ -98,3 +98,5 @@ env bun scripts/bench.mjs
 ## v2 emitted-size rebudget
 
 Six subpaths exceeded v1 gzip budgets after the v2 fixes. Minified gzip (comments stripped) isolates code growth from TSDoc: calendar 1,766→2,143 B, parse 2,052→2,654 B (strict interchange parsers, precision tokens), relative 2,011→2,315 B (calendar-aware formatting), business 3,730→4,656 B (working-time navigation and segments), recurrence 4,571→5,015 B, cron 2,999→3,292 B; interval shrank 3,487→3,014 B. No avoidable duplication found (only a few shared nanosecond constants). Budgets reset to measured emitted size + ~10%, rounded up to 128 B.
+
+Phase 8 ISO week dates then pushed format past 3,072 B (emitted 3,201 B). Minified gzip (Bun, per-module) grew 1,472→1,621 B for `formatIsoWeekDate`; the budget reset to 3,584 B by the same rule. Same phase, same measure: calendar 1,928→2,154 B (`localeWeekSettings`), parse 2,483→2,640 B (`parseIsoWeekDate`), interval 2,906→2,921 B (`eachInterval`); all stay within budget.
