@@ -232,7 +232,7 @@ function resolveFiscalStartMonth(options?: FiscalOptions): number {
  *
  * All zoned start/end helpers select the first/last representable instant
  * in the civil period, even if visits to the period are discontinuous.
- * Time is O(1 + transitions within 24 hours of the wall boundary).
+ * Time is O(1 + k) for k transitions within 24 hours of the wall boundary.
  *
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the day in the same `Temporal` type as `value`.
