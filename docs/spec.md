@@ -4,7 +4,7 @@ This document defines the design contract, boundary validation rules, error sema
 
 ## v2.0.0 implementation contracts
 
-These decisions supersede conflicting v1 descriptions below during the migration.
+These decisions supersede any conflicting v1 descriptions below.
 
 - Options default only on `undefined`; reject null, arrays in place of objects, sparse lists and unsafe integer counts. Validate iterators before returning them. Constructors snapshot configuration. Derived Temporal values promise the base class, not an arbitrary subclass.
 - Holiday years span −271821 through 275760 inclusive. Only representable observed dates are returned; custom resolvers are called only with representable years. Business dates use ISO in the configured zone. Working time is the set of instants whose date is a business day and whose clock belongs to `[start,end)`. Count both passes through a fold, no skipped time, and clip to the query. Arithmetic consumes actual nanoseconds in epoch order; zero retains the instant; return in the working zone with the input calendar (ISO for Instant).
