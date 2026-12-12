@@ -1,5 +1,9 @@
 # `stellar-time` Roadmap
 
+## `v2.0.0` — In progress
+
+One coordinated major release. [Implementation phases](v2-implementation-plan.md) start with independent reference models, then repair business time, civil boundaries, interval algebra, scheduling and interchange. Harden public types and measure performance before expanding the API. Gate release on consumer, documentation, website and CI verification plus an independent review. See [current progress](todo.md).
+
 ## `v0.1.0` — Tier 1: Everyday Ergonomics (Shipped)
 
 - `stellar-time/probe` — Stage 4 `Temporal` runtime probe and actionable assertion helper.

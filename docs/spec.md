@@ -2,6 +2,28 @@
 
 This document defines the design contract, boundary validation rules, error semantics, calendar/DST invariants, token grammar, and caching constraints for `stellar-time`.
 
+## v2.0.0 implementation contracts
+
+These decisions supersede conflicting v1 descriptions below during the migration.
+
+- Options default only on `undefined`; reject null, arrays in place of objects, sparse lists and unsafe integer counts. Validate iterators before returning them. Constructors snapshot configuration. Derived Temporal values promise the base class, not an arbitrary subclass.
+- Holiday years span −271821 through 275760 inclusive. Only representable observed dates are returned; custom resolvers are called only with representable years. Business dates use ISO in the configured zone. Working time is the set of instants whose date is a business day and whose clock belongs to `[start,end)`. Count both passes through a fold, no skipped time, and clip to the query. Arithmetic consumes actual nanoseconds in epoch order; zero retains the instant; return in the working zone with the input calendar (ISO for Instant).
+- Zoned boundaries enclose the input, using the earliest and latest instant of the requested civil period, even when its instants are discontinuous. Fiscal calculations require calendars with consistently twelve months. DST detection is an offset heuristic, not an authoritative designation. Transition queries include political changes.
+- Intervals require compatible classes, calendars and zones. Treat dates as discrete days, instants as discrete nanoseconds; closed maximum endpoints are valid. Clamp to a member, rejecting empty intervals. Partition by strictly positive advancing durations, clipping the final part. Iterate only represented civil days and actual elapsed hours; never advance beyond a terminal endpoint.
+- Cron uses Vixie day matching: AND if either field starts with `*`, OR otherwise. Runs are distinct projected instants in epoch order, with the configured disambiguation; forward and reverse respect inclusive flags. Bounded schedules must not reject unrelated wall times outside the query.
+- Recurrence is an RFC 5545 subset with explicit Temporal projection. DTSTART is the inclusive lower bound, selectors still apply. YEARLY day selectors expand across the year unless BYMONTH restricts them; ordinal weekdays are year-relative without BYMONTH. Deduplicate projected instants before COUNT; apply EXDATE after COUNT. Reject unrepresentable RRULE precision rather than truncating. Unreachable strides terminate.
+- Reject ambiguous adjacent numeric parse fields; use separators or fixed widths. The input calendar governs numeric fields and localized names, overriding locale calendar extensions. Plain formatting is independent of host zone. Elapsed relative rounding is nearest, ties away from zero; calendar differences are opt-in.
+- Unix seconds input uses the number's decimal representation rounded to nanoseconds (ties away from zero); numeric output can lose precision. Millisecond inputs are integral; Date and millisecond outputs floor to the preceding millisecond. Use bigint epoch nanoseconds for lossless interchange.
+
+### v2 additions
+
+- `eachInterval(interval, step)` lazily yields the same base-family partitions as `splitBy`, with eager argument validation. No arbitrary subtype preservation.
+- `eachWorkingInterval(start, end, calendar?)` yields contiguous half-open `ZonedInterval` spans clipped to `[start,end)` in the configured zone (ISO dates). Like `businessHoursBetween`, both bounds accept `Instant | ZonedDateTime`. `subtractBusinessHours(start, duration, calendar?)` mirrors addition backwards. `nextWorkingTime(start, calendar?)` and `previousWorkingTime(start, calendar?)` return the nearest working instant at or after/before the input (inclusive, nanosecond precision). Arithmetic and navigation throw on range exhaustion or four years without work.
+- `parseRfc3339Instant(input: string): Temporal.Instant` accepts a four-digit ISO date, uppercase T, required hh:mm:ss, optional 1–9 decimal digits and uppercase Z or numeric ±hh:mm (reject unknown -00:00 and leap seconds). `parseRfc9557ZonedDateTime(input: string): Temporal.ZonedDateTime` requires that profile plus a single bracketed named zone, matching offset including Z, no other annotations. `parseIsoDate(input: string): Temporal.PlainDate` accepts exactly YYYY-MM-DD. These are strict application profiles.
+- Tokens `SSSSSS` and `SSSSSSSSS` extend `SSS`: fixed 6/9 digits of fractional seconds, longest match, truncate without rounding, zero-fill omitted lower precision.
+- `formatIsoWeekDate(date: Temporal.PlainDate): string` and `parseIsoWeekDate(input: string): Temporal.PlainDate` interchange ISO calendar dates as `YYYY-Www-D` (four-digit week years, validated week 53). `localeWeekSettings(locale: string): LocaleWeekSettings` returns frozen `{firstDay, weekend}` using `Intl.Locale.getWeekInfo()` or its legacy getter; throw an actionable Error if unavailable. No implicit locale defaults. ECMA-402 does not expose minimum days in the first week.
+- `formatCalendarRelative(target, options)` requires matching `PlainDate`, `PlainDateTime` or `ZonedDateTime` target and `options.now` (same calendar and zone), plus `unit: "year" | "month" | "week" | "day"` and optional `locale`, `numeric`, `style` as for `formatRelative`. Round the Temporal calendar difference with `halfExpand` in that unit; this accounts for variable month and local day lengths.
+
 ---
 
 ## 1. Architectural Invariants
