@@ -176,6 +176,9 @@ function transitionDelta(transition: Temporal.ZonedDateTime): number {
  */
 export function isDST(zdt: Temporal.ZonedDateTime): boolean {
     assertZonedDateTime(zdt, "zdt");
+    // UTC and fixed-offset zones have no transitions.
+    const id = zdt.timeZoneId;
+    if (id === "UTC" || id[0] === "+" || id[0] === "-") return false;
     // The new offset applies at the transition itself; "previous" is strict.
     const inclusive =
         zdt.epochNanoseconds === 8_640_000_000_000_000_000_000n

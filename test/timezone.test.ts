@@ -43,6 +43,15 @@ describe("timezone", () => {
         expect(getTimeZoneOffset("UTC", winter)).toBe("+00:00");
     });
 
+    test("isDST is false for UTC and fixed-offset zones", () => {
+        for (const zone of ["UTC", "+05:30", "-10:00", "Etc/GMT+5"]) {
+            const zdt = Temporal.ZonedDateTime.from(
+                "2026-07-15T12:00:00+00:00[UTC]"
+            ).withTimeZone(zone);
+            expect(isDST(zdt)).toBe(false);
+        }
+    });
+
     test("isDST detects DST across northern, southern, 30-min, and non-DST zones", () => {
         expect(
             isDST(
