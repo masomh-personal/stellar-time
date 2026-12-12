@@ -1,7 +1,17 @@
+import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+const { values, positionals } = parseArgs({
+    options: { json: { type: "boolean" }, polyfill: { type: "boolean" } },
+    allowPositionals: true,
+});
+if (positionals.length > 1) throw new Error("Expected one optional filter.");
+if (values.polyfill) await import("./force-polyfill.mjs");
+assert(globalThis.Temporal, "Use native Temporal or pass --polyfill.");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (!existsSync(path.join(ROOT, "dist", "index.js"))) {
@@ -22,6 +32,7 @@ const [
     interval,
     business,
     recurrence,
+    cron,
 ] = await Promise.all([
     import("../dist/compare.js"),
     import("../dist/calendar.js"),
@@ -33,6 +44,7 @@ const [
     import("../dist/interval.js"),
     import("../dist/business.js"),
     import("../dist/recurrence.js"),
+    import("../dist/cron.js"),
 ]);
 
 /**
@@ -44,41 +56,40 @@ function createLcg(seed) {
     let state = seed >>> 0;
     return () => {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-        return state;
+        return state / 2 ** 32;
     };
 }
 
-// Keep a sink reference so engines cannot dead-code-eliminate timed calls.
-let sink = 0;
+// Let results escape the timed loop without retaining an entire sample.
+const sink = new Array(16);
 
 /**
  * Runs a single microbenchmark with warmup and batched samples.
  *
  * @param {string} name
  * @param {() => unknown} fn
- * @param {{ warmup?: number; samples?: number; minSampleMs?: number }} [opts]
+ * @param {{ warmup?: number; samples?: number; minSampleMs?: number; check?: (result: any) => void }} [opts]
  */
 function runBench(name, fn, opts = {}) {
     const warmup = opts.warmup ?? 200;
     const samples = opts.samples ?? 25;
     const minSampleMs = opts.minSampleMs ?? 8;
 
-    for (let i = 0; i < warmup; i++) {
-        if (fn() !== undefined) {
-            sink += 1;
-        }
+    function measure(count) {
+        const start = performance.now();
+        for (let i = 0; i < count; i++) sink[i % sink.length] = fn();
+        const elapsed = performance.now() - start;
+        const result = sink[(count - 1) % sink.length];
+        assert(result != null, `${name}: missing result`);
+        opts.check?.(result);
+        return elapsed;
     }
+    measure(warmup);
 
     // Calibrate batch size so each sample runs at least `minSampleMs`.
     let batch = 1;
     for (;;) {
-        const t0 = performance.now();
-        for (let i = 0; i < batch; i++) {
-            if (fn() !== undefined) {
-                sink += 1;
-            }
-        }
-        const dt = performance.now() - t0;
+        const dt = measure(batch);
         if (dt >= minSampleMs || batch >= 1_000_000) {
             break;
         }
@@ -88,13 +99,7 @@ function runBench(name, fn, opts = {}) {
     /** @type {number[]} */
     const perOpUs = [];
     for (let s = 0; s < samples; s++) {
-        const t0 = performance.now();
-        for (let i = 0; i < batch; i++) {
-            if (fn() !== undefined) {
-                sink += 1;
-            }
-        }
-        const elapsedMs = performance.now() - t0;
+        const elapsedMs = measure(batch);
         perOpUs.push((elapsedMs * 1000) / batch);
     }
 
@@ -104,7 +109,7 @@ function runBench(name, fn, opts = {}) {
     const p95Us = perOpUs[Math.floor(perOpUs.length * 0.95)] ?? meanUs;
     const opsPerSec = 1_000_000 / meanUs;
 
-    return { name, batch, opsPerSec, meanUs, p50Us, p95Us };
+    return { name, warmup, samples, batch, opsPerSec, meanUs, p50Us, p95Us };
 }
 
 /**
@@ -146,11 +151,12 @@ const zdtUtc = Temporal.ZonedDateTime.from("2026-06-15T12:00:00[UTC]");
 const dur = Temporal.Duration.from({ hours: 2, minutes: 30, seconds: 5 });
 const jsDate = new Date("2026-06-15T16:00:00.123Z");
 
-const nextRand = createLcg(2026);
+const instantRand = createLcg(2026);
+const slotRand = createLcg(1337);
 const baseNs = Temporal.Instant.from("2026-01-01T00:00:00Z").epochNanoseconds;
 const unsortedInstants = Array.from({ length: 1000 }, () =>
     Temporal.Instant.fromEpochNanoseconds(
-        baseNs + BigInt(nextRand() % 31_536_000) * 1_000_000_000n
+        baseNs + BigInt(Math.floor(instantRand() * 31_536_000)) * 1_000_000_000n
     )
 );
 const plainDates1k = Array.from({ length: 1000 }, (_, i) =>
@@ -165,7 +171,7 @@ const slots1k = Array.from({ length: 1000 }, (_, i) =>
     )
 );
 for (let i = slots1k.length - 1; i > 0; i--) {
-    const j = nextRand() % (i + 1);
+    const j = Math.floor(slotRand() * (i + 1));
     const tmp = slots1k[i];
     slots1k[i] = slots1k[j];
     slots1k[j] = tmp;
@@ -270,8 +276,41 @@ function naiveUncachedLocalizedFormat(zdt) {
     return `${weekday}, ${month} ${zdt.day}, ${zdt.year} ${tzPart?.value ?? zdt.offset}`;
 }
 
-/** @type {Array<{ group: string; name: string; fn: () => unknown; warmup?: number; samples?: number }>} */
+const dense = cron.parseCron("* * * * * *", { timeZone: "America/New_York" });
+const january = Temporal.Instant.from("2026-01-01T14:00Z");
+
+/** @type {Array<{ group: string; name: string; fn: () => unknown; warmup?: number; samples?: number; check?: (result: any) => void }>} */
 const benchmarks = [
+    ...["2026-03-07", "2026-03-08"].map((day, i) => {
+        const noon = Temporal.ZonedDateTime.from(
+            `${day}T12:00[America/New_York]`
+        );
+        const expected = noon.add({ seconds: 1 });
+        return {
+            group: "lookup",
+            name: `cron nextCronRun (dense, ${i ? "transition" : "ordinary"})`,
+            fn: () => cron.nextCronRun(dense, noon),
+            check: (result) => assert(result.equals(expected)),
+            warmup: 5,
+        };
+    }),
+    ...[2025, 1900].map((year) => {
+        const rule = recurrence.createRecurrenceRule({
+            dtstart: Temporal.ZonedDateTime.from(
+                `${year}-01-01T09:00[America/New_York]`
+            ),
+            frequency: "daily",
+            byMonth: [1],
+            byMonthDay: [1],
+        });
+        return {
+            group: "lookup",
+            name: `recurrence previousOccurrence (sparse, ${year})`,
+            fn: () => recurrence.previousOccurrence(rule, zdtNy),
+            check: (result) => assert(result.toInstant().equals(january)),
+            warmup: 5,
+        };
+    }),
     // head-to-head algorithmic baselines
     {
         group: "baseline",
@@ -498,7 +537,7 @@ const benchmarks = [
     },
 ];
 
-const filter = process.argv[2]?.toLowerCase();
+const filter = positionals[0]?.toLowerCase();
 const selected = filter
     ? benchmarks.filter(
           (b) =>
@@ -508,7 +547,7 @@ const selected = filter
     : benchmarks;
 
 if (selected.length === 0) {
-    console.error(`No benchmarks matched filter "${process.argv[2]}".`);
+    console.error(`No benchmarks matched filter "${filter}".`);
     process.exit(1);
 }
 
@@ -518,36 +557,46 @@ const runtimeName =
         : `Node ${process.version}`;
 const cpu = os.cpus()[0]?.model ?? "unknown CPU";
 
-console.log(`stellar-time benchmarks — ${runtimeName} | ${cpu}`);
-if (filter) {
-    console.log(`Filter: "${process.argv[2]}" (${selected.length} benchmarks)`);
-}
-console.log("");
-
-const nameCol = 52;
-console.log(
-    `${"Benchmark".padEnd(nameCol)} ${"Throughput".padStart(14)} ${"Mean".padStart(11)} ${"p50".padStart(11)} ${"p95".padStart(11)}`
+const environment = {
+    runtime: runtimeName,
+    temporal: values.polyfill ? "temporal-polyfill" : "native",
+    platform: `${os.platform()} ${os.release()} ${os.arch()}`,
+    cpu,
+    icu: process.versions.icu,
+    tzdata: process.versions.tz,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+};
+const results = selected.map((entry) =>
+    runBench(`${entry.group}: ${entry.name}`, entry.fn, entry)
 );
-console.log("-".repeat(nameCol + 51));
-
-let lastGroup = "";
-for (const entry of selected) {
-    if (entry.group !== lastGroup) {
-        if (lastGroup !== "") {
-            console.log("");
-        }
-        lastGroup = entry.group;
-    }
-    const res = runBench(`${entry.group}: ${entry.name}`, entry.fn, {
-        warmup: entry.warmup,
-        samples: entry.samples,
-    });
+if (values.json) {
+    console.log(JSON.stringify({ environment, results }, null, 2));
+} else {
     console.log(
-        `${res.name.slice(0, nameCol).padEnd(nameCol)} ${formatOps(res.opsPerSec).padStart(14)} ${formatLatency(res.meanUs).padStart(11)} ${formatLatency(res.p50Us).padStart(11)} ${formatLatency(res.p95Us).padStart(11)}`
+        `stellar-time benchmarks — ${Object.values(environment).filter(Boolean).join(" | ")}`
     );
-}
+    if (filter) {
+        console.log(`Filter: "${filter}" (${selected.length} benchmarks)`);
+    }
+    console.log("");
 
-// Reference sink once to keep dead-code elimination disabled.
-if (sink < 0) {
-    console.log(sink);
+    const nameCol = Math.max(...results.map((result) => result.name.length));
+    console.log(
+        `${"Benchmark".padEnd(nameCol)} ${"Throughput".padStart(14)} ${"Mean".padStart(11)} ${"p50".padStart(11)} ${"p95".padStart(11)}`
+    );
+    console.log("-".repeat(nameCol + 51));
+
+    let lastGroup = "";
+    for (const [i, entry] of selected.entries()) {
+        if (entry.group !== lastGroup) {
+            if (lastGroup !== "") {
+                console.log("");
+            }
+            lastGroup = entry.group;
+        }
+        const res = results[i];
+        console.log(
+            `${res.name.slice(0, nameCol).padEnd(nameCol)} ${formatOps(res.opsPerSec).padStart(14)} ${formatLatency(res.meanUs).padStart(11)} ${formatLatency(res.p50Us).padStart(11)} ${formatLatency(res.p95Us).padStart(11)}`
+        );
+    }
 }
