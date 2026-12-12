@@ -11,7 +11,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phases 11–14: migration guide (incl. breaking: `splitBy` calendar steps now anchor to start, Jan 31 by month → Feb 28, Mar 31), CHANGELOG, docs-site review (agent edits unreviewed), CI gates, independent audit (added 2026-12-12)
+- [ ] [P1] v2 phase 11: migration guide + v2 CHANGELOG entry — breaking `splitBy`/`eachInterval` start-anchored calendar steps (Jan 31 by month → Feb 28, Mar 31), all v2 fixes/APIs, perf wins and bundle growth from [baseline](v2-baseline.md) (added 2026-12-12)
+- [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
 - [ ] [P1] v2 phase 11: add TSDoc `@example` to 9 business functions (isHoliday, isBusinessDay, next/previousBusinessDay, add/subtract/countBusinessDays, eachBusinessDay, businessHoursBetween) and `eachHour` overloads (added 2026-12-12)
 - [ ] [P1] v2 phase 13: pin Bun in CI (`bun-version: latest`) — consumer bundle budgets were measured on Bun 1.4.5 and minifier changes can move them (added 2026-12-12)
 - [ ] [P1] v2 phase 13: gate `docs:build` in `bun run check`/CI — a root tsconfig lib change silently broke TypeDoc (fixed in `docs-site/tsconfig.typedoc.json`) (added 2026-12-12)
