@@ -248,6 +248,9 @@ interface Span {
     readonly source: AnyInterval;
     readonly start: bigint;
     readonly limit: bigint;
+    // Known points at `start` and `limit`, reused to avoid rebuilding zoned values.
+    readonly from?: AnyInterval["start"] | undefined;
+    readonly to?: AnyInterval["start"] | undefined;
 }
 
 function span(source: AnyInterval): Span {
@@ -290,8 +293,8 @@ function materialize<I extends AnyInterval>(s: Span): Result<I> {
     }
     return Object.freeze({
         kind: source.kind,
-        start: pointAt(source, start),
-        end: pointAt(source, end),
+        start: s.from ?? pointAt(source, start),
+        end: (!closed && s.to) || pointAt(source, end),
         bounds,
     }) as Result<I>;
 }
@@ -754,29 +757,31 @@ function scale(step: Temporal.Duration, n: number): Temporal.Duration {
 // clamped month ends and DST-shifted wall times do not accumulate: Jan 31 by
 // one month cuts at Feb 28 then Mar 31, not Mar 28. Exact time units give the
 // same cut either way, so they add to the previous cut and never scale n.
-function nextLimit(
+function nextCut(
     iv: AnyInterval,
+    from: AnyInterval["start"],
     cursor: bigint,
     n: number,
     limit: bigint,
     step: Temporal.Duration
-): bigint {
-    let next: bigint;
+): [bigint, AnyInterval["start"]?] {
+    let to: AnyInterval["start"];
     try {
-        next = hasCalendarUnits(step)
-            ? coordinate(iv.start.add(scale(step, n)))
-            : coordinate(pointAt(iv, cursor).add(step));
+        to = hasCalendarUnits(step)
+            ? iv.start.add(scale(step, n))
+            : from.add(step);
     } catch (error) {
         // A validated positive step can overshoot Temporal's maximum before
         // reaching a representable cut. Only the clipped remainder is needed.
-        if (error instanceof RangeError) return limit;
+        if (error instanceof RangeError) return [limit];
         throw error;
     }
+    const next = coordinate(to);
     if (next <= cursor)
         throw new RangeError(
             `Expected step to advance the ${iv.kind} interval.`
         );
-    return min(next, limit);
+    return next < limit ? [next, to] : [limit];
 }
 
 /**
@@ -816,13 +821,22 @@ function* partitions<I extends AnyInterval>(
 ): Generator<Result<I>, void, undefined> {
     const { start, limit } = span(interval);
     let cursor = start;
+    let from: AnyInterval["start"] | undefined = interval.start;
     for (let n = 1; cursor < limit; n++) {
-        const next =
+        from ??= pointAt(interval, cursor);
+        const [next, to]: [bigint, AnyInterval["start"]?] =
             cursor === limit - 1n
-                ? limit
-                : nextLimit(interval, cursor, n, limit, duration);
-        yield materialize<I>({ source: interval, start: cursor, limit: next });
+                ? [limit]
+                : nextCut(interval, from, cursor, n, limit, duration);
+        yield materialize<I>({
+            source: interval,
+            start: cursor,
+            limit: next,
+            from,
+            to,
+        });
         cursor = next;
+        from = to;
     }
 }
 

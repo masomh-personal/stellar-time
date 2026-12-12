@@ -15,11 +15,14 @@ import {
 import { format } from "../src/format.js";
 import { getOrCreateCached } from "../src/internal/cache.js";
 import {
+    eachInterval,
     gaps,
     instantInterval,
     intersectAll,
     merge,
+    splitBy,
     subtractAll,
+    zonedInterval,
 } from "../src/interval.js";
 import { parsePlainDate } from "../src/parse.js";
 import {
@@ -319,6 +322,29 @@ describe("performance & algorithmic complexity guards", () => {
                     iv.start.equals(remaining[2 * i]!.end) &&
                     iv.end.equals(remaining[2 * i + 1]!.start)
             )
+        ).toBe(true);
+    });
+
+    test("interval: eachInterval stops early and reuses each cut as the next start", () => {
+        const start = Temporal.ZonedDateTime.from(
+            "2026-03-08T00:00[America/New_York]"
+        );
+        const huge = zonedInterval(start, start.add({ hours: 1_000_000 }));
+        using additions = spyOn(Temporal.ZonedDateTime.prototype, "add");
+        const parts = eachInterval(huge, { hours: 1 });
+        const first = parts.next().value!;
+        const second = parts.next().value!;
+        parts.return();
+        expect(additions.mock.calls.length).toBe(2);
+        expect(second.start).toBe(first.end);
+        expect(second.start.hour).toBe(1);
+
+        const day = splitBy(zonedInterval(start, start.add({ days: 1 })), {
+            hours: 1,
+        });
+        expect(day).toHaveLength(23);
+        expect(
+            day.every((p, i) => i === 0 || p.start === day[i - 1]!.end)
         ).toBe(true);
     });
 
