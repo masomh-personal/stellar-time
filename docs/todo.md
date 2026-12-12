@@ -12,6 +12,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Active
 
 - [ ] [P1] v2 phase 14 independent audit, then release prep; after an approved release and deploy, re-verify the production site and npm package (added 2026-12-12)
+- [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
 <!-- Add active items sorted by priority (P0 -> P3):
