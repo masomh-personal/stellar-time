@@ -23,7 +23,7 @@ function metric({ covered, total, pct }) {
 
 function report(name, summary) {
     console.log(
-        `| ${name} | ${metric(summary.statements)} | ${metric(summary.branches)} |`
+        `| ${name} | ${metric(summary.statements)} | ${metric(summary.branches)} | ${metric(summary.functions)} | ${metric(summary.lines)} |`
     );
 }
 
@@ -103,7 +103,9 @@ try {
     for (const file of reports)
         map.merge(await Bun.file(join(work, file)).json());
     console.log(`Coverage from ${reports.length} process(es)`);
-    console.log("| Module | Statements | Branches |\n| --- | ---: | ---: |");
+    console.log(
+        "| Module | Statements | Branches | Functions | Lines |\n| --- | ---: | ---: | ---: | ---: |"
+    );
     for (const file of map.files().sort())
         report(file, map.fileCoverageFor(file).toSummary());
     report("Total", map.getCoverageSummary());
