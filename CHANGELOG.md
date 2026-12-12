@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Planned as 2.0.0. See the [v1 → v2 migration guide](docs/migration-v2.md) for examples and upgrade steps.
+Planned as 2.0.0. See the [v1 → v2 migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/) for examples and upgrade steps.
 
 ### Changed (breaking)
 

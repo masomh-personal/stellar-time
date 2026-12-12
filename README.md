@@ -218,7 +218,7 @@ To load the polyfill only where needed, or to fail fast with a clear message, se
 
 ## Upgrading from v1
 
-v2 keeps every v1 export and import path. It corrects results around DST transitions, calendar month ends, cron day matching and YEARLY recurrence, and rejects ambiguous parse patterns and explicit `null` options. Read the [migration guide](https://github.com/masomh-personal/stellar-time/blob/main/docs/migration-v2.md) before upgrading.
+v2 keeps every v1 export and import path. It corrects results around DST transitions, calendar month ends, cron day matching and YEARLY recurrence, and rejects ambiguous parse patterns and explicit `null` options. Read the [migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/) before upgrading.
 
 ---
 
@@ -228,7 +228,7 @@ v2 keeps every v1 export and import path. It corrects results around DST transit
 - **[API Reference](https://stellar-time.hamadeh.dev/api/)** — Complete TypeDoc reference for all 12 modules.
 - **[Specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md)** — Formal design contract, error semantics, and DST/calendar invariants.
 - **[Changelog](https://github.com/masomh-personal/stellar-time/blob/main/CHANGELOG.md)** — Release history.
-- **[Migrating from v1](https://github.com/masomh-personal/stellar-time/blob/main/docs/migration-v2.md)** — Breaking changes, replacements and new APIs in v2.
+- **[Migrating from v1](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/)** — Breaking changes, replacements and new APIs in v2.
 
 ---
 

@@ -124,6 +124,10 @@ export default defineConfig({
                             slug: "guides/compatibility-and-setup",
                         },
                         {
+                            label: "Migrating from v1",
+                            slug: "guides/migrating-to-v2",
+                        },
+                        {
                             label: "Choosing a Module",
                             slug: "guides/choosing-a-module",
                         },

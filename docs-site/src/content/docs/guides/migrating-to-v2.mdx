@@ -1,4 +1,7 @@
-# Migrating from v1 to v2
+---
+title: Migrating from v1 to v2
+description: Breaking changes, replacements and new APIs in stellar-time 2.0, with runnable before-and-after examples.
+---
 
 `stellar-time` 2.0.0 keeps every v1 export, import path and runtime requirement. It changes results where v1 was wrong or underspecified, rejects input v1 accepted by mistake, and adds a few APIs. Many applications upgrade without code changes. Check the list below if you use these features or have tests that pin v1 output.
 
@@ -210,7 +213,7 @@ formatCalendarRelative(Temporal.PlainDate.from("2026-02-28"), {
 
 ## Performance and size
 
-Benchmarks were measured on the same host with Node 26.15.0 and Bun 1.4.5, v1.0.1 against v2. Values are median microseconds per operation. The full tables are in [docs/v2-baseline.md](v2-baseline.md).
+Benchmarks were measured on the same host with Node 26.15.0 and Bun 1.4.5, v1.0.1 against v2. Values are median microseconds per operation. The full tables are in [v2 baseline measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md).
 
 | Case                                       | v1 (Node) | v2 (Node) |
 | ------------------------------------------ | --------: | --------: |
