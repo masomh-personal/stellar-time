@@ -13,6 +13,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 - [ ] [P1] v2 release (needs approval): push `feat/v2.0.0`, open PR, confirm first GitHub runs of `ci.yml` (new jobs) pass, merge, tag `v2.0.0` (npm publish via OIDC), deploy docs, then run `post-release.yml` and `extended.yml` once (added 2026-12-12)
 - [ ] [P2] Local Bun is the Linuxbrew 1.4.5 build (ICU 79.1); CI uses the official 1.4.5 binary (ICU 78.3), which returned empty `iso8601` month names that local tests missed. Install the official binary locally (or add a check against it) so local `check` matches CI (added 2026-12-12)
+- [ ] [P2] API pages render one "Throws" heading per `@throws` tag (93 pages, duplicate TOC entries) and drop the `{TypeError}`/`{RangeError}` class; pre-existing since v1. Merge into one section listing the error class per item (added 2026-12-12)
 - [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 13 B gzip headroom (5,491/5,504 B; emitted TSDoc counts); expect a rebudget on the next calendar change (added 2026-12-12)
 
