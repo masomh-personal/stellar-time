@@ -204,6 +204,7 @@ node --import temporal-polyfill/global ./app.mjs
 - **[API Reference](https://stellar-time.hamadeh.dev/api/)** — Complete TypeDoc reference for all 12 modules.
 - **[Specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md)** — Formal design contract, error semantics, and DST/calendar invariants.
 - **[Changelog](https://github.com/masomh-personal/stellar-time/blob/main/CHANGELOG.md)** — Release history.
+- **[Migrating from v1](https://github.com/masomh-personal/stellar-time/blob/main/docs/migration-v2.md)** — Breaking changes, replacements and new APIs in v2.
 
 ---
 
