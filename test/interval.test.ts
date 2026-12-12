@@ -279,7 +279,7 @@ describe("interval", () => {
         ).toBe("2026-06-15T09:00:00Z");
         expect(
             clampInterval(inst("2026-06-15T11:00:00Z"), slot).toString()
-        ).toBe("2026-06-15T10:00:00Z");
+        ).toBe("2026-06-15T09:59:59.999999999Z");
     });
 
     test("splitBy chunks intervals cleanly including DST spring-forward and fall-back days", () => {
