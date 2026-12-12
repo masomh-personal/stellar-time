@@ -13,7 +13,7 @@ jobs:
 
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: latest
+                  bun-version-file: .bun-version
 
             - uses: actions/setup-node@v7
               with:
@@ -22,38 +22,38 @@ jobs:
             - name: Install dependencies
               run: bun install --frozen-lockfile
 
-            - name: Format check
-              run: bun run format:check
-
-            - name: Lint
-              run: bun run lint
-
-            - name: Typecheck
-              run: bun run typecheck
-
-            - name: Build
-              run: bun run build
-
-            - name: Unit tests (Bun native Temporal)
-              run: bun test
-
-            - name: ESM smoke test (Node 26 native Temporal)
-              run: node scripts/smoke-node.mjs
-
-            - name: ESM smoke test (Node 26 with temporal-polyfill/global)
-              run: node --import temporal-polyfill/global scripts/smoke-node.mjs
+            # Same gate as local `bun run check`: format, lint, typecheck, build,
+            # tests, native + forced-polyfill smoke, size and consumer bundle
+            # budgets, and documentation examples.
+            - name: Full verification suite
+              run: bun run check
 
             - name: Validate package exports (publint)
               run: npx --yes publint
 
-            - name: Subpath bundle-size check
-              run: node scripts/check-size.mjs
+    docs:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
 
-            - name: Consumer bundle check (packed tarball)
-              run: bun run check:bundles
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: .bun-version
 
-            - name: Verify documentation examples
-              run: bun run docs:verify-examples
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Install dependencies
+              run: |
+                  bun install --frozen-lockfile
+                  bun install --cwd docs-site --frozen-lockfile
+
+            - name: Typecheck docs site
+              run: bun run --cwd docs-site typecheck
+
+            - name: Build docs site and verify internal links
+              run: bun run docs:build
 
     package:
         runs-on: ubuntu-24.04
@@ -62,7 +62,7 @@ jobs:
 
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: latest
+                  bun-version-file: .bun-version
 
             - uses: actions/setup-node@v7
               with:
@@ -87,7 +87,7 @@ jobs:
 
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: latest
+                  bun-version-file: .bun-version
 
             - uses: actions/setup-node@v7
               with:
