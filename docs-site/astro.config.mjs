@@ -98,6 +98,8 @@ export default defineConfig({
                         collapsed: false,
                     },
                     typeDoc: {
+                        entryFileName: "index.md",
+                        name: "API Reference",
                         excludeInternal: true,
                         excludePrivate: true,
                         readme: "none",
@@ -201,6 +203,7 @@ export default defineConfig({
                         },
                     ],
                 },
+                { label: "API Overview", slug: "api" },
                 typeDocSidebarGroup,
             ],
         }),

@@ -1,9 +1,9 @@
 ---
-title: stellar-time
-description: Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal.
+title: Temporal date and time utilities for TypeScript
+description: Parse and format dates, handle time zones and build business calendars, recurring events and cron schedules with stellar-time.
 template: splash
 hero:
-    tagline: Zero-dependency, pure-ESM TypeScript date and time utilities built directly on Stage 4 Temporal. 11 tree-shakeable modules for formatting, strict parsing, DST-safe calendars, intervals, SLAs, and recurrence.
+    tagline: TypeScript utilities for dates, time zones and scheduling. Work directly with Temporal values, from parsing a date to finding the next cron run.
     actions:
         - text: Getting Started
           link: /guides/getting-started/
@@ -13,7 +13,7 @@ hero:
           icon: document
           variant: secondary
         - text: API Reference
-          link: /api/functions/format/
+          link: /api/
           icon: open-book
           variant: minimal
 ---
@@ -25,11 +25,11 @@ import FeatureCard from "../../components/FeatureCard.astro";
 
 <div class="stellar-metrics">
     <a href="#complete-catalog" class="stellar-metric stellar-metric--sky">
-        <span class="stellar-metric-value">11</span>
+        <span class="stellar-metric-value">12</span>
         <span class="stellar-metric-title">Focused Modules</span>
         <span class="stellar-metric-label">
             Formatting, strict parsing, DST time zones, intervals, SLAs, and
-            RRULE recurrence.
+            RRULE recurrence and cron.
         </span>
         <span class="stellar-metric-cta">Explore catalog →</span>
     </a>
@@ -49,11 +49,11 @@ import FeatureCard from "../../components/FeatureCard.astro";
         href="/guides/engineering-and-testing/"
         class="stellar-metric stellar-metric--amber"
     >
-        <span class="stellar-metric-value">99.7%</span>
-        <span class="stellar-metric-title">Function Coverage</span>
+        <span class="stellar-metric-value">Node + Bun</span>
+        <span class="stellar-metric-title">Runtime Verification</span>
         <span class="stellar-metric-label">
-            Deterministic DST suites across Node 22/24/26, Bun, and verified
-            docs examples.
+            Explore DST tests, Node compatibility checks and executable
+            examples.
         </span>
         <span class="stellar-metric-cta">See verification →</span>
     </a>
@@ -61,8 +61,8 @@ import FeatureCard from "../../components/FeatureCard.astro";
         href="/guides/getting-started/"
         class="stellar-metric stellar-metric--violet"
     >
-        <span class="stellar-metric-value">&lt;= 5.6 KB</span>
-        <span class="stellar-metric-title">Per-Subpath Gzipped</span>
+        <span class="stellar-metric-value">ESM</span>
+        <span class="stellar-metric-title">Subpath Imports</span>
         <span class="stellar-metric-label">
             Import only the exact subpath you need with CI-enforced byte
             budgets.
@@ -109,7 +109,8 @@ yarn add stellar-time
 </TabItem>
 </Tabs>
 
-Every module ships as an independent pure-ESM subpath (such as `stellar-time/format` or `stellar-time/recurrence`) alongside a tree-shakeable root barrel.
+Use Node 26+ or Bun 1.4+ to run this example directly. On Node 22 or 24,
+[install and preload the polyfill](/guides/getting-started/#runtime-requirements) first.
 
 </div>
 <div>
@@ -124,7 +125,7 @@ const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
 format(date, "dddd, MMMM D, YYYY"); // "Monday, June 15, 2026"
 
 const ny = inTimeZone(
-    Temporal.Instant.from("2026-06-15T16:00:00Z"),
+    Temporal.Instant.from("2026-06-15T13:00:00Z"),
     "America/New_York"
 );
 nextDSTTransition(ny); // 2026-11-01T01:00:00-05:00[America/New_York]
@@ -188,6 +189,8 @@ if (!hasTemporalSupport()) {
 Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-and-setup/) for copy-paste SPA, SSR, and Node LTS recipes.
 
 ## Complete Catalog
+
+[Choose a module by task](/guides/choosing-a-module/) or [browse the API reference](/api/).
 
 <h3 id="core-and-interop" class="stellar-catalog-heading stellar-accent--sky">
     Core &amp; Interop
@@ -310,6 +313,14 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         badge="RFC 5545 RRULE"
         description="DST-safe daily/weekly/monthly/yearly recurrence engine with exdates, lazy queries, and RRULE round-tripping."
         href="/examples/recurrence/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="cron"
+        subpath="stellar-time/cron"
+        badge="Cron schedules"
+        description="Parse a cron expression, check whether a time matches and find runs within a date range."
+        href="/examples/cron/"
         accent="amber"
     />
 </CardGrid>

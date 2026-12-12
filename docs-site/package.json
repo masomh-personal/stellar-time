@@ -6,6 +6,9 @@
     "scripts": {
         "clean": "rm -rf .astro dist src/content/docs/api node_modules/.vite",
         "dev": "bun run clean && astro dev",
+        "typecheck": "astro check",
+        "verify": "bun run typecheck && bun run build && bun run verify:links",
+        "verify:links": "bun scripts/verify-site.mjs",
         "build": "bun run clean && astro build",
         "preview": "bun run build && astro preview"
     },
@@ -16,6 +19,7 @@
         "astro": "^7.4.14"
     },
     "devDependencies": {
+        "@astrojs/check": "^0.9.12",
         "starlight-typedoc": "^0.23.3",
         "temporal-polyfill": "^1.0.9",
         "typedoc": "^0.28.20",

@@ -14,3 +14,18 @@
 @import "./tables.css";
 @import "./api.css";
 @import "./pages.css";
+
+:where(a, button, summary, select, input):focus-visible {
+    outline: 2px solid var(--stellar-brand-accent);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+    }
+}

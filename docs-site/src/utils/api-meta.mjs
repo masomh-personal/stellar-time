@@ -1,5 +1,5 @@
 /**
- * Metadata for all 11 stellar-time modules used to render cohesive header chips,
+ * Metadata for stellar-time modules used to render cohesive header chips,
  * cookbook links, and API links across example and generated API pages.
  * @type {Record<string, { category: string; accent: "sky" | "emerald" | "violet" | "amber"; subpath: string; apiHref: string; cookbookHref: string }>}
  */

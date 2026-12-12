@@ -5,6 +5,12 @@ description: How stellar-time works on top of globalThis.Temporal, exact browser
 
 import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
 
+## Choose a setup
+
+- **Node 26+ or Bun 1.4+:** [run the first script](/guides/getting-started/#your-first-script) directly.
+- **Node 22 or 24:** install `temporal-polyfill@1` and run `node --import temporal-polyfill/global ./app.mjs`.
+- **Browsers and SSR:** [check for Temporal before starting your app](#how-to-use-it-properly-on-your-site-or-app). Client and server may need different setup.
+
 ## How `stellar-time` Works
 
 `stellar-time` is a **native-first, zero-dependency** library. It does **not** bundle its own date engine, wrapper classes, or polyfill. Instead, every function calls the runtime's standard `globalThis.Temporal` API directly.
@@ -37,11 +43,9 @@ Shipping dynamic polyfill fallback inside a library causes four serious problems
 | **Cloudflare Workers**            | `compatibility_date >= 2026-12-01`  | Native                       | Nothing (or `temporal` compat flag)            |
 | **React Native (Hermes)**         | Unsupported                         | **Needs polyfill**           | Import `temporal-polyfill/global` at app entry |
 
-<Aside type="caution" title="Which Polyfill Should I Use?">
-    Always use **`temporal-polyfill`** (`v1.x`, ~19 kB min+gzip, native
-    `BigInt`, Stage 4 compliant). **Do not use `@js-temporal/polyfill`** — it is
-    stuck on a stale alpha, bundles `JSBI` (~45–52 kB gzipped), and lacks a
-    clean ESM global shim.
+<Aside type="tip" title="Which Polyfill Should I Use?">
+    The Node compatibility checks use `temporal-polyfill` (`v1.x`). Its `global`
+    entry point installs the API that `stellar-time` expects.
 </Aside>
 
 ---
