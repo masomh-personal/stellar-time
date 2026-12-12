@@ -11,17 +11,20 @@ Every change is verified end-to-end by `bun run check`:
 bun run check
 ```
 
-This single command executes 9 gates in sequence:
+This single command executes 10 gates in sequence:
 
 1. **Formatting (`oxfmt --check .`)** — Enforces consistent formatting across source, tests, scripts, and docs.
 2. **Linting (`oxlint --deny-warnings`)** — Zero warnings allowed across `src`, `test`, `examples`, and `scripts`.
 3. **Typechecking (`tsc --noEmit`)** — TypeScript 7 strict mode with `isolatedDeclarations` and `ESNext.Temporal`.
 4. **Build (`tsc -p tsconfig.build.json`)** — Clean pure-ESM `.js` + `.d.ts` emit into `dist/`.
-5. **Unit, Edge-Case & Perf Tests (`bun test`)** — 102 deterministic tests (992 assertions) with **99.60% function / 98.76% line coverage**, including `test/perf.test.ts` algorithmic complexity guards (~27 ms total).
-6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises all 11 subpaths and root barrel reference equality on Node 26 native `Temporal`.
-7. **Node Polyfill Parity (`node --import temporal-polyfill/global scripts/smoke-node.mjs`)** — Verifies identical behavior on polyfilled Node 22/24/26.
-8. **Subpath Size Budgets (`node scripts/check-size.mjs`)** — Enforces per-subpath unminified gzipped byte limits in CI.
-9. **Documentation Example Verification (`node scripts/verify-docs-examples.mjs`)** — Typechecks and executes all 61 README/TSDoc examples plus all 11 standalone `examples/*.ts` files and asserts exact output parity with `docs-site` MDX pages.
+5. **Unit, Edge-Case & Perf Tests (`bun test`)** — 266 deterministic tests, including `test/perf.test.ts` algorithmic complexity guards. Coverage is measured separately with `bun scripts/coverage.mjs`.
+6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises all 12 subpaths and checks that the root barrel and subpaths export the same values.
+7. **Node Polyfill Parity (`node --import ./scripts/force-polyfill.mjs scripts/smoke-node.mjs`)** — Replaces native `Temporal` with `temporal-polyfill` and reruns the smoke test.
+8. **Emitted Size Budgets (`node scripts/check-size.mjs`)** — Gzipped limits for every exported `dist/` file.
+9. **Consumer Bundle Budgets (`bun scripts/verify-bundles.mjs`)** — Packs the tarball, installs it outside the repository and bundles single imports, a representative app, every subpath and the root namespace. Checks gzip budgets, root-versus-subpath tree-shaking parity, and that no unused module or polyfill code is included.
+10. **Documentation Example Verification (`node scripts/verify-docs-examples.mjs`)** — Typechecks and executes README/TSDoc examples and standalone `examples/*.ts` files on native and polyfilled `Temporal`.
+
+CI additionally runs `node scripts/verify-package.mjs`, which installs the packed tarball into isolated consumers on Node 22/24 (polyfill), Node 26 (native, forced polyfill, missing `Temporal`), Bun, and strict TypeScript 6/7 with `NodeNext` and `Bundler` resolution.
 
 For full Node (V8) and Bun (JSC) microbenchmark baselines, see the [Benchmarks](/guides/benchmarks/) guide (`bun run bench`).
 

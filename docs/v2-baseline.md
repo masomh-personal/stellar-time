@@ -172,3 +172,35 @@ Unreachable defensive branches, left in place:
 - `interval.ts` `nextCut`: rethrowing a non-`RangeError` from Temporal addition, and the "step must advance" error. No validated positive step has been found that fails to advance, so the documented iteration error is unconfirmed and goes to the audit.
 
 Remaining uncovered branches in business, calendar, format, interop, parse, recurrence and relative are not yet classified.
+
+## Phase 10 consumer bundles
+
+`bun scripts/verify-bundles.mjs` (also in `bun run check` and CI) packs a fresh tarball and installs it into a temporary consumer outside the checkout. It then bundles each case with Bun 1.4.5 (`target: "browser"`, minified). The script also checks that:
+
+- Every source in the bundle's source map is package `dist/` code reachable from the imported subpaths, so no unused module or polyfill is included.
+- Whole-module bundles keep every module they import.
+- A single function imported from the root produces the same sources as the same import from its subpath, within 32 B gzip.
+
+I confirmed both failure modes by introducing them on purpose: an unexpected module (reported as unused) and `temporal-polyfill/global` (reported as a foreign source). Budgets are measured gzip + ~10%, rounded up to 128 B. Namespace cases use the same consumer statement as the v1 table above.
+
+| Case                                   | Minified |   Gzip | v1 gzip | Budget |
+| -------------------------------------- | -------: | -----: | ------: | -----: |
+| root `format` (same as `./format`)     |    4,797 |  1,842 |       — |  2,048 |
+| root `compareTemporal`                 |    1,744 |    454 |       — |    512 |
+| root `isLeapYear`                      |      805 |    409 |       — |    512 |
+| app: parse, business, format, interval |   17,058 |  5,677 |       — |  6,272 |
+| `./probe`                              |      750 |    502 |     464 |    640 |
+| `./compare`                            |    5,435 |  1,492 |   1,449 |  1,664 |
+| `./calendar`                           |    7,199 |  2,531 |   1,884 |  2,816 |
+| `./timezone`                           |    4,520 |  1,724 |   1,634 |  1,920 |
+| `./format`                             |    5,427 |  2,125 |   1,874 |  2,432 |
+| `./parse`                              |    7,615 |  2,988 |   2,174 |  3,328 |
+| `./relative`                           |    6,373 |  2,474 |   2,132 |  2,816 |
+| `./interop`                            |    2,079 |    923 |     860 |  1,024 |
+| `./interval`                           |    9,324 |  3,350 |   3,598 |  3,712 |
+| `./business`                           |   15,202 |  4,817 |   3,842 |  5,376 |
+| `./recurrence`                         |   14,941 |  5,179 |   4,692 |  5,760 |
+| `./cron`                               |    7,872 |  3,451 |   3,114 |  3,840 |
+| root namespace                         |   74,951 | 22,823 |  20,301 | 25,216 |
+
+The root namespace grew 12% in gzip (minified +0.1%) with all v2 fixes and phase 8 APIs. Interval shrank. The largest growth (business +975 B, parse +814 B, calendar +647 B) matches the code growth explained in the emitted-size rebudget. `verify-package.mjs` passed (78 files; Node 22/24/26, Bun, TypeScript 6/7 with NodeNext and Bundler); `env bun audit` found no vulnerabilities; `npx --yes publint` reported "All good!".

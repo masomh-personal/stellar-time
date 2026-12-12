@@ -11,9 +11,9 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phase 10: consumer bundle measurement/budgets (`verify-bundles.mjs` never written); wire `verify-package.mjs` into CI (added 2026-12-12)
 - [ ] [P1] v2 phases 11–14: migration guide (incl. breaking: `splitBy` calendar steps now anchor to start, Jan 31 by month → Feb 28, Mar 31), CHANGELOG, docs-site review (agent edits unreviewed), CI gates, independent audit (added 2026-12-12)
 - [ ] [P1] v2 phase 11: add TSDoc `@example` to 9 business functions (isHoliday, isBusinessDay, next/previousBusinessDay, add/subtract/countBusinessDays, eachBusinessDay, businessHoursBetween) and `eachHour` overloads (added 2026-12-12)
+- [ ] [P1] v2 phase 13: pin Bun in CI (`bun-version: latest`) — consumer bundle budgets were measured on Bun 1.4.5 and minifier changes can move them (added 2026-12-12)
 - [ ] [P1] v2 phase 13: gate `docs:build` in `bun run check`/CI — a root tsconfig lib change silently broke TypeDoc (fixed in `docs-site/tsconfig.typedoc.json`) (added 2026-12-12)
 - [ ] [P2] Classify remaining uncovered branches in business/calendar/format/interop/parse/recurrence/relative, and confirm whether the `splitBy`/`eachInterval` nonadvancing-step error is reachable (TSDoc documents it) (added 2026-12-12)
 - [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
@@ -32,6 +32,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] v2 phase 10: `verify-bundles.mjs` (packed-tarball consumer bundles, 17 gzip budgets, tree-shaking parity, unused-module/polyfill detection) in `check` + CI; `verify-package` CI job; check-size budgets must match exports; smoke checks root has no extra exports; audit + publint clean (done 2026-12-12)
 - [x] [P1] v2 phase 9: timezone branches 78.46%→98.46%; total statements 99.22%, branches 98.29%, functions 314/315 (unreachable comparator), lines 99.41%; per-module table and unreachable branches in [baseline](v2-baseline.md); coverage.mjs reports functions/lines (done 2026-12-12)
 - [x] [P1] v2 phase 7: bench rerun v1.0.1 vs v2 on Node/Bun recorded in [baseline](v2-baseline.md); dense cron transition 19 ms→4.5 µs, sparse 1900 previous 51 ms→127 µs; fixed `splitBy` per-part ZonedDateTime rebuilds (55→12 µs Node), `isDST` UTC/fixed-offset fast path; added eachInterval laziness/reuse invariant (done 2026-12-12)
 - [x] [P1] Anchor `splitBy`/`eachInterval` calendar-unit cuts at `start + n × step` (no month-end or DST wall-time drift); TSDoc, spec, docs-site example and polyfill smoke updated (done 2026-12-12)
