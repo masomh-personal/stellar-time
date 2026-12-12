@@ -12,7 +12,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 ## Active
 
 - [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
-- [ ] [P1] v2 phase 11: add TSDoc `@example` to 9 business functions (isHoliday, isBusinessDay, next/previousBusinessDay, add/subtract/countBusinessDays, eachBusinessDay, businessHoursBetween) and `eachHour` overloads (added 2026-12-12)
+- [ ] [P1] v2 phase 11 remainder: review README against plan §16 requirements (polyfill setup, TS guidance, bundle info, exception names, stale metrics) and extend `verify-docs-examples.mjs` to internal doc links (added 2026-12-12)
 - [ ] [P1] v2 phase 13: pin Bun in CI (`bun-version: latest`) — consumer bundle budgets were measured on Bun 1.4.5 and minifier changes can move them (added 2026-12-12)
 - [ ] [P1] v2 phase 13: gate `docs:build` in `bun run check`/CI — a root tsconfig lib change silently broke TypeDoc (fixed in `docs-site/tsconfig.typedoc.json`) (added 2026-12-12)
 - [ ] [P2] Classify remaining uncovered branches in business/calendar/format/interop/parse/recurrence/relative, and confirm whether the `splitBy`/`eachInterval` nonadvancing-step error is reachable (TSDoc documents it) (added 2026-12-12)
@@ -32,6 +32,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] v2 phase 11: TSDoc `@example` on the 9 business-day helpers and each `eachHour` overload (every exported signature now has one); docs verifier now asserts result comments on dotted calls such as `Array.from(...)` (144 snippets, 118 assertions) (done 2026-12-12)
 - [x] [P1] v2 phase 11: [migration guide](migration-v2.md) (before/after examples checked against a v1.0.1 build, run by `docs:verify-examples`), `[Unreleased]` CHANGELOG entry and README link (done 2026-12-12)
 - [x] [P1] v2 phase 10: `verify-bundles.mjs` (packed-tarball consumer bundles, 17 gzip budgets, tree-shaking parity, unused-module/polyfill detection) in `check` + CI; `verify-package` CI job; check-size budgets must match exports; smoke checks root has no extra exports; audit + publint clean (done 2026-12-12)
 - [x] [P1] v2 phase 9: timezone branches 78.46%→98.46%; total statements 99.22%, branches 98.29%, functions 314/315 (unreachable comparator), lines 99.41%; per-module table and unreachable branches in [baseline](v2-baseline.md); coverage.mjs reports functions/lines (done 2026-12-12)
