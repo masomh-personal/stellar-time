@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
     existsSync,
-    mkdirSync,
+    mkdtempSync,
     readdirSync,
     readFileSync,
     rmSync,
@@ -11,91 +12,112 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TEMP_DIR = path.join(ROOT, "dist", ".verify-docs-examples");
-const STELLAR_IMPORT_RE = /from\s+["']stellar-time(?:\/[^"']*)?["']/;
-const MD_FENCE_RE = /```(ts|typescript)([^\n]*)\n([\s\S]*?)```/g;
+const SITE = path.join(ROOT, "docs-site/src/content/docs");
+const MD_FENCE_RE =
+    /^[ \t]*```(ts|typescript|js|javascript|mts|mjs)\b([^\n]*)\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
 const DOC_COMMENT_RE = /\/\*\*[\s\S]*?\*\//g;
 const EXAMPLE_TAG_RE = /@example\b([\s\S]*?)(?=\n\s*\*\s*@|\s*\*\/)/g;
-const OUTPUT_BLOCK_RE = /```text\s+title="Output"\n([\s\S]*?)```/;
+const OUTPUT_BLOCK_RE = /```text\s+title="Output"\n([\s\S]*?)```/g;
+const MODES = [
+    { name: "native", args: [] },
+    {
+        name: "forced polyfill",
+        args: ["--import", "./scripts/force-polyfill.mjs"],
+    },
+];
 
 /**
- * @typedef {{ id: string; source: string; code: string }} ExtractedExample
+ * @typedef {{ id: string; source: string; code: string; output?: string }} ExtractedExample
  */
 
 /**
- * Extracts runnable TypeScript examples referencing `stellar-time` from a Markdown file.
+ * Extract every JS/TS fence, including setup and Temporal-only snippets.
  *
  * @param {string} filePath
  * @returns {ExtractedExample[]}
  */
-function extractMarkdownExamples(filePath) {
-    const content = readFileSync(filePath, "utf8");
+function extractExamples(filePath) {
+    const content = readFileSync(filePath, "utf8").replaceAll("\r\n", "\n");
     const relPath = path.relative(ROOT, filePath);
+    const tsdoc = filePath.endsWith(".ts");
+    const blocks = tsdoc
+        ? [...content.matchAll(DOC_COMMENT_RE)].flatMap(([comment]) =>
+              [...comment.matchAll(EXAMPLE_TAG_RE)].map(([, block]) =>
+                  block.replace(/^[ \t]*\* ?/gm, "")
+              )
+          )
+        : [content];
     /** @type {ExtractedExample[]} */
     const examples = [];
-    let index = 0;
-
-    for (const match of content.matchAll(MD_FENCE_RE)) {
-        const info = match[2] ?? "";
-        const code = match[3] ?? "";
-        if (/\b(?:no-verify|skip-verify)\b/.test(info)) {
-            continue;
+    for (const block of blocks) {
+        const fences = [...block.matchAll(MD_FENCE_RE)];
+        if (tsdoc && !fences.length)
+            throw new Error(
+                `${relPath}: @example needs a fenced JS/TS snippet.`
+            );
+        for (const [i, match] of fences.entries()) {
+            const index = examples.length + 1;
+            const source = `${relPath}#example-${index}`;
+            if (
+                /\b(?:no-verify|skip-verify)\b/.test(match[2]) ||
+                !match[3].trim()
+            ) {
+                throw new Error(
+                    `${source}: provide a runnable snippet or an explicit fixture.`
+                );
+            }
+            const following = block.slice(
+                match.index + match[0].length,
+                fences[i + 1]?.index
+            );
+            const outputs = [...following.matchAll(OUTPUT_BLOCK_RE)];
+            if (outputs.length > 1)
+                throw new Error(`${source}: ambiguous output blocks.`);
+            examples.push({
+                id: `${relPath.replaceAll(/[^\w.-]/g, "_")}-${index}`,
+                source,
+                code: match[3].trimEnd(),
+                output: outputs[0]?.[1].trimEnd(),
+            });
         }
-        if (!STELLAR_IMPORT_RE.test(code)) {
-            continue;
-        }
-        index += 1;
-        examples.push({
-            id: `md-${relPath.replaceAll(/[^\w.-]/g, "_")}-${index}`,
-            source: `${relPath}#example-${index}`,
-            code: code.trimEnd(),
-        });
     }
 
     return examples;
 }
 
-/**
- * Extracts fenced TypeScript `@example` blocks from JSDoc comments in a source file.
- *
- * @param {string} filePath
- * @returns {ExtractedExample[]}
- */
-function extractTSDocExamples(filePath) {
-    const content = readFileSync(filePath, "utf8");
-    const relPath = path.relative(ROOT, filePath);
-    /** @type {ExtractedExample[]} */
-    const examples = [];
-    let index = 0;
+// Assert literal result comments on complete, top-level calls. Leave prose alone.
+function withAssertions(code) {
+    const result =
+        /^(?:const (\w+) = )?([a-zA-Z]\w*\([^;]*?\)[.\w]*);[ \t]*\n?[ \t]*\/\/ ("[^"\n]*"|true|false|null|-?\d+|\d{4}-\d\d-\d\d\S*|\d\d:\d\d:\d\d|\[(?:\d{4}-\d\d-\d\d(?:, )?)*\])(?: \([^\n]*\))?$/gm;
+    return code.replace(result, (statement, binding, call, literal) => {
+        const value = binding ?? call;
+        const prefix = binding ? `${statement}\n` : "";
+        const temporal = /^\d{4}-|^\d\d:/.test(literal);
+        const array = literal.startsWith("[");
+        const actual = array
+            ? `Array.from(${value}, String)`
+            : temporal
+              ? `String(${value})`
+              : value;
+        const expected = array
+            ? literal.slice(1, -1).split(", ").filter(Boolean)
+            : temporal
+              ? literal
+              : JSON.parse(literal);
+        return `${prefix}__assert.deepEqual(${actual}, ${JSON.stringify(expected)});`;
+    });
+}
 
-    for (const commentMatch of content.matchAll(DOC_COMMENT_RE)) {
-        const comment = commentMatch[0];
-        for (const exMatch of comment.matchAll(EXAMPLE_TAG_RE)) {
-            const rawBlock = (exMatch[1] ?? "")
-                .split("\n")
-                .map((line) => line.replace(/^\s*\*\s?/, ""))
-                .join("\n");
-
-            for (const fenceMatch of rawBlock.matchAll(MD_FENCE_RE)) {
-                const info = fenceMatch[2] ?? "";
-                const code = fenceMatch[3] ?? "";
-                if (/\b(?:no-verify|skip-verify)\b/.test(info)) {
-                    continue;
-                }
-                if (!STELLAR_IMPORT_RE.test(code)) {
-                    continue;
-                }
-                index += 1;
-                examples.push({
-                    id: `tsdoc-${relPath.replaceAll(/[^\w.-]/g, "_")}-${index}`,
-                    source: `${relPath}#@example-${index}`,
-                    code: code.trimEnd(),
-                });
-            }
-        }
-    }
-
-    return examples;
+function withContext({ source, code }) {
+    if (!source.includes("/guides/compatibility-and-setup.mdx#")) return code;
+    // The browser entry uses bundler resolution. Supply its app module for Node ESM.
+    return code
+        .replace('import("./app")', 'import("./app.mts")')
+        .replace(/^bootstrap\(\);$/m, "await bootstrap();")
+        .replace(
+            "Temporal.Now.instant()",
+            'Temporal.Instant.from("2026-06-15T16:00:00Z")'
+        );
 }
 
 /**
@@ -210,23 +232,20 @@ function verifyStandaloneDocsSiteExamples(expectedSlugs) {
             );
         }
 
-        const outMatch = OUTPUT_BLOCK_RE.exec(mdxContent);
+        const outMatch = mdxContent.match(new RegExp(OUTPUT_BLOCK_RE.source));
         if (!outMatch?.[1]) {
             throw new Error(
                 `Missing \`\`\`text title="Output" block in ${slug}.mdx.`
             );
         }
         const expectedOutput = outMatch[1].trimEnd();
-        const actualOutput = execFileSync(process.execPath, [tsPath], {
-            cwd: ROOT,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-        }).trimEnd();
-
-        if (actualOutput !== expectedOutput) {
-            throw new Error(
-                `Output mismatch in examples/${slug}.ts:\n--- expected ---\n${expectedOutput}\n--- actual ---\n${actualOutput}`
-            );
+        for (const mode of MODES) {
+            const actualOutput = runNode(mode.args, tsPath);
+            if (actualOutput !== expectedOutput) {
+                throw new Error(
+                    `[${mode.name}] Output mismatch in examples/${slug}.ts:\n--- expected ---\n${expectedOutput}\n--- actual ---\n${actualOutput}`
+                );
+            }
         }
     }
 
@@ -247,97 +266,124 @@ if (!existsSync(path.join(ROOT, "dist", "index.js"))) {
 
 await verifyReadmeModuleTable(expectedSlugs);
 
-/** @type {ExtractedExample[]} */
-const examples = [];
-
-examples.push(...extractMarkdownExamples(path.join(ROOT, "README.md")));
-
-const docsDir = path.join(ROOT, "docs");
-if (existsSync(docsDir)) {
-    for (const entry of readdirSync(docsDir).sort()) {
-        if (entry.endsWith(".md")) {
-            examples.push(
-                ...extractMarkdownExamples(path.join(docsDir, entry))
-            );
-        }
-    }
+/** @param {string} dir @param {(name: string) => boolean} keep @returns {string[]} */
+function listFiles(dir, keep) {
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir, { withFileTypes: true, recursive: true })
+        .filter((entry) => entry.isFile() && keep(entry.name))
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .filter((file) => !file.includes(`${path.sep}api${path.sep}`))
+        .sort();
 }
 
-const srcDir = path.join(ROOT, "src");
-for (const entry of readdirSync(srcDir).sort()) {
-    if (entry.endsWith(".ts")) {
-        examples.push(...extractTSDocExamples(path.join(srcDir, entry)));
-    }
-}
-
+const sources = [
+    path.join(ROOT, "README.md"),
+    ...listFiles(path.join(ROOT, "docs"), (name) => name.endsWith(".md")),
+    ...listFiles(path.join(ROOT, "src"), (name) => name.endsWith(".ts")),
+    ...listFiles(SITE, (name) => name.endsWith(".mdx") || name.endsWith(".md")),
+];
+const examples = sources.flatMap(extractExamples);
 if (examples.length === 0) {
     throw new Error("No runnable documentation examples were found to verify.");
 }
 
-rmSync(TEMP_DIR, { recursive: true, force: true });
-mkdirSync(TEMP_DIR, { recursive: true });
+let assertionCount = 0;
+// Self-referencing `stellar-time` imports resolve only inside the package scope.
+const tempDir = mkdtempSync(path.join(ROOT, "dist", ".verify-docs-"));
+
+/** @param {string[]} args @param {string} file */
+function runNode(args, file) {
+    return execFileSync(process.execPath, [...args, file], {
+        cwd: ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 30_000,
+    }).trimEnd();
+}
 
 try {
-    /** @type {{ example: ExtractedExample; filePath: string }[]} */
-    const written = [];
-    for (const example of examples) {
-        const filePath = path.join(TEMP_DIR, `${example.id}.mts`);
+    // Fixture for the setup guide's dynamically imported application module.
+    writeFileSync(
+        path.join(tempDir, "app.mts"),
+        "export function mountApp(): void {}\n"
+    );
+    const written = examples.map((example) => {
+        const filePath = path.join(tempDir, `${example.id}.mts`);
+        const code = withAssertions(withContext(example));
+        assertionCount += code.split("__assert.deepEqual(").length - 1;
         writeFileSync(
             filePath,
-            `// Source: ${example.source}\n${example.code}\nexport {};\n`,
-            "utf8"
+            `// Source: ${example.source}\nimport __assert from "node:assert/strict";\n${code}\nexport {};\n`
         );
-        written.push({ example, filePath });
-    }
-
-    const tsconfigPath = path.join(TEMP_DIR, "tsconfig.json");
-    writeFileSync(
-        tsconfigPath,
-        JSON.stringify(
-            {
-                compilerOptions: {
-                    target: "ES2022",
-                    module: "NodeNext",
-                    moduleResolution: "NodeNext",
-                    lib: ["ES2022", "ESNext.Temporal"],
-                    strict: true,
-                    noUncheckedIndexedAccess: true,
-                    exactOptionalPropertyTypes: true,
-                    skipLibCheck: true,
-                    noEmit: true,
-                },
-                include: ["./*.mts"],
-            },
-            null,
-            4
-        ),
-        "utf8"
-    );
-
-    const tscBin = path.join(ROOT, "node_modules", ".bin", "tsc");
-    execFileSync(tscBin, ["--noEmit", "-p", tsconfigPath], {
-        cwd: ROOT,
-        stdio: "inherit",
+        return { example, filePath };
     });
 
-    for (const { example, filePath } of written) {
+    writeFileSync(
+        path.join(tempDir, "tsconfig.json"),
+        JSON.stringify({
+            compilerOptions: {
+                target: "ES2022",
+                module: "NodeNext",
+                moduleResolution: "NodeNext",
+                lib: ["ES2022", "ES2025.Collection", "ESNext.Temporal"],
+                types: ["node"],
+                strict: true,
+                noUncheckedIndexedAccess: true,
+                exactOptionalPropertyTypes: true,
+                allowImportingTsExtensions: true,
+                skipLibCheck: true,
+                noEmit: true,
+            },
+            include: ["./*.mts"],
+        })
+    );
+    execFileSync(
+        path.join(ROOT, "node_modules", ".bin", "tsc"),
+        ["--noEmit", "-p", path.join(tempDir, "tsconfig.json")],
+        { cwd: ROOT, stdio: "inherit" }
+    );
+
+    // Examples with an expected output run alone; the rest share one runner.
+    const batched = written.filter(
+        ({ example }) => example.output === undefined
+    );
+    const runner = path.join(tempDir, "runner.mjs");
+    writeFileSync(
+        runner,
+        batched
+            .map(
+                ({ example, filePath }) =>
+                    `try { await import(${JSON.stringify(pathToFileURL(filePath).href)}); } catch (error) { throw new Error(${JSON.stringify(`Runtime failure in ${example.source}`)}, { cause: error }); }`
+            )
+            .join("\n")
+    );
+    for (const mode of MODES) {
         try {
-            await import(pathToFileURL(filePath).href);
+            runNode(mode.args, runner);
         } catch (error) {
-            throw new Error(
-                `Runtime failure in ${example.source}: ${error instanceof Error ? error.message : String(error)}`,
-                { cause: error }
+            throw new Error(`[${mode.name}] ${error.stderr ?? error}`, {
+                cause: error,
+            });
+        }
+        for (const { example, filePath } of written) {
+            if (example.output === undefined) continue;
+            const actual = runNode(mode.args, filePath);
+            assert.equal(
+                actual,
+                example.output,
+                `[${mode.name}] Output mismatch in ${example.source}`
             );
         }
     }
 } finally {
-    rmSync(TEMP_DIR, { recursive: true, force: true });
+    rmSync(tempDir, { recursive: true, force: true });
 }
 
 const standaloneCount = verifyStandaloneDocsSiteExamples(expectedSlugs);
-const standaloneSummary =
-    standaloneCount > 0 ? ` + ${standaloneCount} docs-site examples` : "";
+const withOutput = examples.filter(
+    (example) => example.output !== undefined
+).length;
 
 console.log(
-    `Verified ${examples.length} documentation examples (typecheck + Node execution) and ${expectedSlugs.length} README subpath export tables${standaloneSummary}.`
+    `Verified ${examples.length} documentation examples (${assertionCount} result-comment assertions, ${withOutput} with expected output; typecheck + ${MODES.map((m) => m.name).join(" and ")} Node execution), ${expectedSlugs.length} README subpath export tables and ${standaloneCount} standalone examples.`
 );

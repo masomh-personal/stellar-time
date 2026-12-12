@@ -35,6 +35,7 @@
     },
     "files": [
         "dist",
+        "src",
         "README.md",
         "LICENSE"
     ],
@@ -102,7 +103,8 @@
         "format": "oxfmt --write .",
         "format:check": "oxfmt --check .",
         "smoke:node": "node scripts/smoke-node.mjs",
-        "smoke:node:polyfill": "node --import temporal-polyfill/global scripts/smoke-node.mjs",
+        "smoke:node:polyfill": "node --import ./scripts/force-polyfill.mjs scripts/smoke-node.mjs",
+        "verify:business": "node scripts/verify-business.mjs && node --import ./scripts/force-polyfill.mjs scripts/verify-business.mjs",
         "check:size": "node scripts/check-size.mjs",
         "bench": "node scripts/bench.mjs",
         "docs": "bun run --cwd docs-site preview",
