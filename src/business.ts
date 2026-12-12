@@ -505,9 +505,7 @@ function getHolidayDatesForYear(
     calendar: BusinessCalendar,
     year: number
 ): ReadonlySet<string> {
-    if (calendar.holidays.length === 0) {
-        return new Set();
-    }
+    // Callers return early for calendars without holidays.
     const state = calendarStates.get(calendar)!;
     return getOrCreateCached(state.holidayYearCache, String(year), () => {
         const dates = new Set<string>();

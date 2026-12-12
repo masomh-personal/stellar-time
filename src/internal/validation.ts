@@ -180,7 +180,7 @@ export function checkValidTimeZone(id: unknown): id is string {
 
 export function assertValidTimeZone(
     id: unknown,
-    name = "timeZone"
+    name: string
 ): asserts id is string {
     assertString(id, name);
     if (!checkValidTimeZone(id)) {

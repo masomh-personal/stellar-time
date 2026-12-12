@@ -154,6 +154,12 @@ test("locale week settings validate input and runtime data", () => {
     });
     expect(() => localeWeekSettings("en")).toThrow(RangeError);
 
+    Object.defineProperty(proto, "weekInfo", {
+        configurable: true,
+        get: () => ({ firstDay: 1, weekend: "6,7" }),
+    });
+    expect(() => localeWeekSettings("en")).toThrow(/weekend to be an array/);
+
     delete proto.weekInfo;
     expect(() => localeWeekSettings("en")).toThrow(/week info is unavailable/);
 });
