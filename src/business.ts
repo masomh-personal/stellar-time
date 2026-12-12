@@ -1,4 +1,5 @@
 import type { DayOfWeek } from "./calendar.js";
+import { zonedInterval, type ZonedInterval } from "./interval.js";
 import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertDayOfWeek,
@@ -114,6 +115,8 @@ const MAX_DAYS_IN_MONTH = [
 ] as const;
 
 const MAX_CONSECUTIVE_NON_BUSINESS_DAYS = 1461;
+const MIN_YEAR = -271821;
+const MAX_YEAR = 275760;
 
 interface InternalCalendarState {
     readonly weekendSet: ReadonlySet<DayOfWeek>;
@@ -136,6 +139,13 @@ function createFrozenReadonlySet<T>(source: Set<T>): ReadonlySet<T> {
         has(value: T): boolean {
             return source.has(value);
         },
+        union: source.union.bind(source),
+        intersection: source.intersection.bind(source),
+        difference: source.difference.bind(source),
+        symmetricDifference: source.symmetricDifference.bind(source),
+        isSubsetOf: source.isSubsetOf.bind(source),
+        isSupersetOf: source.isSupersetOf.bind(source),
+        isDisjointFrom: source.isDisjointFrom.bind(source),
         forEach(
             callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void,
             thisArg?: unknown
@@ -184,10 +194,10 @@ function assertIntegerInRange(
 }
 
 function validateHolidayRule(rule: unknown, index: number): HolidayRule {
-    if (typeof rule !== "object" || rule === null) {
+    if (typeof rule !== "object" || rule === null || Array.isArray(rule)) {
         throw new TypeError(`Expected holidays[${index}] to be an object.`);
     }
-    const candidate = rule as Record<string, unknown>;
+    const candidate: Record<string, unknown> = { ...rule };
     const kind = candidate["kind"];
     const name = candidate["name"];
     if (name !== undefined && typeof name !== "string") {
@@ -219,7 +229,7 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
             maxDay,
             `holidays[${index}].day`
         );
-        const observance = candidate["observance"] ?? "none";
+        const { observance = "none" } = candidate;
         assertString(observance, `holidays[${index}].observance`);
         if (!VALID_OBSERVANCES.has(observance)) {
             throw new RangeError(
@@ -327,7 +337,11 @@ export function createBusinessCalendar(
 ): BusinessCalendar {
     assertOptionsObject(options);
 
-    const weekendInput = options?.weekendDays ?? [6, 7];
+    const {
+        weekendDays: weekendInput = [6, 7],
+        holidays: holidayInput = [],
+        workingHours: hours,
+    } = options ?? {};
     if (!Array.isArray(weekendInput)) {
         throw new TypeError("Expected options.weekendDays to be an array.");
     }
@@ -343,22 +357,18 @@ export function createBusinessCalendar(
         );
     }
 
-    const holidayInput = options?.holidays ?? [];
     if (!Array.isArray(holidayInput)) {
         throw new TypeError("Expected options.holidays to be an array.");
     }
     const holidays = Object.freeze(
-        holidayInput.map((rule, idx) => validateHolidayRule(rule, idx))
+        Array.from(holidayInput, validateHolidayRule)
     );
 
     let workingHours: WorkingHours;
-    if (options?.workingHours !== undefined) {
-        const wh = options.workingHours;
-        if (typeof wh !== "object" || wh === null) {
-            throw new TypeError(
-                "Expected options.workingHours to be an object."
-            );
-        }
+    if (hours !== undefined) {
+        assertOptionsObject(hours, "options.workingHours");
+        const { start, end, timeZone } = hours;
+        const wh = { start, end, timeZone };
         if (!isPlainTime(wh.start)) {
             throw new TypeError(
                 "Expected options.workingHours.start to be a Temporal.PlainTime."
@@ -427,6 +437,23 @@ function resolveRuleForYear(
     if (rule.kind === "date") {
         return rule.date.year === year ? rule.date : null;
     }
+    // Resolve built-ins in an equivalent complete Gregorian cycle. Observance
+    // may move an otherwise unrepresentable weekend into the supported range.
+    if (rule.kind !== "custom" && (year === MIN_YEAR || year === MAX_YEAR)) {
+        const shift = year === MIN_YEAR ? 400 : -400;
+        const observed = resolveRuleForYear(rule, year + shift);
+        if (!observed) return null;
+        const y = observed.year - shift;
+        const md = observed.month * 100 + observed.day;
+        if (
+            y < MIN_YEAR ||
+            y > MAX_YEAR ||
+            (y === MIN_YEAR && md < 419) ||
+            (y === MAX_YEAR && md > 913)
+        )
+            return null;
+        return new Temporal.PlainDate(y, observed.month, observed.day);
+    }
     if (rule.kind === "fixed") {
         const daysInMonth = Temporal.PlainYearMonth.from({
             year,
@@ -485,7 +512,9 @@ function getHolidayDatesForYear(
     return getOrCreateCached(state.holidayYearCache, String(year), () => {
         const dates = new Set<string>();
         // Check adjacent years so observance shifts across Dec 31 / Jan 1 are captured.
-        for (let y = year - 1; y <= year + 1; y++) {
+        for (const offset of [-1, 0, 1]) {
+            const y = year + offset;
+            if (y < MIN_YEAR || y > MAX_YEAR) continue;
             for (const rule of calendar.holidays) {
                 const d = resolveRuleForYear(rule, y);
                 if (d !== null && d.year === year) {
@@ -526,7 +555,7 @@ export function isHoliday(
  * @param calendar - Optional `BusinessCalendar` (defaults to standard Mon–Fri with no holidays).
  * @returns Sorted array of unique observed `Temporal.PlainDate` holidays in `year`.
  * @throws {TypeError} If `year` is not a number or `calendar` is invalid.
- * @throws {RangeError} If `year` is not a safe integer.
+ * @throws {RangeError} If `year` is not an integer in −271821…275760.
  * @example
  * ```ts
  * import { createBusinessCalendar, holidaysInYear } from "stellar-time/business";
@@ -543,14 +572,7 @@ export function holidaysInYear(
     year: number,
     calendar?: BusinessCalendar
 ): Temporal.PlainDate[] {
-    if (typeof year !== "number") {
-        throw new TypeError("Expected year to be a number.");
-    }
-    if (!Number.isSafeInteger(year)) {
-        throw new RangeError(
-            `Expected year to be a safe integer, received ${String(year)}.`
-        );
-    }
+    assertIntegerInRange(year, MIN_YEAR, MAX_YEAR, "year");
     const cal = resolveCalendar(calendar);
     if (cal.holidays.length === 0) {
         return [];
@@ -818,7 +840,7 @@ export function countBusinessDays(
     if (cal.holidays.length === 0) {
         const state = calendarStates.get(cal)!;
         const businessDaysPerWeek = 7 - state.weekendSet.size;
-        const totalDays = start.until(end, { largestUnit: "day" }).days + 1;
+        const totalDays = toIsoDate(start).until(toIsoDate(end)).days + 1;
         const fullWeeks = Math.floor(totalDays / 7);
         const remainder = totalDays % 7;
         let count = fullWeeks * businessDaysPerWeek;
@@ -832,13 +854,7 @@ export function countBusinessDays(
         return count;
     }
     let count = 0;
-    let cursor = start;
-    while (Temporal.PlainDate.compare(cursor, end) <= 0) {
-        if (isBusinessDay(cursor, cal)) {
-            count++;
-        }
-        cursor = cursor.add({ days: 1 });
-    }
+    for (const _day of eachBusinessDay(start, end, cal)) count++;
     return count;
 }
 
@@ -873,6 +889,7 @@ export function eachBusinessDay(
             if (isBusinessDay(cursor, cal)) {
                 yield cursor;
             }
+            if (Temporal.PlainDate.compare(cursor, end) === 0) return;
             cursor = cursor.add({ days: 1 });
         }
     })();
@@ -909,34 +926,70 @@ function durationToNanoseconds(
     );
 }
 
-function resolveWallTimeOnDay(
-    day: Temporal.PlainDate,
-    wallTime: Temporal.PlainTime,
-    timeZone: string
-): Temporal.ZonedDateTime {
-    const zdt = day.toZonedDateTime({
-        timeZone,
-        plainTime: wallTime,
-    });
-    if (Temporal.PlainTime.compare(zdt.toPlainTime(), wallTime) !== 0) {
-        const transition = zdt.getTimeZoneTransition("previous");
-        if (transition !== null) {
-            return transition;
-        }
-    }
-    return zdt;
+const DAY_NS = 86_400_000_000_000n;
+const MAX_NS = 100_000_000n * DAY_NS;
+
+function clockNs(time: Temporal.PlainTime): bigint {
+    return BigInt(
+        ((time.hour * 60 + time.minute) * 60 + time.second) * 1e9 +
+            time.millisecond * 1e6 +
+            time.microsecond * 1e3 +
+            time.nanosecond
+    );
 }
 
-function dayWorkingWindow(
-    day: Temporal.PlainDate,
-    wh: WorkingHours
-): { readonly startNs: bigint; readonly endNs: bigint } {
-    const startZdt = resolveWallTimeOnDay(day, wh.start, wh.timeZone);
-    const endZdt = resolveWallTimeOnDay(day, wh.end, wh.timeZone);
-    return {
-        startNs: startZdt.epochNanoseconds,
-        endNs: endZdt.epochNanoseconds,
-    };
+// Walk the instant axis, where local time is linear between offset changes.
+// Splitting again at local midnight gives each segment a single business date.
+function* workingSegments(
+    cursor: bigint,
+    limit: bigint,
+    cal: BusinessCalendar,
+    guard = false
+): Generator<readonly [bigint, bigint], void, undefined> {
+    const { start, end, timeZone } = cal.workingHours;
+    const open = clockNs(start);
+    const close = clockNs(end);
+    let lastWork = cursor;
+    const reverse = cursor > limit;
+    while (cursor !== limit) {
+        const sample = reverse ? cursor - 1n : cursor;
+        const local = new Temporal.ZonedDateTime(sample, timeZone);
+        const wall = sample + BigInt(local.offsetNanoseconds);
+        const midnight = sample - (((wall % DAY_NS) + DAY_NS) % DAY_NS);
+        let left = reverse ? midnight : cursor;
+        let right = reverse ? cursor : midnight + DAY_NS;
+        if (reverse) {
+            // previous is exclusive, so query the exclusive edge, not the sample.
+            const edge =
+                cursor > MAX_NS
+                    ? local
+                    : new Temporal.ZonedDateTime(cursor, timeZone);
+            const prev =
+                edge.getTimeZoneTransition("previous")?.epochNanoseconds;
+            if (prev !== undefined && prev > left) left = prev;
+            if (left < limit) left = limit;
+        } else {
+            const next = local.getTimeZoneTransition("next")?.epochNanoseconds;
+            if (next !== undefined && next < right) right = next;
+            if (right > limit) right = limit;
+        }
+        const lo = left > midnight + open ? left : midnight + open;
+        const hi = right < midnight + close ? right : midnight + close;
+        if (lo < hi && isBusinessDay(local.toPlainDate(), cal)) {
+            yield [lo, hi];
+            lastWork = reverse ? lo : hi;
+        }
+        cursor = reverse ? left : right;
+        if (
+            guard &&
+            (reverse ? lastWork - cursor : cursor - lastWork) >=
+                BigInt(MAX_CONSECUTIVE_NON_BUSINESS_DAYS) * DAY_NS
+        ) {
+            throw new RangeError(
+                "No working time found within 4 years; check weekendDays and holiday rules."
+            );
+        }
+    }
 }
 
 /**
@@ -973,52 +1026,145 @@ export function addBusinessHours(
     duration: Temporal.Duration | Temporal.DurationLike,
     calendar?: BusinessCalendar
 ): Temporal.ZonedDateTime {
+    return moveWorkingTime(start, calendar, false, duration);
+}
+
+function moveWorkingTime(
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    calendar: BusinessCalendar | undefined,
+    reverse: boolean,
+    duration: Temporal.Duration | Temporal.DurationLike | null
+): Temporal.ZonedDateTime {
     assertInstantOrZoned(start, "start");
     const cal = resolveCalendar(calendar);
-    let remainingNs = durationToNanoseconds(duration);
-    const wh = cal.workingHours;
-    const startZdt =
-        start instanceof Temporal.Instant
-            ? start.toZonedDateTimeISO(wh.timeZone)
-            : start.withTimeZone(wh.timeZone);
-
-    if (remainingNs === 0n) {
-        return startZdt;
+    let remainingNs = duration === null ? 0n : durationToNanoseconds(duration);
+    const calendarId =
+        start instanceof Temporal.Instant ? "iso8601" : start.calendarId;
+    const at = (ns: bigint) =>
+        new Temporal.ZonedDateTime(ns, cal.workingHours.timeZone, calendarId);
+    const ns = start.epochNanoseconds;
+    if (duration !== null && !remainingNs) return at(ns);
+    const from = reverse && duration === null ? ns + 1n : ns;
+    const limit = reverse ? -MAX_NS : duration === null ? MAX_NS + 1n : MAX_NS;
+    if (remainingNs <= (reverse ? from - limit : limit - from)) {
+        for (const [lo, hi] of workingSegments(from, limit, cal, true)) {
+            if (duration === null) return at(reverse ? hi - 1n : lo);
+            if (remainingNs <= hi - lo)
+                return at(reverse ? hi - remainingNs : lo + remainingNs);
+            remainingNs -= hi - lo;
+        }
     }
+    throw new RangeError(
+        "Working-time result exceeds the Temporal instant range."
+    );
+}
 
-    let day = startZdt.toPlainDate();
-    const initialNs = startZdt.epochNanoseconds;
-    let isFirstDay = true;
-    let skipped = 0;
+/**
+ * Walks backward through actual working time in O(days + transitions).
+ * @param start - Exclusive upper instant for subtraction.
+ * @param duration - Nonnegative time-only duration; zero preserves the instant.
+ * @param calendar - Business calendar, defaulting to weekdays 09:00–17:00 UTC.
+ * @returns The earlier deadline in the working zone.
+ * @throws {TypeError} For invalid inputs.
+ * @throws {RangeError} For invalid durations, range overflow or four years without work.
+ * @example
+ * ```ts
+ * import { subtractBusinessHours } from "stellar-time/business";
+ * subtractBusinessHours(Temporal.Instant.from("2026-06-15T09:00Z"), { hours: 1 }); // Friday 16:00 UTC
+ * ```
+ */
+export function subtractBusinessHours(
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    duration: Temporal.Duration | Temporal.DurationLike,
+    calendar?: BusinessCalendar
+): Temporal.ZonedDateTime {
+    return moveWorkingTime(start, calendar, true, duration);
+}
 
-    for (;;) {
-        if (isBusinessDay(day, cal)) {
-            const { startNs, endNs } = dayWorkingWindow(day, wh);
-            const effectiveStart =
-                isFirstDay && initialNs > startNs ? initialNs : startNs;
-            if (effectiveStart < endNs) {
-                skipped = 0;
-                const available = endNs - effectiveStart;
-                if (remainingNs <= available) {
-                    return Temporal.Instant.fromEpochNanoseconds(
-                        effectiveStart + remainingNs
-                    ).toZonedDateTimeISO(wh.timeZone);
-                }
-                remainingNs -= available;
-            } else if (!isFirstDay) {
-                skipped++;
+/**
+ * Finds the first working instant at or after a timestamp in O(days + transitions).
+ * @param start - Inclusive lower bound.
+ * @param calendar - Optional working schedule.
+ * @returns The nearest eligible instant in the working zone.
+ * @throws {TypeError} For invalid inputs.
+ * @throws {RangeError} On range exhaustion or four years without work.
+ * @example
+ * ```ts
+ * import { nextWorkingTime } from "stellar-time/business";
+ * nextWorkingTime(Temporal.Instant.from("2026-06-14T09:00Z")); // Monday 09:00 UTC
+ * ```
+ */
+export function nextWorkingTime(
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    calendar?: BusinessCalendar
+): Temporal.ZonedDateTime {
+    return moveWorkingTime(start, calendar, false, null);
+}
+
+/**
+ * Searches backward in O(days + transitions); closing time itself is excluded.
+ * @param start - Inclusive upper bound.
+ * @param calendar - Optional working schedule.
+ * @returns The last eligible instant at or before start, in the working zone.
+ * @throws {TypeError} For invalid inputs.
+ * @throws {RangeError} On range exhaustion or four years without work.
+ * @example
+ * ```ts
+ * import { previousWorkingTime } from "stellar-time/business";
+ * previousWorkingTime(Temporal.Instant.from("2026-06-14T09:00Z")); // Friday 16:59:59.999999999 UTC
+ * ```
+ */
+export function previousWorkingTime(
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    calendar?: BusinessCalendar
+): Temporal.ZonedDateTime {
+    return moveWorkingTime(start, calendar, true, null);
+}
+
+/**
+ * Enumerates contiguous working spans, clipped to `[start, end)`, in O(days + transitions).
+ * @param start - Inclusive lower bound.
+ * @param end - Exclusive upper bound.
+ * @param calendar - Optional working schedule.
+ * @returns Lazy half-open ISO intervals in the working zone.
+ * @throws {TypeError} For invalid inputs.
+ * @throws {RangeError} When start follows end.
+ * @example
+ * ```ts
+ * import { eachWorkingInterval } from "stellar-time/business";
+ * const start = Temporal.Instant.from("2026-06-15T00:00Z");
+ * const spans = [...eachWorkingInterval(start, start.add({ hours: 24 }))];
+ * ```
+ */
+export function eachWorkingInterval(
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    end: Temporal.Instant | Temporal.ZonedDateTime,
+    calendar?: BusinessCalendar
+): Generator<ZonedInterval, void, undefined> {
+    assertInstantOrZoned(start, "start");
+    assertInstantOrZoned(end, "end");
+    const cal = resolveCalendar(calendar);
+    if (start.epochNanoseconds > end.epochNanoseconds)
+        throw new RangeError("Expected start to be on or before end.");
+    const at = (ns: bigint) =>
+        new Temporal.ZonedDateTime(ns, cal.workingHours.timeZone);
+    return (function* () {
+        let pending: bigint | undefined;
+        let stop = 0n;
+        for (const [lo, hi] of workingSegments(
+            start.epochNanoseconds,
+            end.epochNanoseconds,
+            cal
+        )) {
+            if (pending !== undefined && stop !== lo) {
+                yield zonedInterval(at(pending), at(stop));
+                pending = undefined;
             }
-        } else {
-            skipped++;
+            pending ??= lo;
+            stop = hi;
         }
-        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
-            throw new RangeError(
-                "No business day found within 4 years; check calendar weekendDays and holiday rules."
-            );
-        }
-        isFirstDay = false;
-        day = day.add({ days: 1 });
-    }
+        if (pending !== undefined) yield zonedInterval(at(pending), at(stop));
+    })();
 }
 
 /**
@@ -1049,30 +1195,9 @@ export function businessHoursBetween(
         return Temporal.Duration.from({ hours: 0 });
     }
 
-    const wh = cal.workingHours;
-    const startDay = Temporal.Instant.fromEpochNanoseconds(startNs)
-        .toZonedDateTimeISO(wh.timeZone)
-        .toPlainDate();
-    const endDay = Temporal.Instant.fromEpochNanoseconds(endNs)
-        .toZonedDateTimeISO(wh.timeZone)
-        .toPlainDate();
-
     let totalNs = 0n;
-    let day = startDay;
-    while (Temporal.PlainDate.compare(day, endDay) <= 0) {
-        if (isBusinessDay(day, cal)) {
-            const { startNs: winStart, endNs: winEnd } = dayWorkingWindow(
-                day,
-                wh
-            );
-            const lo = startNs > winStart ? startNs : winStart;
-            const hi = endNs < winEnd ? endNs : winEnd;
-            if (hi > lo) {
-                totalNs += hi - lo;
-            }
-        }
-        day = day.add({ days: 1 });
-    }
+    for (const [lo, hi] of workingSegments(startNs, endNs, cal))
+        totalNs += hi - lo;
 
     const NS_PER_HOUR = 3_600_000_000_000n;
     const NS_PER_MINUTE = 60_000_000_000n;
