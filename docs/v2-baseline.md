@@ -137,3 +137,38 @@ Explained regressions:
 - Zoned `startOfWeek` (and the other zoned boundaries) inspects the offset segments around the wall boundary, so dates skipped or revisited by a transition resolve correctly (Goose Bay). That adds about 1.5 µs on Node; left as is.
 - `isDST` checks the transition instant inclusively, which costs one extra `ZonedDateTime` construction. UTC and fixed-offset zones now return early, faster than v1; IANA zones cost about the same as before.
 - `formatRelative` on Bun (+0.1 µs) comes from the calendar-aware unit selection. Node is unchanged.
+
+## Phase 9 coverage
+
+`env bun scripts/coverage.mjs` instruments `src` with Istanbul in a temporary directory. It merges the Bun suite with the Node and Bun subprocesses the tests launch (5 processes) and now also reports functions and lines. The full suite has 266 tests.
+
+| Module                         |         Statements |           Branches |        Functions |              Lines |
+| ------------------------------ | -----------------: | -----------------: | ---------------: | -----------------: |
+| src/business.ts                |   381/389 (97.94%) |   267/278 (96.04%) |     46/46 (100%) |    369/375 (98.4%) |
+| src/calendar.ts                |   191/193 (98.96%) |   127/130 (97.69%) |     35/35 (100%) |   182/184 (98.91%) |
+| src/compare.ts                 |     144/144 (100%) |     126/126 (100%) |     19/19 (100%) |     143/143 (100%) |
+| src/cron.ts                    |     244/244 (100%) |     210/210 (100%) |     23/23 (100%) |     235/235 (100%) |
+| src/format.ts                  |   114/115 (99.13%) |   100/104 (96.15%) |     15/15 (100%) |   112/113 (99.11%) |
+| src/index.ts (re-exports only) |                  — |                  — |                — |                  — |
+| src/internal/cache.ts          |       13/13 (100%) |       6/7 (85.71%) |       1/1 (100%) |       13/13 (100%) |
+| src/internal/validation.ts     |       49/49 (100%) |      66/67 (98.5%) |     23/23 (100%) |       49/49 (100%) |
+| src/interop.ts                 |       40/40 (100%) |     29/30 (96.66%) |       7/7 (100%) |       40/40 (100%) |
+| src/interval.ts                |   289/293 (98.63%) |   218/222 (98.19%) |   54/55 (98.18%) |   256/259 (98.84%) |
+| src/parse.ts                   |   177/178 (99.43%) |   149/152 (98.02%) |     18/18 (100%) |   174/175 (99.42%) |
+| src/probe.ts                   |         3/3 (100%) |         2/2 (100%) |       2/2 (100%) |         3/3 (100%) |
+| src/recurrence.ts              |   423/425 (99.52%) |   417/420 (99.28%) |     41/41 (100%) |     397/397 (100%) |
+| src/relative.ts                |     150/150 (100%) |   122/123 (99.18%) |     18/18 (100%) |     149/149 (100%) |
+| src/timezone.ts                |       86/86 (100%) |     64/65 (98.46%) |     12/12 (100%) |       84/84 (100%) |
+| Total                          | 2304/2322 (99.22%) | 1903/1936 (98.29%) | 314/315 (99.68%) | 2206/2219 (99.41%) |
+
+Timezone branches went from 51/65 (78.46%) to 64/65 (98.46%). The new tests cover São Paulo after it abolished DST (no next transition) and Buenos Aires before it resumed DST in 2007 (no recent previous transition), the maximum instant, and the defaults for an omitted `at`/`options`. A differential test checks `eachDay` against 15-minute sampling for Berlin, Kiritimati and Sitka's 1867 rollback of a whole day. Native Temporal and the full polyfill agree on every new case.
+
+Unreachable defensive branches, left in place:
+
+- `timezone.ts` `formatTimeZoneName`: `?? zdt.offset` only runs if `Intl.DateTimeFormat` with `timeZoneName` leaves out that part.
+- `internal/cache.ts`: the `oldestKey !== undefined` false arm. All 10 callers use the default `maxSize` of 64, so a full cache is never empty.
+- `interval.ts` `zonedDays` final flush comparator: two dates can stay pending only after one transition jumps back more than 24 hours. No tzdb zone does (Sitka 1867 is exactly 24 h).
+- `interval.ts` `scale` overflow: a step multiple that exceeds safe integers has already passed Temporal's range, which ends iteration first.
+- `interval.ts` `nextCut`: rethrowing a non-`RangeError` from Temporal addition, and the "step must advance" error. No validated positive step has been found that fails to advance, so the documented iteration error is unconfirmed and goes to the audit.
+
+Remaining uncovered branches in business, calendar, format, interop, parse, recurrence and relative are not yet classified.

@@ -11,11 +11,11 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 phase 9: raise `src/timezone.ts` branch coverage (76.66%) to ≥90%; record per-module coverage (`env bun scripts/coverage.mjs`) (added 2026-12-12)
 - [ ] [P1] v2 phase 10: consumer bundle measurement/budgets (`verify-bundles.mjs` never written); wire `verify-package.mjs` into CI (added 2026-12-12)
 - [ ] [P1] v2 phases 11–14: migration guide (incl. breaking: `splitBy` calendar steps now anchor to start, Jan 31 by month → Feb 28, Mar 31), CHANGELOG, docs-site review (agent edits unreviewed), CI gates, independent audit (added 2026-12-12)
 - [ ] [P1] v2 phase 11: add TSDoc `@example` to 9 business functions (isHoliday, isBusinessDay, next/previousBusinessDay, add/subtract/countBusinessDays, eachBusinessDay, businessHoursBetween) and `eachHour` overloads (added 2026-12-12)
 - [ ] [P1] v2 phase 13: gate `docs:build` in `bun run check`/CI — a root tsconfig lib change silently broke TypeDoc (fixed in `docs-site/tsconfig.typedoc.json`) (added 2026-12-12)
+- [ ] [P2] Classify remaining uncovered branches in business/calendar/format/interop/parse/recurrence/relative, and confirm whether the `splitBy`/`eachInterval` nonadvancing-step error is reachable (TSDoc documents it) (added 2026-12-12)
 - [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
 - [ ] [P2] Make `verify-docs-examples.mjs` check README tables list every runtime export (currently only checks subpath rows; new names went unlisted silently) (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
@@ -32,6 +32,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] v2 phase 9: timezone branches 78.46%→98.46%; total statements 99.22%, branches 98.29%, functions 314/315 (unreachable comparator), lines 99.41%; per-module table and unreachable branches in [baseline](v2-baseline.md); coverage.mjs reports functions/lines (done 2026-12-12)
 - [x] [P1] v2 phase 7: bench rerun v1.0.1 vs v2 on Node/Bun recorded in [baseline](v2-baseline.md); dense cron transition 19 ms→4.5 µs, sparse 1900 previous 51 ms→127 µs; fixed `splitBy` per-part ZonedDateTime rebuilds (55→12 µs Node), `isDST` UTC/fixed-offset fast path; added eachInterval laziness/reuse invariant (done 2026-12-12)
 - [x] [P1] Anchor `splitBy`/`eachInterval` calendar-unit cuts at `start + n × step` (no month-end or DST wall-time drift); TSDoc, spec, docs-site example and polyfill smoke updated (done 2026-12-12)
 - [x] [P1] v2 phase 8: `eachInterval` (shared with `splitBy`), `formatIsoWeekDate`/`parseIsoWeekDate` (week 53 checked against an independent rule for 0000–9999) and `localeWeekSettings`; format budget 3,072→3,584 B; check + docs:build green, 256 tests (done 2026-12-12)
