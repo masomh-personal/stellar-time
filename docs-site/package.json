@@ -9,6 +9,7 @@
         "typecheck": "astro check",
         "verify": "bun run typecheck && bun run build && bun run verify:links",
         "verify:links": "bun scripts/verify-site.mjs",
+        "verify:lighthouse": "node scripts/lighthouse.mjs",
         "build": "bun run clean && astro build",
         "preview": "bun run build && astro preview"
     },
