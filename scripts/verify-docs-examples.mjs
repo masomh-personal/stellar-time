@@ -88,7 +88,7 @@ function extractExamples(filePath) {
 // Assert literal result comments on complete, top-level calls. Leave prose alone.
 function withAssertions(code) {
     const result =
-        /^(?:const (\w+) = )?([a-zA-Z]\w*\([^;]*?\)[.\w]*);[ \t]*\n?[ \t]*\/\/ ("[^"\n]*"|true|false|null|-?\d+|\d{4}-\d\d-\d\d\S*|\d\d:\d\d:\d\d|\[(?:\d{4}-\d\d-\d\d(?:, )?)*\])(?: \([^\n]*\))?$/gm;
+        /^(?:const (\w+) = )?([a-zA-Z][\w.]*\([^;]*?\)[.\w]*);[ \t]*\n?[ \t]*\/\/ ("[^"\n]*"|true|false|null|-?\d+|\d{4}-\d\d-\d\d\S*|\d\d:\d\d:\d\d|\[(?:\d{4}-\d\d-\d\d(?:, )?)*\])(?: \([^\n]*\))?$/gm;
     return code.replace(result, (statement, binding, call, literal) => {
         const value = binding ?? call;
         const prefix = binding ? `${statement}\n` : "";
