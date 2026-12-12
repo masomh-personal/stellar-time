@@ -76,6 +76,10 @@ const ZONE_TOKENS = new Set(["Z", "ZZ", "zzz"]);
 
 const intlFormatCache = new Map<string, Intl.DateTimeFormat>();
 
+// ISO 8601 month and weekday names are the proleptic Gregorian ones. Some ICU
+// builds (e.g. official Bun 1.4.5) return empty month names for "iso8601".
+const ISO_NAMES_CALENDAR = "gregory";
+
 function pad(n: number, width: number): string {
     return String(n).padStart(width, "0");
 }
@@ -105,7 +109,7 @@ function formatLocalizedMonth(
             () =>
                 new Intl.DateTimeFormat(locale, {
                     month: style,
-                    calendar: "iso8601",
+                    calendar: ISO_NAMES_CALENDAR,
                     timeZone: "UTC",
                 })
         );
@@ -141,7 +145,7 @@ function formatLocalizedWeekday(
             () =>
                 new Intl.DateTimeFormat(locale, {
                     weekday: style,
-                    calendar: "iso8601",
+                    calendar: ISO_NAMES_CALENDAR,
                     timeZone: "UTC",
                 })
         );
