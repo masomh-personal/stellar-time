@@ -11,7 +11,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] Decide `splitBy`/`eachInterval` behavior when calendar-unit cuts coincide: a zoned `{ days: 1 }` split across Pacific/Apia's skipped 2011-12-30 throws "Expected step to advance" on valid input (skip the empty part vs keep throwing and document) (added 2026-12-12)
 - [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
 - [ ] [P1] v2 phase 13 remainder (plan §18): coverage gate, website accessibility checks, scheduled extended verification (`verify:business`, bench), post-release verification workflow (published version, tarball integrity, provenance, fresh install, docs routes) (added 2026-12-12)
 - [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
@@ -28,6 +27,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] `splitBy`/`eachInterval` drop calendar cuts on skipped civil dates instead of throwing "Expected step to advance" (Apia 2011-12-30 daily split: Dec 29→31, then daily); spec, TSDoc, guide, CHANGELOG, baseline updated (done 2026-12-12)
 
 - [x] [P2] Classified every uncovered branch ([baseline](v2-baseline.md#remaining-branches-classified)); added edge-input tests, removed 2 dead branches, `coverage.mjs --uncovered`; branches 98.29%→99.06% (done 2026-12-12)
 

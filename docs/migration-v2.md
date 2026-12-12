@@ -29,7 +29,7 @@ const year = dateRange(
 splitBy(year, { months: 1 }).map((part) => part.start); // [2026-01-31, 2026-02-28, 2026-03-31, 2026-04-30]
 ```
 
-v1 returned starts of Jan 31, Feb 28, Mar 28 and Apr 28. Zoned day steps also come back to the original wall time. A daily split starting at 02:30 in New York before the spring gap gives 02:30, 03:30 (02:30 does not exist that day), then 02:30 again. v1 stayed at 03:30. Parts with calendar steps can therefore differ in length. The new `eachInterval` yields the same parts lazily.
+v1 returned starts of Jan 31, Feb 28, Mar 28 and Apr 28. Zoned day steps also come back to the original wall time. A daily split starting at 02:30 in New York before the spring gap gives 02:30, 03:30 (02:30 does not exist that day), then 02:30 again. v1 stayed at 03:30. A cut on a civil date the zone skipped is dropped instead of producing an empty part: a daily split across Pacific/Apia's missing 2011-12-30 has a part from Dec 29 to Dec 31. Parts with calendar steps can therefore differ in length. The new `eachInterval` yields the same parts lazily.
 
 **Mixed calendars are rejected.** Every interval factory and operation requires matching `calendarId` values, and zoned intervals also require matching `timeZoneId` values. v1 accepted `dateRange` endpoints in different calendars.
 

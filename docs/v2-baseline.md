@@ -183,7 +183,7 @@ Unreachable defensive arms, left in place:
 - `interop.ts` rounding digit `?? "0"`: the index is always within the digit string.
 - `recurrence.ts` projection: rethrowing a non-`RangeError`, and a `RangeError` without `"reject"`, which only the range limits produce. The maximum is handled just before; candidates never precede `dtstart`. `tokens[0] ?? ""` after `split`, which always yields one element.
 
-The `splitBy`/`eachInterval` "step must advance" error is **reachable**: a zoned `{ days: 1 }` split across Pacific/Apia's skipped 2011-12-30 throws, because cut 1 resolves forward to the same instant as cut 2. See `docs/todo.md`.
+The `splitBy`/`eachInterval` "step must advance" error was **reachable**: a zoned `{ days: 1 }` split across Pacific/Apia's skipped 2011-12-30 threw, because cut 1 resolves forward to the same instant as cut 2. Coincident calendar cuts are now dropped (Dec 29 → Dec 31, then daily). The error remains only for a cut that moves backwards, which needs a civil date to recur more than a day later; no tzdb zone does that (see `zonedDays` above).
 
 ## Phase 10 consumer bundles
 
