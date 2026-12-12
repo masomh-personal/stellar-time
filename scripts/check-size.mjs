@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -23,9 +24,21 @@ const BUDGETS = [
     { file: "dist/index.js", maxGzipBytes: 1024 },
 ];
 
+// Every package export needs a budget, so new subpaths cannot skip the check.
+const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+assert.deepEqual(
+    BUDGETS.map(({ file }) => file).sort(),
+    Object.values(pkg.exports)
+        .map((entry) => entry.import.slice(2))
+        .sort(),
+    "check-size.mjs budgets must match package.json exports."
+);
+
 let failed = false;
 
-console.log("Subpath bundle sizes (unminified ESM):");
+console.log(
+    "Emitted subpath sizes (unminified tsc ESM; consumer bundles: verify-bundles.mjs):"
+);
 for (const { file, maxGzipBytes } of BUDGETS) {
     const content = readFileSync(resolve(file));
     const rawBytes = content.byteLength;

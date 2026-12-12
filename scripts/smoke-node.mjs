@@ -39,6 +39,16 @@ for (const [name, mod] of Object.entries(subpaths)) {
     }
 }
 
+const subpathNames = new Set(
+    Object.values(subpaths).flatMap((mod) => Object.keys(mod))
+);
+for (const exportName of Object.keys(root)) {
+    assert.ok(
+        subpathNames.has(exportName),
+        `Root export "${exportName}" is not exported by any subpath.`
+    );
+}
+
 // 2. Exercise every subpath end-to-end.
 assert.strictEqual(probe.hasTemporalSupport(), true);
 probe.assertTemporalSupport();
