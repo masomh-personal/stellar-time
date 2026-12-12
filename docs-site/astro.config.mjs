@@ -50,6 +50,10 @@ function expandApiSidebarPlugin() {
 
 export default defineConfig({
     site: "https://stellar-time.hamadeh.dev",
+    // v1 published the generated API overview at /api/readme/.
+    redirects: {
+        "/api/readme": "/api/",
+    },
     prefetch: {
         prefetchAll: true,
         defaultStrategy: "hover",

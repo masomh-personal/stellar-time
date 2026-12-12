@@ -106,6 +106,24 @@ for (const page of pages) {
     if (rel === "404.html") continue;
     const html = readFileSync(page, "utf8");
     const url = `${SITE_ORIGIN}/${rel.replace(/(^|\/)index\.html$/, "$1")}`;
+    const refresh = html.match(
+        /<meta http-equiv="refresh" content="0;url=([^"]+)"/
+    )?.[1];
+    if (refresh) {
+        // Legacy-URL redirect: must point search engines at its target only.
+        const target = new URL(refresh, SITE_ORIGIN).href;
+        const canonical = html.match(
+            /<link rel="canonical" href="([^"]*)"/
+        )?.[1];
+        if (!html.includes('<meta name="robots" content="noindex"'))
+            failures.push(`${rel}: redirect is not noindex`);
+        if (canonical !== target)
+            failures.push(
+                `${rel}: redirect canonical ${canonical} is not ${target}`
+            );
+        if (sitemap.has(url)) failures.push(`${rel}: redirect is in sitemap`);
+        continue;
+    }
     const meta = {
         title: html.match(/<title>([^<]*)<\/title>/)?.[1],
         description: html.match(
