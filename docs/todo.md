@@ -11,9 +11,9 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
+- [ ] [P1] Decide `splitBy`/`eachInterval` behavior when calendar-unit cuts coincide: a zoned `{ days: 1 }` split across Pacific/Apia's skipped 2011-12-30 throws "Expected step to advance" on valid input (skip the empty part vs keep throwing and document) (added 2026-12-12)
 - [ ] [P1] v2 phases 12–14: docs-site review (agent edits unreviewed), CI/CD gates, independent audit, then release prep (added 2026-12-12)
 - [ ] [P1] v2 phase 13 remainder (plan §18): coverage gate, website accessibility checks, scheduled extended verification (`verify:business`, bench), post-release verification workflow (published version, tarball integrity, provenance, fresh install, docs routes) (added 2026-12-12)
-- [ ] [P2] Classify remaining uncovered branches in business/calendar/format/interop/parse/recurrence/relative, and confirm whether the `splitBy`/`eachInterval` nonadvancing-step error is reachable (TSDoc documents it) (added 2026-12-12)
 - [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
 - [ ] [P3] `dist/calendar.js` has 18 B gzip headroom (5,486/5,504 B); expect a rebudget on the next calendar change (added 2026-12-12)
 
@@ -28,6 +28,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P2] Classified every uncovered branch ([baseline](v2-baseline.md#remaining-branches-classified)); added edge-input tests, removed 2 dead branches, `coverage.mjs --uncovered`; branches 98.29%→99.06% (done 2026-12-12)
 
 - [x] [P1] v2 phase 13 quick gates: Bun pinned to 1.4.5 via `.bun-version` in CI and publish; CI `verify` runs `bun run check` (adds forced-polyfill smoke on Node 26 that CI skipped); new `docs` job runs docs-site typecheck and `docs:build` + link check; fixed 5 `astro check` errors in `Head.astro` (done 2026-12-12)
 

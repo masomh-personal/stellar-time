@@ -169,9 +169,21 @@ Unreachable defensive branches, left in place:
 - `internal/cache.ts`: the `oldestKey !== undefined` false arm. All 10 callers use the default `maxSize` of 64, so a full cache is never empty.
 - `interval.ts` `zonedDays` final flush comparator: two dates can stay pending only after one transition jumps back more than 24 hours. No tzdb zone does (Sitka 1867 is exactly 24 h).
 - `interval.ts` `scale` overflow: a step multiple that exceeds safe integers has already passed Temporal's range, which ends iteration first.
-- `interval.ts` `nextCut`: rethrowing a non-`RangeError` from Temporal addition, and the "step must advance" error. No validated positive step has been found that fails to advance, so the documented iteration error is unconfirmed and goes to the audit.
+- `interval.ts` `nextCut`: rethrowing a non-`RangeError` from Temporal addition.
 
-Remaining uncovered branches in business, calendar, format, interop, parse, recurrence and relative are not yet classified.
+### Remaining branches, classified
+
+`env bun scripts/coverage.mjs --uncovered` lists every unexecuted statement, function and branch arm. Most remaining arms in business, calendar, parse and the locale data check were reachable from public input and only lacked tests (`test/edge-inputs.test.ts` and the `localeWeekSettings` runtime-data test). Examples: holiday `name` and working-hour type errors, leap-day holidays at both year limits, `Duration` instances, navigation at both instant limits, results beyond the instant range, trailing pattern literals, `HH` with `AM`, omitted minutes. Two dead branches were removed: an empty-holiday early return that every caller already performs, and an unused default parameter name in `assertValidTimeZone`. Totals: statements 2312/2320 (99.65%), branches 1915/1933 (99.06%), functions 314/315, lines 2212/2217 (99.77%); 273 tests.
+
+Unreachable defensive arms, left in place:
+
+- `business.ts` `observance ?? "none"`: rules are normalized with a default observance at creation; the internal type keeps the field optional.
+- `calendar.ts` zoned boundary "No representable instant": the input instant itself belongs to the civil period.
+- `format.ts` / `relative.ts`: `Intl` part fallbacks (`?? zdt.offset`, `?? ":"`), as in `timezone.ts`; the token switch `default`, since the tokenizer only emits known tokens; and `yearOfWeek ?? -1` / `weekOfYear ?? 0`, since non-ISO calendars are rejected first.
+- `interop.ts` rounding digit `?? "0"`: the index is always within the digit string.
+- `recurrence.ts` projection: rethrowing a non-`RangeError`, and a `RangeError` without `"reject"`, which only the range limits produce. The maximum is handled just before; candidates never precede `dtstart`. `tokens[0] ?? ""` after `split`, which always yields one element.
+
+The `splitBy`/`eachInterval` "step must advance" error is **reachable**: a zoned `{ days: 1 }` split across Pacific/Apia's skipped 2011-12-30 throws, because cut 1 resolves forward to the same instant as cut 2. See `docs/todo.md`.
 
 ## Phase 10 consumer bundles
 
