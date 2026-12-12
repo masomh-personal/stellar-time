@@ -11,6 +11,15 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
+- [ ] [P1] v2 phase 8: implement `eachInterval`, ISO week-date interchange and `localeWeekSettings` (spec'd, not built) (added 2026-12-12)
+- [ ] [P1] v2 phase 7: rerun `scripts/bench.mjs` on integrated dist and record before/after; review perf invariants (added 2026-12-12)
+- [ ] [P1] v2 phase 9: raise `src/timezone.ts` branch coverage (76.66%) to ≥90%; record per-module coverage (`env bun scripts/coverage.mjs`) (added 2026-12-12)
+- [ ] [P1] v2 phase 10: consumer bundle measurement/budgets (`verify-bundles.mjs` never written); wire `verify-package.mjs` into CI (added 2026-12-12)
+- [ ] [P1] v2 phases 11–14: migration guide, CHANGELOG, docs-site review (agent edits unreviewed), CI gates, independent audit (added 2026-12-12)
+- [ ] [P1] v2 phase 11: add TSDoc `@example` to 9 business functions (isHoliday, isBusinessDay, next/previousBusinessDay, add/subtract/countBusinessDays, eachBusinessDay, businessHoursBetween) and `eachHour` overloads (added 2026-12-12)
+- [ ] [P1] v2 phase 13: gate `docs:build` in `bun run check`/CI — a root tsconfig lib change silently broke TypeDoc (fixed in `docs-site/tsconfig.typedoc.json`) (added 2026-12-12)
+- [ ] [P2] v2 phase 3: review interval/calendar/timezone agent changes against spec before audit (added 2026-12-12)
+
 <!-- Add active items sorted by priority (P0 -> P3):
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
@@ -23,8 +32,17 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] Ship `src` so published source/declaration maps resolve; `verify-package.mjs` passes (78 files, Node 22/24/26, Bun, TS 6/7) (done 2026-12-12)
+- [x] [P1] Rebudget 6 emitted-size subpaths after measuring code-only growth ([baseline](v2-baseline.md)); `env bun run check` green (done 2026-12-12)
+- [x] [P1] Integrate interrupted agent work: root barrel/README exports, docs verifier (120 snippets, 85 assertions, native + polyfill), coverage tool (statements 98.76%, branches 97.3%) (done 2026-12-12)
+- [x] [P1] v2 phases 3–5 core fixes and phase 8 D/F/H/B/C APIs: 248 tests, 52,199 assertions pass (done 2026-12-12)
+
+- [x] [P0] v2 phase 2: fix ST-001–004 and verify 2,257 working-time comparisons on each engine (done 2026-12-12)
+- [x] [P1] v2 phase 0: refresh [baseline](v2-baseline.md) and specify v2 contracts (done 2026-12-12)
+
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
 
+- [x] [P1] Complete the v1.0.1 audit and save the [v2.0.0 implementation plan](v2-implementation-plan.md) (done 2026-12-12)
 - [x] [P2] Configure and validate npm Trusted Publishing (OIDC) via GitHub Actions (`v1.0.1` with provenance) (done 2026-12-09)
 - [x] [P1] Flip `masomh-personal/stellar-time` to public, merge release PR #1, publish `stellar-time@1.0.0` to npmjs, and create GitHub Release `v1.0.0` (done 2026-12-09)
 
