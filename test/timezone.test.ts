@@ -43,6 +43,43 @@ describe("timezone", () => {
         expect(getTimeZoneOffset("UTC", winter)).toBe("+00:00");
     });
 
+    test("isDST recognizes historical schedules with one missing neighbor", () => {
+        const at = (s: string) => isDST(Temporal.ZonedDateTime.from(s));
+        // São Paulo abolished DST after February 2019: no next transition.
+        expect(at("2019-01-10T12:00[America/Sao_Paulo]")).toBe(true);
+        expect(at("2019-06-01T12:00[America/Sao_Paulo]")).toBe(false);
+        // Buenos Aires resumed DST in December 2007 after 14 years without it.
+        expect(at("2007-06-01T12:00[America/Argentina/Buenos_Aires]")).toBe(
+            false
+        );
+        expect(at("2007-12-31T12:00[America/Argentina/Buenos_Aires]")).toBe(
+            true
+        );
+    });
+
+    test("isDST accepts the maximum instant", () => {
+        const max = 8_640_000_000_000_000_000_000n;
+        expect(isDST(new Temporal.ZonedDateTime(max, "America/New_York"))).toBe(
+            true
+        );
+        expect(isDST(new Temporal.ZonedDateTime(max, "Australia/Sydney"))).toBe(
+            false
+        );
+    });
+
+    test("instant and option defaults apply when omitted", () => {
+        // Zones whose offsets have been constant since 1945 keep this deterministic.
+        expect(getTimeZoneOffset("UTC")).toBe("+00:00");
+        expect(compareTimeZones("Asia/Kolkata", "UTC")).toBe(19_800);
+        expect(
+            formatTimeZoneName(
+                Temporal.ZonedDateTime.from(
+                    "2026-07-15T12:00[America/New_York]"
+                )
+            )
+        ).toBe("EDT");
+    });
+
     test("isDST is false for UTC and fixed-offset zones", () => {
         for (const zone of ["UTC", "+05:30", "-10:00", "Etc/GMT+5"]) {
             const zdt = Temporal.ZonedDateTime.from(

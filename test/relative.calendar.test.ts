@@ -137,3 +137,20 @@ test("requires compatible reference, calendar, zone, and explicit calendar unit"
         ).toThrow(TypeError);
     }
 });
+
+test("omitted now falls back to the current clock for each target type", () => {
+    // Targets long before any plausible clock keep the assertion deterministic.
+    for (const target of [
+        Temporal.Instant.fromEpochMilliseconds(0),
+        Temporal.ZonedDateTime.from("1900-01-01T00:00[UTC]"),
+        Temporal.PlainDate.from("1900-01-01"),
+        Temporal.PlainDateTime.from("1900-01-01T00:00"),
+    ])
+        expect(formatRelative(target)).toMatch(/^\d+ years ago$/);
+    expect(() =>
+        formatCalendarRelative(
+            date,
+            undefined as unknown as CalendarRelativeOptions<Temporal.PlainDate>
+        )
+    ).toThrow(TypeError);
+});

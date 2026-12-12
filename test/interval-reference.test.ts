@@ -236,6 +236,47 @@ test("closed maximum date joins a half-open prefix and full-domain duration stay
     expect(eachDay(full).next().value?.toString()).toBe(String(lo));
 });
 
+test("eachDay matches sampled civil dates across positive offsets and day-long rollbacks", () => {
+    const z = (s: string) => Temporal.ZonedDateTime.from(s);
+    // Independent oracle: 15-minute samples plus every transition edge.
+    const sampled = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime) => {
+        const lo = a.epochNanoseconds,
+            hi = b.epochNanoseconds;
+        const points = [lo, hi - 1n];
+        for (let n = lo; n < hi; n += 900_000_000_000n) points.push(n);
+        for (
+            let t = a.getTimeZoneTransition("next");
+            t && t.epochNanoseconds < hi;
+            t = t.getTimeZoneTransition("next")
+        )
+            points.push(t.epochNanoseconds - 1n, t.epochNanoseconds);
+        const days = points.map((n) =>
+            String(new Temporal.ZonedDateTime(n, a.timeZoneId).toPlainDate())
+        );
+        return [...new Set(days)].sort();
+    };
+    // Sitka's 1867 switch to American time moved clocks back a whole day.
+    const sitka = z("1867-10-17T12:00[America/Sitka]").getTimeZoneTransition(
+        "next"
+    )!;
+    const cases: [Temporal.ZonedDateTime, Temporal.ZonedDateTime][] = [
+        [sitka.subtract({ hours: 30 }), sitka.add({ hours: 2 })],
+        [
+            z("2026-10-20T12:00[Europe/Berlin]"),
+            z("2026-10-28T00:00[Europe/Berlin]"),
+        ],
+        [
+            z("1994-12-29T00:00[Pacific/Kiritimati]"),
+            z("1995-01-03T00:00[Pacific/Kiritimati]"),
+        ],
+    ];
+    expect(String(sitka)).toBe("1867-10-18T15:30:00-09:01[America/Sitka]");
+    for (const [a, b] of cases)
+        expect([...eachDay(zonedInterval(a, b))].map(String)).toEqual(
+            sampled(a, b)
+        );
+});
+
 test("represented civil days skip Apia's date-line jump and include both sides of a midnight rollback", () => {
     const z = (s: string) => Temporal.ZonedDateTime.from(s);
     const apia = zonedInterval(
