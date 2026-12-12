@@ -273,11 +273,6 @@ starlight-tabs [role="tab"][aria-selected="true"] {
     line-height: 1.45;
 }
 
-.sl-markdown-content td:last-child,
-.sl-markdown-content th:last-child {
-    white-space: nowrap;
-}
-
 .sl-markdown-content tbody tr:last-child td {
     border-bottom: 0;
 }
