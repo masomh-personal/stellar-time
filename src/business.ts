@@ -533,6 +533,16 @@ function getHolidayDatesForYear(
  * @param calendar - Optional `BusinessCalendar` (defaults to standard Mon–Fri with no holidays).
  * @returns `true` if `date` matches any holiday rule in `calendar`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
+ * @example
+ * ```ts
+ * import { createBusinessCalendar, isHoliday } from "stellar-time/business";
+ *
+ * const cal = createBusinessCalendar({
+ *     holidays: [{ kind: "fixed", month: 7, day: 4, observance: "nearestWeekday" }],
+ * });
+ * isHoliday(Temporal.PlainDate.from("2026-07-03"), cal); // true (observed Friday)
+ * isHoliday(Temporal.PlainDate.from("2026-07-04"), cal); // false
+ * ```
  */
 export function isHoliday(
     date: Temporal.PlainDate,
@@ -653,6 +663,13 @@ export function eachHoliday(
  * @param calendar - Optional `BusinessCalendar` (defaults to standard Mon–Fri with no holidays).
  * @returns `true` when `date` is a business day.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
+ * @example
+ * ```ts
+ * import { isBusinessDay } from "stellar-time/business";
+ *
+ * isBusinessDay(Temporal.PlainDate.from("2026-06-12")); // true (Friday)
+ * isBusinessDay(Temporal.PlainDate.from("2026-06-13")); // false (Saturday)
+ * ```
  */
 export function isBusinessDay(
     date: Temporal.PlainDate,
@@ -679,6 +696,12 @@ export function isBusinessDay(
  * @returns Next business day after `date`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
  * @throws {RangeError} If no business day is found within 4 years.
+ * @example
+ * ```ts
+ * import { nextBusinessDay } from "stellar-time/business";
+ *
+ * nextBusinessDay(Temporal.PlainDate.from("2026-06-12")); // 2026-06-15 (Friday to Monday)
+ * ```
  */
 export function nextBusinessDay(
     date: Temporal.PlainDate,
@@ -708,6 +731,12 @@ export function nextBusinessDay(
  * @returns Previous business day before `date`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate` or `calendar` is invalid.
  * @throws {RangeError} If no business day is found within 4 years.
+ * @example
+ * ```ts
+ * import { previousBusinessDay } from "stellar-time/business";
+ *
+ * previousBusinessDay(Temporal.PlainDate.from("2026-06-15")); // 2026-06-12 (Monday to Friday)
+ * ```
  */
 export function previousBusinessDay(
     date: Temporal.PlainDate,
@@ -739,6 +768,16 @@ export function previousBusinessDay(
  * @returns The resulting `Temporal.PlainDate`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate`, `days` is not a number, or `calendar` is invalid.
  * @throws {RangeError} If `days` is not a safe integer or no business day is found within 4 years.
+ * @example
+ * ```ts
+ * import { addBusinessDays, createBusinessCalendar } from "stellar-time/business";
+ *
+ * const cal = createBusinessCalendar({
+ *     holidays: [{ kind: "fixed", month: 7, day: 4, observance: "nearestWeekday" }],
+ * });
+ * addBusinessDays(Temporal.PlainDate.from("2026-07-02"), 2, cal); // 2026-07-07 (skips Jul 3 and the weekend)
+ * addBusinessDays(Temporal.PlainDate.from("2026-06-15"), -1); // 2026-06-12
+ * ```
  */
 export function addBusinessDays(
     date: Temporal.PlainDate,
@@ -799,6 +838,15 @@ export function addBusinessDays(
  * @returns The resulting `Temporal.PlainDate`.
  * @throws {TypeError} If `date` is not a `Temporal.PlainDate`, `days` is not a number, or `calendar` is invalid.
  * @throws {RangeError} If `days` is not a safe integer or no business day is found within 4 years.
+ * @example
+ * ```ts
+ * import { createBusinessCalendar, subtractBusinessDays } from "stellar-time/business";
+ *
+ * const cal = createBusinessCalendar({
+ *     holidays: [{ kind: "fixed", month: 7, day: 4, observance: "nearestWeekday" }],
+ * });
+ * subtractBusinessDays(Temporal.PlainDate.from("2026-07-07"), 2, cal); // 2026-07-02
+ * ```
  */
 export function subtractBusinessDays(
     date: Temporal.PlainDate,
@@ -825,6 +873,15 @@ export function subtractBusinessDays(
  * @returns Count of business days in `[start, end]`.
  * @throws {TypeError} If `start` or `end` is not a `Temporal.PlainDate` or `calendar` is invalid.
  * @throws {RangeError} If `start > end`.
+ * @example
+ * ```ts
+ * import { countBusinessDays } from "stellar-time/business";
+ *
+ * countBusinessDays(
+ *     Temporal.PlainDate.from("2026-06-01"),
+ *     Temporal.PlainDate.from("2026-06-30")
+ * ); // 22
+ * ```
  */
 export function countBusinessDays(
     start: Temporal.PlainDate,
@@ -867,6 +924,15 @@ export function countBusinessDays(
  * @yields Each business `Temporal.PlainDate` in `[start, end]`.
  * @throws {TypeError} If `start` or `end` is not a `Temporal.PlainDate` or `calendar` is invalid.
  * @throws {RangeError} If `start > end`.
+ * @example
+ * ```ts
+ * import { eachBusinessDay } from "stellar-time/business";
+ *
+ * eachBusinessDay(
+ *     Temporal.PlainDate.from("2026-06-12"),
+ *     Temporal.PlainDate.from("2026-06-16")
+ * ); // [2026-06-12, 2026-06-15, 2026-06-16]
+ * ```
  */
 export function eachBusinessDay(
     start: Temporal.PlainDate,
@@ -1177,6 +1243,16 @@ export function eachWorkingInterval(
  * @returns Elapsed working time as a balanced `Temporal.Duration` (largest unit: `"hour"`).
  * @throws {TypeError} If `start`, `end`, or `calendar` has an invalid type.
  * @throws {RangeError} If `start > end`.
+ * @example
+ * ```ts
+ * import { businessHoursBetween } from "stellar-time/business";
+ *
+ * // Default calendar: Monday–Friday 09:00–17:00 UTC.
+ * businessHoursBetween(
+ *     Temporal.Instant.from("2026-06-12T16:00Z"), // Friday
+ *     Temporal.Instant.from("2026-06-15T10:00Z") // Monday
+ * ).toString(); // "PT2H"
+ * ```
  */
 export function businessHoursBetween(
     start: Temporal.Instant | Temporal.ZonedDateTime,

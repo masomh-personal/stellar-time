@@ -952,9 +952,49 @@ export function eachDay(
 export function eachHour(
     interval: InstantInterval
 ): Generator<Temporal.Instant, void, undefined>;
+/**
+ * Lazily steps a zoned interval by elapsed hours, respecting endpoint bounds.
+ * Wall hours repeat in a fold and are skipped in a gap. O(k) time for k values
+ * and constant space.
+ * @param interval - Zoned interval.
+ * @returns A generator of zoned timestamps in increasing instant order.
+ * @throws {TypeError} For malformed intervals.
+ * @throws {RangeError} For invalid bounds, order or incompatible calendars or zones.
+ * @example
+ * ```ts
+ * import { eachHour, zonedInterval } from "stellar-time/interval";
+ * const start = Temporal.ZonedDateTime.from("2026-11-01T00:00[America/New_York]");
+ * const hours = eachHour(zonedInterval(start, start.add({ hours: 4 })));
+ * Array.from(hours, (value) => value.hour).join(); // "0,1,1,2"
+ * ```
+ */
 export function eachHour(
     interval: ZonedInterval
 ): Generator<Temporal.ZonedDateTime, void, undefined>;
+/**
+ * Lazily steps an instant or zoned interval by elapsed hours, for callers
+ * holding either kind. Yields values of the interval's own endpoint type.
+ * O(k) time for k values and constant space.
+ * @param interval - Instant or zoned interval.
+ * @returns A generator of timestamps in increasing instant order.
+ * @throws {TypeError} For malformed intervals or date ranges.
+ * @throws {RangeError} For invalid bounds, order or incompatible calendars or zones.
+ * @example
+ * ```ts
+ * import {
+ *     eachHour,
+ *     instantInterval,
+ *     type InstantInterval,
+ *     type ZonedInterval,
+ * } from "stellar-time/interval";
+ *
+ * function countHours(interval: InstantInterval | ZonedInterval): number {
+ *     return Array.from(eachHour(interval)).length;
+ * }
+ * const t = Temporal.Instant.fromEpochMilliseconds(0);
+ * countHours(instantInterval(t, t.add({ minutes: 90 }))); // 2
+ * ```
+ */
 export function eachHour(
     interval: InstantInterval | ZonedInterval
 ): Generator<Temporal.Instant | Temporal.ZonedDateTime, void, undefined>;
