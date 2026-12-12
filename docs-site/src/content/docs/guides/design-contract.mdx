@@ -12,16 +12,18 @@ description: Architectural invariants, boundary validation rules, error semantic
 
 ## Boundary Validation & Error Semantics
 
-All public functions validate untrusted inputs at the boundary:
+All public functions validate untrusted inputs at the boundary. Options use their defaults only when omitted or `undefined`, and iterators validate their arguments before they are returned.
 
-| Error Type   | When Thrown                                                                                                                                                                                                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TypeError`  | Wrong runtime type: `null`/`undefined`, primitives where a `Temporal.*` or `Date` is expected, non-string pattern or zone ID, or mismatched Temporal classes in comparisons/intervals.                                                                                                                         |
-| `RangeError` | Right type but out-of-domain: `NaN`/`Infinity`, `new Date(NaN)`, invalid IANA zone ID, impossible calendar dates (`2026-02-30`), inverted ranges (`start > end`), empty iterables in `min`/`max`, invalid `weekStartsOn` outside `1..7`, formatting an `Instant` without `timeZone`, or unclosed `[` brackets. |
-| `Error`      | Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, with actionable instructions.                                                                                                                                                                                                      |
+| Error Type   | When Thrown                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TypeError`  | Wrong runtime type: `null`/`undefined`, primitives where a `Temporal.*` or `Date` is expected, non-string pattern or zone ID, an explicit `null` option field, an array where an options object is expected, or mismatched Temporal classes in comparisons/intervals.                                                                                                                                    |
+| `RangeError` | Right type but out-of-domain: `NaN`/`Infinity`, unsafe integers, `new Date(NaN)`, invalid IANA zone ID, impossible calendar dates (`2026-02-30`), inverted ranges (`start > end`), mismatched calendars or time zones, empty iterables in `min`/`max`, invalid `weekStartsOn` outside `1..7`, ambiguous parse patterns (`YYYYMD`), formatting an `Instant` without `timeZone`, or unclosed `[` brackets. |
+| `Error`      | Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, and by `localeWeekSettings()` when the runtime lacks `Intl.Locale` week info, with actionable instructions.                                                                                                                                                                                                                  |
 
 ## Caching & Immutability
 
 - **Bounded `Intl` caches:** `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, and `Intl.DurationFormat` instances are stored in bounded 64-entry caches so servers handling arbitrary locales never leak memory.
-- **Frozen value objects:** Intervals (`DateRange`, `InstantInterval`, `ZonedInterval`), `BusinessCalendar`, and `RecurrenceRule` objects are frozen with `Object.freeze()` and never mutated by operations.
+- **Frozen value objects:** Intervals (`DateRange`, `InstantInterval`, `ZonedInterval`), `BusinessCalendar`, `RecurrenceRule` and `CronExpression` objects are frozen with `Object.freeze()`, snapshot their configuration when created, and are never mutated by operations.
 - **Non-mutating helpers:** Sorting (`sortAsc`, `sortDesc`) and interval set math (`merge`, `gaps`, `subtract`) always return new arrays.
+
+The full contract, including DST, calendar and recurrence invariants, is in the [specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md).
