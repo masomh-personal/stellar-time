@@ -21,6 +21,10 @@ Support SLAs, payroll cutoffs, and settlement dates must skip weekends, observed
 Next business day after July 2: 2026-07-06
 4-hour SLA due: 2026-07-06T11:00:00-04:00[America/New_York]
 Elapsed business hours: PT4H
+Clock starts: 2026-07-06T09:00:00-04:00[America/New_York]
+Start 3h review by: 2026-07-02T15:00:00-04:00[America/New_York]
+Working span: 15:00:00–17:00:00 on 2026-07-02
+Working span: 09:00:00–11:00:00 on 2026-07-06
 ```
 
 ## Walkthrough & Tradeoffs
@@ -28,6 +32,10 @@ Elapsed business hours: PT4H
 - **Observance shifts (`observance: "nearestWeekday"`):** Automatically maps Saturday holidays to Friday and Sunday holidays to Monday (also supports `"followingMonday"`, `"precedingFriday"`, and `"none"`).
 - **Composable holiday rules:** Mix exact `date`, `fixed`, `nthWeekday` (including `-1` for last weekday of a month), and `custom` resolvers in one frozen calendar.
 - **DST-safe SLA math (`addBusinessHours` / `businessHoursBetween`):** In this example, a ticket opened Thursday 15:00 uses 2 hours before 17:00, skips observed Friday July 3 and the weekend, and finishes the remaining 2 hours on Monday July 6 at 11:00 EDT.
+- **Working-time model:** Working time is the set of actual instants whose local date is a business day and whose wall time falls inside the working hours. A fall-back fold counts both passes; skipped local time and skipped dates count nothing.
+- **Navigation (`nextWorkingTime` / `previousWorkingTime`):** Find when the SLA clock starts or last ran. Both are inclusive of the input instant.
+- **Backwards deadlines (`subtractBusinessHours`):** Work back from a due time to the latest moment work can begin.
+- **Spans (`eachWorkingInterval`):** Lazily yields the contiguous half-open working intervals between two instants, clipped to the query, for timelines and utilization reports.
 
 <Aside type="tip" title="Lazy Business-Day Streams">
     Use `eachBusinessDay(start, end, calendar)` to stream working dates lazily

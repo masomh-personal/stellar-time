@@ -14,8 +14,8 @@ import {
 /**
  * Classification of a wall-clock `Temporal.PlainDateTime` in a target IANA time zone.
  * - `"unique"`: Maps to exactly one instant.
- * - `"ambiguous"`: Falls within a fall-back DST fold (occurs twice).
- * - `"skipped"`: Falls within a spring-forward DST gap (does not exist on the wall clock).
+ * - `"ambiguous"`: Falls within a backward offset change (occurs twice).
+ * - `"skipped"`: Falls within a forward offset change (does not exist on the wall clock).
  */
 export type WallTimeStatus = "unique" | "ambiguous" | "skipped";
 
@@ -155,19 +155,16 @@ function transitionDelta(transition: Temporal.ZonedDateTime): number {
 }
 
 /**
- * Returns `true` if `zdt` is observing Daylight Saving Time (DST) at its
- * instant in its time zone.
+ * Estimates daylight saving time using an offset heuristic. This is not
+ * an authoritative DST designation: Temporal does not expose tzdb's DST flag.
  *
- * Because Stage 4 `Temporal` does not expose raw tzdb `isdst` flags directly,
- * this helper inspects adjacent UTC offset transitions within ±1 year of `zdt`
- * to distinguish oscillatory DST from one-way permanent standard-offset shifts
- * (such as `Asia/Almaty` in 2024), then compares `zdt.offsetNanoseconds`
- * against the minimum offset across surrounding ISO-year anchor points and
- * adjacent transition boundaries. Zones without oscillating transitions always
- * return `false`.
+ * Looks for opposing nearby changes and compares the current offset with
+ * the minimum sampled at adjacent changes and ISO January/July anchors.
+ * Isolated shifts return `false`; political changes, negative DST and
+ * irregular schedules can still produce misleading results.
  *
  * @param zdt - A `Temporal.ZonedDateTime`.
- * @returns `true` if DST is active, otherwise `false`.
+ * @returns Whether the sampled offsets suggest DST.
  * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime`.
  * @example
  * ```ts
@@ -179,7 +176,15 @@ function transitionDelta(transition: Temporal.ZonedDateTime): number {
  */
 export function isDST(zdt: Temporal.ZonedDateTime): boolean {
     assertZonedDateTime(zdt, "zdt");
-    const prev = zdt.getTimeZoneTransition("previous");
+    // UTC and fixed-offset zones have no transitions.
+    const id = zdt.timeZoneId;
+    if (id === "UTC" || id[0] === "+" || id[0] === "-") return false;
+    // The new offset applies at the transition itself; "previous" is strict.
+    const inclusive =
+        zdt.epochNanoseconds === 8_640_000_000_000_000_000_000n
+            ? zdt
+            : zdt.add({ nanoseconds: 1 });
+    const prev = inclusive.getTimeZoneTransition("previous");
     const next = zdt.getTimeZoneTransition("next");
     const zdtNs = zdt.epochNanoseconds;
     const hasPrevNear =
@@ -191,8 +196,7 @@ export function isDST(zdt: Temporal.ZonedDateTime): boolean {
         return false;
     }
 
-    // Verify oscillatory behavior (opposite-sign offset transitions) so one-way
-    // permanent standard-offset changes are not misclassified as DST.
+    // Opposite signs filter out isolated one-way shifts.
     let oscillates = false;
     if (hasPrevNear && hasNextNear) {
         oscillates = transitionDelta(prev) * transitionDelta(next) < 0;
@@ -254,8 +258,8 @@ export function isDST(zdt: Temporal.ZonedDateTime): boolean {
 }
 
 /**
- * Returns the next UTC offset / DST transition after `zdt`, or `null` if none
- * exists for `zdt.timeZoneId`.
+ * Returns the next UTC offset change strictly after `zdt`, including
+ * political changes unrelated to daylight saving time.
  *
  * @param zdt - Reference `Temporal.ZonedDateTime`.
  * @returns The next transition as a `Temporal.ZonedDateTime`, or `null`.
@@ -277,8 +281,8 @@ export function nextDSTTransition(
 }
 
 /**
- * Returns the previous UTC offset / DST transition before `zdt`, or `null` if
- * none exists for `zdt.timeZoneId`.
+ * Returns the previous UTC offset change strictly before `zdt`, including
+ * political changes unrelated to daylight saving time.
  *
  * @param zdt - Reference `Temporal.ZonedDateTime`.
  * @returns The previous transition as a `Temporal.ZonedDateTime`, or `null`.
@@ -306,8 +310,8 @@ export function previousDSTTransition(
  * @param zdt - A `Temporal.ZonedDateTime`.
  * @param options - Optional `locale` (default `"en-US"`) and `style` (default `"short"`).
  * @returns The localized time zone name (e.g., `"EDT"`, `"Eastern Daylight Time"`, `"GMT-4"`).
- * @throws {TypeError} If `zdt` is not a `Temporal.ZonedDateTime` or `locale` is not a string.
- * @throws {RangeError} If `style` is invalid or `locale` is not a valid BCP 47 tag.
+ * @throws {TypeError} If `zdt`, `options`, `locale` or `style` has the wrong type.
+ * @throws {RangeError} If the style, locale or zone is invalid for `Intl.DateTimeFormat`.
  * @example
  * ```ts
  * import { formatTimeZoneName } from "stellar-time/timezone";
@@ -324,9 +328,8 @@ export function formatTimeZoneName(
 ): string {
     assertZonedDateTime(zdt, "zdt");
     assertOptionsObject(options);
-    const locale = options?.locale ?? "en-US";
+    const { locale = "en-US", style = "short" } = options ?? {};
     assertString(locale, "options.locale");
-    const style = options?.style ?? "short";
     assertString(style, "options.style");
     if (!VALID_TZ_STYLES.has(style)) {
         throw new RangeError(
@@ -392,7 +395,7 @@ export function compareTimeZones(
 
 /**
  * Classifies whether a wall-clock `Temporal.PlainDateTime` is `"unique"`,
- * `"ambiguous"` (fall-back DST fold), or `"skipped"` (spring-forward DST gap)
+ * `"ambiguous"` (fold), or `"skipped"` (gap)
  * in `timeZone`, and returns both its `"earlier"` and `"later"` disambiguated
  * `Temporal.ZonedDateTime` resolutions.
  *
@@ -400,7 +403,7 @@ export function compareTimeZones(
  * @param timeZone - Target IANA time zone identifier.
  * @returns A frozen {@link WallTimeClassification} object.
  * @throws {TypeError} If `plainDateTime` is not a `Temporal.PlainDateTime` or `timeZone` is not a string.
- * @throws {RangeError} If `timeZone` is not a valid time zone identifier.
+ * @throws {RangeError} If `timeZone` is invalid or a resolution is outside Temporal's range.
  * @example
  * ```ts
  * import { classifyWallTime } from "stellar-time/timezone";

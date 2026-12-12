@@ -1,0 +1,75 @@
+name: Extended verification
+
+# Slow or timing-sensitive checks that do not gate every push.
+on:
+    schedule:
+        - cron: "17 6 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    bench:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: .bun-version
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build
+              run: bun run build
+
+            # Every case asserts its result; timings are informational on shared runners.
+            - name: Benchmarks (Node)
+              run: node scripts/bench.mjs --json > bench-node.json
+
+            - name: Benchmarks (Bun)
+              run: bun scripts/bench.mjs --json > bench-bun.json
+
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: benchmarks
+                  path: bench-*.json
+
+    lighthouse:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: .bun-version
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Install dependencies
+              run: |
+                  bun install --frozen-lockfile
+                  bun install --cwd docs-site --frozen-lockfile
+
+            - name: Build docs site
+              run: bun run docs:build
+
+            - name: Serve production build
+              working-directory: docs-site
+              run: |
+                  bunx astro preview --port 4321 --host 127.0.0.1 &
+                  npx --yes wait-on@8 --timeout 60000 http://127.0.0.1:4321/
+
+            - name: Lighthouse (accessibility, best practices and SEO must be 100)
+              working-directory: docs-site
+              env:
+                  CHROME_PATH: /usr/bin/google-chrome
+              run: bun run verify:lighthouse

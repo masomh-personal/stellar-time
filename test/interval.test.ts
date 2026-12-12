@@ -279,7 +279,7 @@ describe("interval", () => {
         ).toBe("2026-06-15T09:00:00Z");
         expect(
             clampInterval(inst("2026-06-15T11:00:00Z"), slot).toString()
-        ).toBe("2026-06-15T10:00:00Z");
+        ).toBe("2026-06-15T09:59:59.999999999Z");
     });
 
     test("splitBy chunks intervals cleanly including DST spring-forward and fall-back days", () => {
@@ -835,5 +835,22 @@ describe("interval", () => {
             zdt("2026-06-15T15:00[UTC]")
         );
         expect(() => intersectAll([ny], [utc])).toThrow(RangeError);
+    });
+
+    test("rejects unknown kinds and malformed step objects", () => {
+        const range = dateRange(d("2026-01-01"), d("2026-01-03"));
+        expect(() =>
+            splitBy({ ...range, kind: "x" } as unknown as DateRange, {
+                days: 1,
+            })
+        ).toThrow(/kind to be "date", "instant" or "zoned"/);
+        for (const step of [5, null, []])
+            expect(() =>
+                splitBy(range, step as unknown as Temporal.DurationLike)
+            ).toThrow(/Temporal.Duration or duration object/);
+        for (const step of [{}, { foo: 1 }])
+            expect(() =>
+                splitBy(range, step as unknown as Temporal.DurationLike)
+            ).toThrow(/specify a duration unit/);
     });
 });

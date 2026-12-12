@@ -1,4 +1,8 @@
-import { formatDuration, formatRelative } from "stellar-time/relative";
+import {
+    formatCalendarRelative,
+    formatDuration,
+    formatRelative,
+} from "stellar-time/relative";
 
 const now = Temporal.Instant.from("2026-06-15T16:00:00Z");
 
@@ -22,4 +26,14 @@ console.log(
 );
 console.log(
     `Build (digital): ${formatDuration(buildTime, { locale: "en-US", style: "digital" })}`
+);
+
+// Calendar-aware differences use real month lengths instead of 30-day months.
+const billing = Temporal.PlainDate.from("2026-01-31");
+console.log(
+    `Renewal: ${formatCalendarRelative(Temporal.PlainDate.from("2026-02-28"), {
+        now: billing,
+        unit: "month",
+        locale: "en-US",
+    })}`
 );

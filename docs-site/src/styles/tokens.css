@@ -107,7 +107,7 @@ html {
     --sl-color-bg-inline-code: #eeebe3;
 
     --sl-color-accent-low: #fae8cf;
-    --sl-color-accent: #b26b17;
+    --sl-color-accent: #8c500e;
     --sl-color-accent-high: #7c460c;
 
     --sl-color-hairline-light: rgba(20, 24, 36, 0.08);
@@ -115,7 +115,7 @@ html {
     --sl-color-hairline-shade: rgba(20, 24, 36, 0.16);
 
     --stellar-brand-text: #141824;
-    --stellar-brand-accent: #a66213;
+    --stellar-brand-accent: #8c500e;
     --stellar-brand-hover-bg: rgba(166, 98, 19, 0.08);
     --stellar-brand-hover-border: rgba(166, 98, 19, 0.2);
     --stellar-inline-code-color: #b4234e;

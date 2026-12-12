@@ -8,20 +8,20 @@ const { data } = entry;
 const { tagline, actions = [] } = data.hero ?? {};
 const is404 = id === "404" || data.title === "404";
 const formattedTagline = tagline ? highlightBigOHtml(tagline) : undefined;
-const resolvedActions =
+const resolvedActions: typeof actions =
     is404 && actions.length === 0
         ? [
               {
                   text: "Back to Home",
                   link: "/",
                   variant: "primary" as const,
-                  icon: { name: "right-arrow" as const },
+                  icon: { type: "icon", name: "right-arrow" },
               },
               {
                   text: "Getting Started",
                   link: "/guides/getting-started/",
                   variant: "secondary" as const,
-                  icon: { name: "open-book" as const },
+                  icon: { type: "icon", name: "open-book" },
               },
           ]
         : actions;

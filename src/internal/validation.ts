@@ -66,6 +66,31 @@ export function assertOptionsObject(options: unknown, name = "options"): void {
     }
 }
 
+export function assertNumber(
+    value: unknown,
+    name: string
+): asserts value is number {
+    if (typeof value !== "number") {
+        throw new TypeError(`Expected ${name} to be a number.`);
+    }
+}
+
+/** TypeError for a non-array, RangeError for an empty one. */
+export function assertNonEmptyArray(
+    value: unknown,
+    name: string,
+    items: string
+): asserts value is readonly unknown[] {
+    if (!Array.isArray(value)) {
+        throw new TypeError(`Expected ${name} to be an array of ${items}.`);
+    }
+    if (value.length === 0) {
+        throw new RangeError(
+            `Expected ${name} to be a non-empty array of ${items}.`
+        );
+    }
+}
+
 export function assertFiniteNumber(
     value: unknown,
     name: string
@@ -180,7 +205,7 @@ export function checkValidTimeZone(id: unknown): id is string {
 
 export function assertValidTimeZone(
     id: unknown,
-    name = "timeZone"
+    name: string
 ): asserts id is string {
     assertString(id, name);
     if (!checkValidTimeZone(id)) {

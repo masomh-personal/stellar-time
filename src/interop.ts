@@ -26,7 +26,7 @@ export function fromDate(date: Date): Temporal.Instant {
     if (!(date instanceof Date)) {
         throw new TypeError("Expected date to be an instance of Date.");
     }
-    const ms = date.getTime();
+    const ms = Date.prototype.getTime.call(date);
     if (!Number.isFinite(ms)) {
         throw new RangeError("Expected date to represent a valid timestamp.");
     }
@@ -95,7 +95,9 @@ function decimalSecondsToNanoseconds(seconds: number): bigint {
  *
  * Fractional values are converted from their exact shortest ECMAScript decimal
  * representation to nanosecond `BigInt` precision to avoid IEEE-754 scaling
- * drift on non-dyadic decimals (e.g., `1700000000.123`).
+ * drift on non-dyadic decimals (e.g., `1700000000.123`). Rounds to the nearest
+ * nanosecond, ties away from zero. Digits already lost when constructing the
+ * number cannot be recovered.
  *
  * @param seconds - Finite Unix timestamp in seconds.
  * @returns The corresponding `Temporal.Instant`.
@@ -122,10 +124,12 @@ export function fromUnixSeconds(seconds: number): Temporal.Instant {
 
 /**
  * Converts a `Temporal.Instant` or `Temporal.ZonedDateTime` into Unix epoch
- * seconds.
+ * seconds. Converts the full nanosecond timestamp to a number in one rounding
+ * step. Distinct instants can map to the same number, especially far from the
+ * epoch. Use `value.epochNanoseconds` for lossless interchange.
  *
  * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
- * @returns Unix timestamp in seconds (may include fractional milliseconds).
+ * @returns Unix timestamp in seconds, including representable fractions.
  * @throws {TypeError} If `value` is not a `Temporal.Instant` or `Temporal.ZonedDateTime`.
  * @example
  * ```ts
@@ -138,7 +142,7 @@ export function toUnixSeconds(
     value: Temporal.Instant | Temporal.ZonedDateTime
 ): number {
     assertInstantOrZoned(value, "value");
-    return value.epochMilliseconds / 1000;
+    return Number(`${value.epochNanoseconds}e-9`);
 }
 
 /**
@@ -170,7 +174,8 @@ export function fromUnixMilliseconds(ms: number): Temporal.Instant {
  * milliseconds.
  *
  * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
- * @returns Unix timestamp in milliseconds.
+ * @returns Integral Unix milliseconds, floored toward negative infinity
+ * even before the epoch (e.g., −1 ns becomes −1 ms).
  * @throws {TypeError} If `value` is not a `Temporal.Instant` or `Temporal.ZonedDateTime`.
  * @example
  * ```ts

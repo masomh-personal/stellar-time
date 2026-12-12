@@ -8,7 +8,9 @@ import {
 } from "./internal/validation.js";
 
 /**
- * DST disambiguation strategy for cron wall-clock times.
+ * Temporal projection policy for cron wall-clock times. `"compatible"` picks
+ * the earlier fold and shifts gaps forward. `"reject"` raises at either
+ * occurrence of a fold or the forward projection of a skipped label.
  */
 export type CronDisambiguation = "compatible" | "earlier" | "later" | "reject";
 
@@ -121,8 +123,10 @@ const DOW_NAMES: Record<string, number> = {
 };
 
 const MAX_DAYS_IN_MONTH = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const MAX_SEARCH_YEARS = 400;
-const ONE_DAY_NS = 86_400_000_000_000n;
+const SECONDS_PER_DAY = 86_400;
+const SEARCH_SECONDS = 146_097 * SECONDS_PER_DAY; // One Gregorian 400-year cycle.
+const MAX_SECOND = 100_000_000 * SECONDS_PER_DAY;
+const NS_PER_SECOND = 1_000_000_000n;
 
 function assertCronExpression(
     cron: unknown,
@@ -176,7 +180,7 @@ function parseCronField(
     set: ReadonlySet<number>;
     isWildcard: boolean;
 } {
-    const isWildcard = field === "*";
+    const isWildcard = field.startsWith("*");
     const parts = field.split(",");
     const set = new Set<number>();
 
@@ -204,9 +208,9 @@ function parseCronField(
                 );
             }
             step = Number(rawStep);
-            if (!Number.isInteger(step) || step < 1) {
+            if (!Number.isSafeInteger(step) || step < 1) {
                 throw new RangeError(
-                    `Expected cron ${fieldName} step to be a positive integer, received ${rawStep}.`
+                    `Expected cron ${fieldName} step to be a positive safe integer, received ${rawStep}.`
                 );
             }
         }
@@ -276,19 +280,13 @@ function daysInIsoMonth(year: number, month: number): number {
     return MAX_DAYS_IN_MONTH[month]!;
 }
 
-function dayOfWeekCron(year: number, month: number, day: number): number {
-    const dow = Temporal.PlainDate.from({ year, month, day }).dayOfWeek;
-    return dow === 7 ? 0 : dow;
-}
-
 function dayMatches(
-    year: number,
-    month: number,
     day: number,
+    weekday: number,
     internal: CronInternal
 ): boolean {
     const domHit = internal.domSet.has(day);
-    const dowHit = internal.dowSet.has(dayOfWeekCron(year, month, day));
+    const dowHit = internal.dowSet.has(weekday % 7);
     if (!internal.domWildcard && !internal.dowWildcard) {
         return domHit || dowHit;
     }
@@ -325,7 +323,7 @@ function toZonedInCronZone(
 
 function resolveBoundaryInclusive(options?: CronBoundaryOptions): boolean {
     assertOptionsObject(options);
-    const inclusive = options?.inclusive ?? false;
+    const { inclusive = false } = options ?? {};
     assertBoolean(inclusive, "options.inclusive");
     return inclusive;
 }
@@ -336,9 +334,9 @@ function resolveBoundaryInclusive(options?: CronBoundaryOptions): boolean {
  * `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, `@hourly`) into
  * an immutable, DST-safe {@link CronExpression}.
  *
- * When both `dayOfMonth` and `dayOfWeek` are restricted (neither is `*`),
- * standard Vixie cron OR semantics apply: a calendar date matches if either
- * field matches.
+ * Vixie day matching requires both fields when either starts with `*`
+ * (including stepped wildcards), otherwise either field suffices. Steps must be positive
+ * safe integers. Parsing takes linear time in the expression length.
  *
  * @param expression - Cron expression string or preset.
  * @param options - Optional `timeZone` (default `"UTC"`) and DST `disambiguation` (default `"compatible"`).
@@ -361,10 +359,9 @@ export function parseCron(
     assertString(expression, "expression");
     assertOptionsObject(options);
 
-    const timeZone = options?.timeZone ?? "UTC";
+    const { timeZone = "UTC", disambiguation = "compatible" } = options ?? {};
     assertValidTimeZone(timeZone, "options.timeZone");
 
-    const disambiguation = options?.disambiguation ?? "compatible";
     assertString(disambiguation, "options.disambiguation");
     if (!VALID_DISAMBIGUATIONS.has(disambiguation)) {
         throw new RangeError(
@@ -428,8 +425,8 @@ export function parseCron(
         (v) => (v === 7 ? 0 : v)
     );
 
-    // Reject statically impossible month + dayOfMonth combinations when dayOfWeek is wildcard.
-    if (dowParsed.isWildcard && !domParsed.isWildcard) {
+    // With AND semantics the selected month must contain a selected day.
+    if (dowParsed.isWildcard || domParsed.isWildcard) {
         let possible = false;
         for (const m of monthParsed.values) {
             const maxDay = MAX_DAYS_IN_MONTH[m]!;
@@ -479,7 +476,9 @@ export function parseCron(
 
 /**
  * Returns `true` if `value` falls on a wall-clock timestamp matching `cron` in
- * `cron.timeZone` (with zero sub-second components).
+ * `cron.timeZone` (with zero sub-second components). This field predicate
+ * matches both passes through a fold and does not project skipped labels.
+ * For execution membership, query `cronRunsBetween(cron, value, value)`.
  *
  * @param cron - A {@link CronExpression} created by {@link parseCron}.
  * @param value - A `Temporal.Instant` or `Temporal.ZonedDateTime`.
@@ -519,15 +518,212 @@ export function matchesCron(
     ) {
         return false;
     }
-    return dayMatches(zdt.year, zdt.month, zdt.day, internal);
+    return dayMatches(zdt.day, zdt.dayOfWeek, internal);
+}
+
+type Direction = 1 | -1;
+
+function zonedSecond(second: number, zone: string): Temporal.ZonedDateTime {
+    return new Temporal.ZonedDateTime(BigInt(second) * NS_PER_SECOND, zone);
+}
+
+// Seek a clock label without enumerating earlier seconds or minutes.
+function clockMatch(
+    cron: CronExpression,
+    from: number,
+    direction: Direction
+): number | null {
+    const find = direction === 1 ? findFirstGte : findLastLte;
+    const reset = direction === 1 ? 0 : 59;
+    let hour = Math.floor(from / 3600);
+    let minute = Math.floor(from / 60) % 60;
+    let second = from % 60;
+    while (true) {
+        const h = find(cron.hours, hour);
+        if (h === -1) return null;
+        if (h !== hour) minute = second = reset;
+        const m = find(cron.minutes, minute);
+        if (m === -1) {
+            hour = h + direction;
+            minute = second = reset;
+            continue;
+        }
+        const s = find(cron.seconds, m === minute ? second : reset);
+        if (s !== -1) return h * 3600 + m * 60 + s;
+        hour = h;
+        minute = m + direction;
+        second = reset;
+    }
+}
+
+// On a fixed-offset segment each civil day occupies exactly 86400 seconds.
+// A gap projection uses the adjacent offset on the same instant interval.
+function segmentMatch(
+    cron: CronExpression,
+    low: number,
+    high: number,
+    direction: Direction,
+    shift = 0
+): number | null {
+    if (low > high) return null;
+    const start = direction === 1 ? low : high;
+    const zoned = zonedSecond(start, cron.timeZone);
+    const wall =
+        shift === 0 ? zoned : zoned.toPlainDateTime().add({ seconds: shift });
+    const internal = cronInternals.get(cron)!;
+    let { year, month, day, dayOfWeek } = wall;
+    let from = wall.hour * 3600 + wall.minute * 60 + wall.second;
+    let midnight = start - from;
+    while (midnight <= high && midnight + SECONDS_PER_DAY > low) {
+        const selected = internal.monthSet.has(month);
+        if (selected && dayMatches(day, dayOfWeek, internal)) {
+            const clock = clockMatch(cron, from, direction);
+            if (clock !== null) {
+                const result = midnight + clock;
+                return result >= low && result <= high ? result : null;
+            }
+        }
+        const length = daysInIsoMonth(year, month);
+        const jump = selected ? 1 : direction === 1 ? length - day + 1 : day;
+        day += direction * jump;
+        dayOfWeek = (dayOfWeek + 7 + direction * (jump % 7)) % 7;
+        midnight += direction * jump * SECONDS_PER_DAY;
+        from = direction === 1 ? 0 : SECONDS_PER_DAY - 1;
+        if (day > length) {
+            if (++month > 12) {
+                month = 1;
+                year++;
+            }
+            day = 1;
+        } else if (day < 1) {
+            if (--month < 1) {
+                month = 12;
+                year--;
+            }
+            day = daysInIsoMonth(year, month);
+        }
+    }
+    return null;
+}
+
+function offsetChange(transition: Temporal.ZonedDateTime | null): number {
+    if (!transition) return 0;
+    return (
+        (transition.offsetNanoseconds -
+            transition.subtract({ seconds: 1 }).offsetNanoseconds) /
+        1e9
+    );
+}
+
+function searchRuns(
+    cron: CronExpression,
+    boundary: bigint,
+    inclusive: boolean,
+    direction: Direction,
+    end = MAX_SECOND
+): Temporal.ZonedDateTime | null {
+    // Whole epoch seconds are exact throughout Temporal's range. Round toward
+    // the search direction, including before 1970 where bigint truncates up.
+    const forward = direction === 1;
+    const remainder = boundary % NS_PER_SECOND;
+    let cursor = Number(boundary / NS_PER_SECOND);
+    if (
+        remainder === 0n
+            ? !inclusive
+            : forward
+              ? remainder > 0n
+              : remainder < 0n
+    ) {
+        cursor += direction;
+    }
+    const limit = forward
+        ? Math.min(end, cursor + SEARCH_SECONDS)
+        : Math.max(-MAX_SECOND, cursor - SEARCH_SECONDS);
+    const { timeZone, disambiguation } = cron;
+    const reject = disambiguation === "reject";
+    while (forward ? cursor <= limit : cursor >= limit) {
+        // Transition queries are strict. Include a transition at the cursor
+        // in the preceding lookup so its new offset owns that second.
+        const prev = zonedSecond(
+            Math.min(cursor + 1, MAX_SECOND),
+            timeZone
+        ).getTimeZoneTransition("previous");
+        const next = zonedSecond(cursor, timeZone).getTimeZoneTransition(
+            "next"
+        );
+        const begin = prev ? prev.epochMilliseconds / 1000 : -MAX_SECOND;
+        const finish = next ? next.epochMilliseconds / 1000 : MAX_SECOND + 1;
+        const low = forward ? cursor : Math.max(begin, limit);
+        const high = forward ? Math.min(finish - 1, limit) : cursor;
+        const before = offsetChange(prev);
+        // Compatible projections use the first fold pass and forward gaps,
+        // so only the transition at the start can affect this segment.
+        const after = disambiguation === "compatible" ? 0 : offsetChange(next);
+        // A negative change repeats the end of one segment at the start
+        // of the next. Clip the unselected pass in one jump.
+        const secondPassEnd = begin - Math.min(before, 0);
+        const firstPassStart = finish + Math.min(after, 0);
+        const actual = segmentMatch(
+            cron,
+            reject || disambiguation === "later"
+                ? low
+                : Math.max(low, secondPassEnd),
+            disambiguation === "later"
+                ? Math.min(high, firstPassStart - 1)
+                : high,
+            direction
+        );
+        // Positive changes add a second ordered stream of skipped labels.
+        // Merge its nearest hit with the real clock, including collisions.
+        const projected =
+            disambiguation === "earlier"
+                ? segmentMatch(
+                      cron,
+                      Math.max(low, finish - after),
+                      high,
+                      direction,
+                      after
+                  )
+                : segmentMatch(
+                      cron,
+                      low,
+                      Math.min(high, begin + before - 1),
+                      direction,
+                      -before
+                  );
+        const hit =
+            actual === null
+                ? projected
+                : projected === null
+                  ? actual
+                  : forward
+                    ? Math.min(actual, projected)
+                    : Math.max(actual, projected);
+        if (hit !== null) {
+            if (
+                reject &&
+                (hit === projected ||
+                    hit < secondPassEnd ||
+                    hit >= firstPassStart)
+            ) {
+                throw new RangeError(
+                    `Cron "${cron.expression}" encounters a skipped or ambiguous wall time in ${timeZone}.`
+                );
+            }
+            return zonedSecond(hit, timeZone);
+        }
+        cursor = forward ? finish : begin - 1;
+    }
+    return null;
 }
 
 /**
  * Returns the next execution of `cron` after `after` (or at `after` when
  * `options.inclusive` is `true`), or `null` if no run occurs within 400 years.
  *
- * Uses field-level jumping (month → day → hour → minute → second) for fast
- * traversal across sparse schedules such as Feb 29.
+ * Searches constant-offset segments in epoch order, jumping over unselected
+ * months and clock fields. Work scales with visited dates and transitions,
+ * not the number of seconds in a gap or fold. Uses constant space.
  *
  * @param cron - A {@link CronExpression} created by {@link parseCron}.
  * @param after - Lower boundary `Temporal.Instant` or `Temporal.ZonedDateTime`.
@@ -554,142 +750,15 @@ export function nextCronRun(
     assertCronExpression(cron);
     assertInstantOrZoned(after, "after");
     const inclusive = resolveBoundaryInclusive(options);
-    const internal = cronInternals.get(cron)!;
-
-    const targetNs = after.epochNanoseconds;
-    const afterZdt = toZonedInCronZone(after, cron.timeZone);
-
-    // If a DST transition occurred within the last 24h, rewind the wall-clock
-    // cursor by 3 hours so a skipped wall time shifted forward past `after`
-    // (e.g., 02:30 -> 03:30 when `after` is 03:15) is never missed.
-    const prevTransition = afterZdt.getTimeZoneTransition("previous");
-    const cursorZdt =
-        prevTransition !== null &&
-        targetNs - prevTransition.epochNanoseconds <= ONE_DAY_NS
-            ? afterZdt.subtract({ hours: 3 })
-            : afterZdt;
-
-    const firstMonth = cron.months[0]!;
-    const firstHour = cron.hours[0]!;
-    const firstMinute = cron.minutes[0]!;
-    const firstSecond = cron.seconds[0]!;
-
-    let year = cursorZdt.year;
-    let month = cursorZdt.month;
-    let day = cursorZdt.day;
-    let hour = cursorZdt.hour;
-    let minute = cursorZdt.minute;
-    let second = cursorZdt.second;
-
-    const maxYear = year + MAX_SEARCH_YEARS;
-
-    while (year <= maxYear) {
-        const nextMonth = findFirstGte(cron.months, month);
-        if (nextMonth === -1) {
-            year++;
-            month = firstMonth;
-            day = 1;
-            hour = firstHour;
-            minute = firstMinute;
-            second = firstSecond;
-            continue;
-        }
-        if (nextMonth > month) {
-            month = nextMonth;
-            day = 1;
-            hour = firstHour;
-            minute = firstMinute;
-            second = firstSecond;
-        }
-
-        const dim = daysInIsoMonth(year, month);
-        const startDay = day;
-        while (day <= dim && !dayMatches(year, month, day, internal)) {
-            day++;
-        }
-        if (day > dim) {
-            month++;
-            if (month > 12) {
-                year++;
-                month = firstMonth;
-            }
-            day = 1;
-            hour = firstHour;
-            minute = firstMinute;
-            second = firstSecond;
-            continue;
-        }
-        if (day > startDay) {
-            hour = firstHour;
-            minute = firstMinute;
-            second = firstSecond;
-        }
-
-        const nextHour = findFirstGte(cron.hours, hour);
-        if (nextHour === -1) {
-            day++;
-            hour = firstHour;
-            minute = firstMinute;
-            second = firstSecond;
-            continue;
-        }
-        if (nextHour > hour) {
-            hour = nextHour;
-            minute = firstMinute;
-            second = firstSecond;
-        }
-
-        const nextMinute = findFirstGte(cron.minutes, minute);
-        if (nextMinute === -1) {
-            hour++;
-            minute = firstMinute;
-            second = firstSecond;
-            continue;
-        }
-        if (nextMinute > minute) {
-            minute = nextMinute;
-            second = firstSecond;
-        }
-
-        const nextSecond = findFirstGte(cron.seconds, second);
-        if (nextSecond === -1) {
-            minute++;
-            second = firstSecond;
-            continue;
-        }
-        second = nextSecond;
-
-        const candidate = Temporal.PlainDateTime.from({
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            second,
-        }).toZonedDateTime(cron.timeZone, {
-            disambiguation: cron.disambiguation,
-        });
-
-        const candNs = candidate.epochNanoseconds;
-        if (inclusive ? candNs >= targetNs : candNs > targetNs) {
-            return candidate;
-        }
-
-        second++;
-        if (second > 59) {
-            second = firstSecond;
-            minute++;
-        }
-    }
-
-    return null;
+    return searchRuns(cron, after.epochNanoseconds, inclusive, 1);
 }
 
 /**
  * Returns the previous execution of `cron` before `before` (or at `before` when
  * `options.inclusive` is `true`), or `null` if no run occurs within 400 years.
  *
- * Uses reverse field-level jumping (month → day → hour → minute → second).
+ * Searches in reverse epoch order with the same field jumps, transition
+ * handling and constant space bound as {@link nextCronRun}.
  *
  * @param cron - A {@link CronExpression} created by {@link parseCron}.
  * @param before - Upper boundary `Temporal.Instant` or `Temporal.ZonedDateTime`.
@@ -716,146 +785,22 @@ export function previousCronRun(
     assertCronExpression(cron);
     assertInstantOrZoned(before, "before");
     const inclusive = resolveBoundaryInclusive(options);
-    const internal = cronInternals.get(cron)!;
-
-    const targetNs = before.epochNanoseconds;
-    const beforeZdt = toZonedInCronZone(before, cron.timeZone);
-
-    // If a DST transition occurs within the next 24h, look ahead 3 hours on
-    // wall clock so an "earlier"-disambiguated run shifted backward before
-    // `before` is never missed.
-    const nextTransition = beforeZdt.getTimeZoneTransition("next");
-    const cursorZdt =
-        nextTransition !== null &&
-        nextTransition.epochNanoseconds - targetNs <= ONE_DAY_NS
-            ? beforeZdt.add({ hours: 3 })
-            : beforeZdt;
-
-    const lastMonth = cron.months[cron.months.length - 1]!;
-    const lastHour = cron.hours[cron.hours.length - 1]!;
-    const lastMinute = cron.minutes[cron.minutes.length - 1]!;
-    const lastSecond = cron.seconds[cron.seconds.length - 1]!;
-
-    let year = cursorZdt.year;
-    let month = cursorZdt.month;
-    let day = cursorZdt.day;
-    let hour = cursorZdt.hour;
-    let minute = cursorZdt.minute;
-    let second = cursorZdt.second;
-
-    const minYear = year - MAX_SEARCH_YEARS;
-
-    while (year >= minYear) {
-        const prevMonth = findLastLte(cron.months, month);
-        if (prevMonth === -1) {
-            year--;
-            month = lastMonth;
-            day = daysInIsoMonth(year, month);
-            hour = lastHour;
-            minute = lastMinute;
-            second = lastSecond;
-            continue;
-        }
-        if (prevMonth < month) {
-            month = prevMonth;
-            day = daysInIsoMonth(year, month);
-            hour = lastHour;
-            minute = lastMinute;
-            second = lastSecond;
-        }
-
-        const startDay = day;
-        while (day >= 1 && !dayMatches(year, month, day, internal)) {
-            day--;
-        }
-        if (day < 1) {
-            month--;
-            if (month < 1) {
-                year--;
-                month = lastMonth;
-            }
-            day = daysInIsoMonth(year, month);
-            hour = lastHour;
-            minute = lastMinute;
-            second = lastSecond;
-            continue;
-        }
-        if (day < startDay) {
-            hour = lastHour;
-            minute = lastMinute;
-            second = lastSecond;
-        }
-
-        const prevHour = findLastLte(cron.hours, hour);
-        if (prevHour === -1) {
-            day--;
-            hour = lastHour;
-            minute = lastMinute;
-            second = lastSecond;
-            continue;
-        }
-        if (prevHour < hour) {
-            hour = prevHour;
-            minute = lastMinute;
-            second = lastSecond;
-        }
-
-        const prevMinute = findLastLte(cron.minutes, minute);
-        if (prevMinute === -1) {
-            hour--;
-            minute = lastMinute;
-            second = lastSecond;
-            continue;
-        }
-        if (prevMinute < minute) {
-            minute = prevMinute;
-            second = lastSecond;
-        }
-
-        const prevSecond = findLastLte(cron.seconds, second);
-        if (prevSecond === -1) {
-            minute--;
-            second = lastSecond;
-            continue;
-        }
-        second = prevSecond;
-
-        const candidate = Temporal.PlainDateTime.from({
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            second,
-        }).toZonedDateTime(cron.timeZone, {
-            disambiguation: cron.disambiguation,
-        });
-
-        const candNs = candidate.epochNanoseconds;
-        if (inclusive ? candNs <= targetNs : candNs < targetNs) {
-            return candidate;
-        }
-
-        second--;
-        if (second < 0) {
-            second = lastSecond;
-            minute--;
-        }
-    }
-
-    return null;
+    return searchRuns(cron, before.epochNanoseconds, inclusive, -1);
 }
 
 /**
  * Lazily yields every execution of `cron` within `[start, end]` inclusive in
- * ascending chronological order.
+ * ascending chronological order. Coincident projected runs are yielded once.
+ * Validation is eager; disambiguation errors arise during iteration only
+ * for projections in the interval. Uses constant space.
  *
  * @param cron - A {@link CronExpression} created by {@link parseCron}.
  * @param start - Inclusive lower bound (`Temporal.Instant` or `Temporal.ZonedDateTime`).
  * @param end - Inclusive upper bound (`Temporal.Instant` or `Temporal.ZonedDateTime`).
  * @returns A generator yielding each matching `Temporal.ZonedDateTime` in `cron.timeZone`.
  * @throws {TypeError} If `cron`, `start`, or `end` has an invalid type.
- * @throws {RangeError} If `start` is after `end`.
+ * @throws {RangeError} If `start` is after `end`, or `"reject"` encounters
+ * a skipped or ambiguous scheduled time in the interval.
  * @example
  * ```ts
  * import { cronRunsBetween, parseCron } from "stellar-time/cron";
@@ -882,16 +827,16 @@ export function cronRunsBetween(
         throw new RangeError("Expected start to be on or before end.");
     }
 
-    const endNs = end.epochNanoseconds;
+    const endSecond = Math.floor(end.epochMilliseconds / 1000);
     return (function* iterateCronRuns(): Generator<
         Temporal.ZonedDateTime,
         void,
         undefined
     > {
-        let next = nextCronRun(cron, start, { inclusive: true });
-        while (next !== null && next.epochNanoseconds <= endNs) {
+        let next = searchRuns(cron, start.epochNanoseconds, true, 1, endSecond);
+        while (next !== null) {
             yield next;
-            next = nextCronRun(cron, next, { inclusive: false });
+            next = searchRuns(cron, next.epochNanoseconds, false, 1, endSecond);
         }
     })();
 }

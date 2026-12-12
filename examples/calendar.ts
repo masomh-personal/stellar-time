@@ -1,6 +1,7 @@
 import {
     endOfQuarter,
     isLeapYear,
+    localeWeekSettings,
     monthGrid,
     quarterOfYear,
     startOfQuarter,
@@ -27,4 +28,13 @@ console.log(
 );
 console.log(
     `First cell: ${grid[0]?.[0]?.toString()}, last cell: ${grid[5]?.[6]?.toString()}`
+);
+
+// Locale week conventions from the runtime's CLDR data.
+const us = localeWeekSettings("en-US");
+console.log(
+    `en-US week starts on ${us.firstDay}, weekend ${us.weekend.join(",")}`
+);
+console.log(
+    `en-US week start: ${startOfWeek(target, { weekStartsOn: us.firstDay }).toString()}`
 );

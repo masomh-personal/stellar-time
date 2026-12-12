@@ -1,6 +1,7 @@
 import { getOrCreateCached } from "./internal/cache.js";
 import {
     assertOptionsObject,
+    assertPlainDate,
     assertString,
     assertValidTimeZone,
     isInstant,
@@ -9,6 +10,7 @@ import {
     isPlainTime,
     isZonedDateTime,
 } from "./internal/validation.js";
+import { validateBrackets } from "./internal/pattern.js";
 
 /**
  * Union of `Temporal` types accepted by {@link format}.
@@ -26,17 +28,19 @@ export type FormattableTemporal =
 export interface FormatOptions {
     /**
      * BCP 47 locale tag for localized month, weekday, and time zone names. Defaults to `"en-US"`.
+     * The value's calendar overrides any locale calendar extension.
      */
     readonly locale?: string;
     /**
      * IANA time zone identifier. Required when formatting a `Temporal.Instant`;
      * optional for `Temporal.ZonedDateTime` (converts to the specified zone before formatting).
+     * Validated but ignored for plain values.
      */
     readonly timeZone?: string;
 }
 
 const TOKEN_PATTERN =
-    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|dd|HH|H|hh|h|mm|m|ss|s|SSS|A|a|ZZ|Z|zzz/g;
+    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|dd|HH|H|hh|h|mm|m|ss|s|SSSSSSSSS|SSSSSS|SSS|A|a|ZZ|Z|zzz/g;
 
 const DATE_TOKENS = new Set([
     "YYYY",
@@ -62,6 +66,8 @@ const TIME_TOKENS = new Set([
     "ss",
     "s",
     "SSS",
+    "SSSSSS",
+    "SSSSSSSSS",
     "A",
     "a",
 ]);
@@ -69,6 +75,10 @@ const TIME_TOKENS = new Set([
 const ZONE_TOKENS = new Set(["Z", "ZZ", "zzz"]);
 
 const intlFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+// ISO 8601 month and weekday names are the proleptic Gregorian ones. Some ICU
+// builds (e.g. official Bun 1.4.5) return empty month names for "iso8601".
+const ISO_NAMES_CALENDAR = "gregory";
 
 function pad(n: number, width: number): string {
     return String(n).padStart(width, "0");
@@ -99,6 +109,7 @@ function formatLocalizedMonth(
             () =>
                 new Intl.DateTimeFormat(locale, {
                     month: style,
+                    calendar: ISO_NAMES_CALENDAR,
                     timeZone: "UTC",
                 })
         );
@@ -112,6 +123,7 @@ function formatLocalizedMonth(
             new Intl.DateTimeFormat(locale, {
                 month: style,
                 calendar: d.calendarId,
+                timeZone: "UTC",
             })
     );
     const plainDate = isPlainDate(d) ? d : d.toPlainDate();
@@ -133,6 +145,7 @@ function formatLocalizedWeekday(
             () =>
                 new Intl.DateTimeFormat(locale, {
                     weekday: style,
+                    calendar: ISO_NAMES_CALENDAR,
                     timeZone: "UTC",
                 })
         );
@@ -147,6 +160,7 @@ function formatLocalizedWeekday(
             new Intl.DateTimeFormat(locale, {
                 weekday: style,
                 calendar: d.calendarId,
+                timeZone: "UTC",
             })
     );
     const plainDate = isPlainDate(d) ? d : d.toPlainDate();
@@ -174,23 +188,6 @@ function formatShortZoneName(
     return tzPart?.value ?? zdt.offset;
 }
 
-function validateBrackets(pattern: string): void {
-    let inEscape = false;
-    for (let i = 0; i < pattern.length; i += 1) {
-        const ch = pattern[i];
-        if (ch === "[" && !inEscape) {
-            inEscape = true;
-        } else if (ch === "]" && inEscape) {
-            inEscape = false;
-        }
-    }
-    if (inEscape) {
-        throw new RangeError(
-            `Unclosed escape bracket "[" in format pattern: "${pattern}".`
-        );
-    }
-}
-
 /**
  * Formats a `Temporal` value using a token pattern string.
  *
@@ -202,26 +199,33 @@ function validateBrackets(pattern: string): void {
  * - Hour: `HH`, `H` (24-hour), `hh`, `h` (12-hour)
  * - Minute: `mm`, `m`
  * - Second: `ss`, `s`
- * - Millisecond: `SSS`
+ * - Fractional seconds: `SSS`, `SSSSSS`, `SSSSSSSSS` (3, 6, 9 digits;
+ *   longest match, zero-padded and truncated without rounding)
  * - Meridiem: `A` (`AM`/`PM`), `a` (`am`/`pm`)
  * - Offset / Zone: `Z` (`+05:30`), `ZZ` (`+0530`), `zzz` (localized short zone name)
  * - Escaped literal text: `[...]`
  *
  * Uses a bounded `Intl.DateTimeFormat` cache (max 64 entries) for localized
- * month, weekday, and time zone names.
+ * month, weekday, and time zone names. Numeric fields and localized date
+ * names use the input calendar (ISO for instants), regardless of locale.
+ * Plain dates and times are independent of the host time zone. Formatting
+ * accepts display-only patterns; for parsing, separate variable-width
+ * numeric fields with non-digits or use fixed widths.
  *
  * @param value - A `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, or `Instant`.
  * @param pattern - Format pattern string.
  * @param options - Optional `locale` (default `"en-US"`) and `timeZone` (required for `Instant`).
  * @returns The formatted string.
  * @throws {TypeError} If `value` is not a formattable `Temporal` value, `pattern` is not a string, or option types are invalid.
- * @throws {RangeError} If `pattern` has an unclosed `[`, if `Instant` is formatted without `options.timeZone`, if `timeZone` is invalid, or if a token is incompatible with `value`'s type.
+ * @throws {RangeError} If `pattern` has an unclosed `[`, if `Instant` is formatted without `options.timeZone`, if the locale or time zone is invalid, or if a token is incompatible with `value`'s type.
  * @example
  * ```ts
  * import { format } from "stellar-time/format";
  *
  * format(Temporal.PlainDate.from("2026-06-15"), "dddd, MMMM D, YYYY");
  * // "Monday, June 15, 2026"
+ * format(Temporal.PlainTime.from("12:34:56.123456789"), "ss.SSSSSS");
+ * // "56.123456"
  * ```
  */
 export function format(
@@ -230,13 +234,16 @@ export function format(
     options?: FormatOptions
 ): string {
     assertString(pattern, "pattern");
-    validateBrackets(pattern);
+    validateBrackets(pattern, "format");
     assertOptionsObject(options);
 
-    const locale = options?.locale ?? "en-US";
+    const { locale = "en-US", timeZone } = options ?? {};
     assertString(locale, "options.locale");
-    if (options?.locale !== undefined) {
+    if (locale !== "en-US") {
         Intl.getCanonicalLocales(locale);
+    }
+    if (timeZone !== undefined) {
+        assertValidTimeZone(timeZone, "options.timeZone");
     }
 
     let resolved:
@@ -246,28 +253,20 @@ export function format(
         | Temporal.ZonedDateTime;
 
     if (isInstant(value)) {
-        if (options?.timeZone === undefined) {
+        if (timeZone === undefined) {
             throw new RangeError(
                 "Formatting a Temporal.Instant requires options.timeZone."
             );
         }
-        assertValidTimeZone(options.timeZone, "options.timeZone");
-        resolved = value.toZonedDateTimeISO(options.timeZone);
+        resolved = value.toZonedDateTimeISO(timeZone);
     } else if (isZonedDateTime(value)) {
-        if (options?.timeZone !== undefined) {
-            assertValidTimeZone(options.timeZone, "options.timeZone");
-            resolved = value.withTimeZone(options.timeZone);
-        } else {
-            resolved = value;
-        }
+        resolved =
+            timeZone === undefined ? value : value.withTimeZone(timeZone);
     } else if (
         isPlainDate(value) ||
         isPlainTime(value) ||
         isPlainDateTime(value)
     ) {
-        if (options?.timeZone !== undefined) {
-            assertValidTimeZone(options.timeZone, "options.timeZone");
-        }
         resolved = value;
     } else {
         throw new TypeError(
@@ -371,6 +370,15 @@ export function format(
                     return String((resolved as Temporal.PlainTime).second);
                 case "SSS":
                     return pad((resolved as Temporal.PlainTime).millisecond, 3);
+                case "SSSSSS":
+                case "SSSSSSSSS": {
+                    const time = resolved as Temporal.PlainTime;
+                    const micros =
+                        pad(time.millisecond, 3) + pad(time.microsecond, 3);
+                    return token === "SSSSSS"
+                        ? micros
+                        : micros + pad(time.nanosecond, 3);
+                }
                 case "A":
                     return (resolved as Temporal.PlainTime).hour < 12
                         ? "AM"
@@ -396,4 +404,36 @@ export function format(
             }
         }
     );
+}
+
+/**
+ * Formats an ISO 8601 calendar date as an ISO week date. The week year can
+ * differ from the calendar year near January 1. O(1).
+ *
+ * @param date - ISO-calendar date whose week year is in `0000..9999`.
+ * @returns `YYYY-Www-D`, where `D` is `1` (Monday) through `7` (Sunday).
+ * @throws {TypeError} If `date` is not a `Temporal.PlainDate`.
+ * @throws {RangeError} If `date` uses another calendar or its week year needs
+ * more than four digits.
+ * @example
+ * ```ts
+ * import { formatIsoWeekDate } from "stellar-time/format";
+ *
+ * formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")); // "2026-W53-5"
+ * ```
+ */
+export function formatIsoWeekDate(date: Temporal.PlainDate): string {
+    assertPlainDate(date, "date");
+    if (date.calendarId !== "iso8601") {
+        throw new RangeError(
+            'Expected an ISO 8601 calendar date; call date.withCalendar("iso8601") first.'
+        );
+    }
+    const year = date.yearOfWeek ?? -1;
+    if (year < 0 || year > 9999) {
+        throw new RangeError(
+            "Expected an ISO week year from 0000 through 9999."
+        );
+    }
+    return `${pad(year, 4)}-W${pad(date.weekOfYear ?? 0, 2)}-${date.dayOfWeek}`;
 }

@@ -40,22 +40,37 @@ yarn add stellar-time
 
 ## Runtime Requirements
 
+Check your runtime with `node -p "typeof Temporal"`. If it prints `object`,
+skip to [your first script](#your-first-script). If it prints `undefined`,
+install the polyfill before running the example.
+
 Native Stage 4 `Temporal` works out of the box with **0 kB polyfill overhead** on:
 
 - **Node.js** `>= 26`
 - **Bun** `>= 1.4`
 - **Deno** `>= 2.7`
-- **Chrome / Edge** `>= 144`, **Firefox** `>= 139`, **Safari** `>= 27.3`
+- **Chrome / Edge** `>= 144`, **Firefox** `>= 139`
 - **Cloudflare Workers** (`compatibility_date >= 2026-12-01`)
 
 For **Node.js 22 / 24 LTS**, **Safari ≤ 27.2**, or **React Native (Hermes)**, preload [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) (`v1.x`) once at application startup:
 
-```ts title="entry.ts"
-import "temporal-polyfill/global";
+```bash title="Terminal"
+npm install temporal-polyfill@1
+node --import temporal-polyfill/global ./app.mjs
 ```
 
-```bash title="Terminal"
-node --import temporal-polyfill/global ./app.mjs
+For browsers and server rendering, [choose a startup strategy](/guides/compatibility-and-setup/).
+
+## Your First Script
+
+Save this as `app.mjs`. Run `node app.mjs` on Node 26+ or use the preload command above on Node 22 and 24.
+
+```js title="app.mjs"
+import { parsePlainDate } from "stellar-time/parse";
+import { format } from "stellar-time/format";
+
+const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
+console.log(format(date, "YYYY/MM/DD")); // 2026/06/15
 ```
 
 ## TypeScript Configuration
@@ -89,3 +104,5 @@ console.log(monthGrid(Temporal.PlainYearMonth.from("2026-06")).length);
     deploy to mixed Node versions and want an immediate, actionable error when
     `temporal-polyfill/global` is missing.
 </Aside>
+
+[Find a module by task](/guides/choosing-a-module/), [try a recipe](/guides/temporal-cookbook/) or [browse all API signatures](/api/).

@@ -403,6 +403,8 @@ describe("business", () => {
         expect("delete" in cal.weekendDays).toBe(false);
         expect("clear" in cal.weekendDays).toBe(false);
         expect(cal.weekendDays.size).toBe(2);
+        expect(cal.weekendDays.has(6)).toBe(true);
+        expect(cal.weekendDays.has(1)).toBe(false);
         expect([...cal.weekendDays]).toEqual([6, 7]);
         expect([...cal.weekendDays.keys()]).toEqual([6, 7]);
         expect([...cal.weekendDays.values()]).toEqual([6, 7]);

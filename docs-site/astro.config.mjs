@@ -50,6 +50,10 @@ function expandApiSidebarPlugin() {
 
 export default defineConfig({
     site: "https://stellar-time.hamadeh.dev",
+    // v1 published the generated API overview at /api/readme/.
+    redirects: {
+        "/api/readme": "/api/",
+    },
     prefetch: {
         prefetchAll: true,
         defaultStrategy: "hover",
@@ -98,6 +102,8 @@ export default defineConfig({
                         collapsed: false,
                     },
                     typeDoc: {
+                        entryFileName: "index.md",
+                        name: "API Reference",
                         excludeInternal: true,
                         excludePrivate: true,
                         readme: "none",
@@ -120,6 +126,10 @@ export default defineConfig({
                         {
                             label: "Compatibility & Polyfill Setup",
                             slug: "guides/compatibility-and-setup",
+                        },
+                        {
+                            label: "Migrating from v1",
+                            slug: "guides/migrating-to-v2",
                         },
                         {
                             label: "Choosing a Module",
@@ -201,6 +211,7 @@ export default defineConfig({
                         },
                     ],
                 },
+                { label: "API Overview", slug: "api" },
                 typeDocSidebarGroup,
             ],
         }),

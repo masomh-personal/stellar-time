@@ -39,6 +39,16 @@ for (const [name, mod] of Object.entries(subpaths)) {
     }
 }
 
+const subpathNames = new Set(
+    Object.values(subpaths).flatMap((mod) => Object.keys(mod))
+);
+for (const exportName of Object.keys(root)) {
+    assert.ok(
+        subpathNames.has(exportName),
+        `Root export "${exportName}" is not exported by any subpath.`
+    );
+}
+
 // 2. Exercise every subpath end-to-end.
 assert.strictEqual(probe.hasTemporalSupport(), true);
 probe.assertTemporalSupport();
@@ -149,7 +159,33 @@ assert.strictEqual(
 );
 const slot = interval.instantInterval(inst, later);
 assert.strictEqual(interval.splitBy(slot, { hours: 1 }).length, 3);
+assert.deepStrictEqual(
+    interval
+        .splitBy(
+            interval.dateRange(
+                Temporal.PlainDate.from("2026-01-31"),
+                Temporal.PlainDate.from("2026-03-31")
+            ),
+            { months: 1 }
+        )
+        .map((part) => String(part.start)),
+    ["2026-01-31", "2026-02-28", "2026-03-31"]
+);
 assert.strictEqual([...interval.eachHour(slot)].length, 3);
+assert.strictEqual(
+    String(interval.eachInterval(slot, { hours: 1 }).next().value?.end),
+    String(inst.add({ hours: 1 }))
+);
+assert.strictEqual(
+    formatMod.formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")),
+    "2026-W53-5"
+);
+assert.strictEqual(
+    parse.parseIsoWeekDate("2026-W53-5").toString(),
+    "2027-01-01"
+);
+assert.throws(() => parse.parseIsoWeekDate("2025-W53-1"), RangeError);
+assert.strictEqual(calendar.localeWeekSettings("de-DE").firstDay, 1);
 
 const bizCal = business.createBusinessCalendar({
     holidays: [

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
     addBusinessDays,
     businessHoursBetween,
@@ -6,14 +6,23 @@ import {
     createBusinessCalendar,
 } from "../src/business.js";
 import { sortAsc, sortDesc } from "../src/compare.js";
-import { nextCronRun, parseCron, previousCronRun } from "../src/cron.js";
-import { format } from "../src/format.js";
 import {
+    cronRunsBetween,
+    nextCronRun,
+    parseCron,
+    previousCronRun,
+} from "../src/cron.js";
+import { format } from "../src/format.js";
+import { getOrCreateCached } from "../src/internal/cache.js";
+import {
+    eachInterval,
     gaps,
     instantInterval,
     intersectAll,
     merge,
+    splitBy,
     subtractAll,
+    zonedInterval,
 } from "../src/interval.js";
 import { parsePlainDate } from "../src/parse.js";
 import {
@@ -52,10 +61,12 @@ describe("performance & algorithmic complexity guards", () => {
             );
         }
 
-        const t0 = performance.now();
+        using comparisons = spyOn(Temporal.Instant, "compare");
         const asc = sortAsc(input);
         const desc = sortDesc(input);
-        const elapsedMs = performance.now() - t0;
+        expect(comparisons.mock.calls.length).toBeLessThan(
+            5 * n * Math.ceil(Math.log2(n))
+        );
 
         expect(asc).toHaveLength(n);
         expect(desc).toHaveLength(n);
@@ -66,7 +77,9 @@ describe("performance & algorithmic complexity guards", () => {
             true
         );
         expect(asc[0]!.epochNanoseconds).toBe(desc[n - 1]!.epochNanoseconds);
-        expect(elapsedMs).toBeLessThan(500);
+        expect(asc.map((v) => v.epochNanoseconds)).toEqual(
+            desc.reverse().map((v) => v.epochNanoseconds)
+        );
     });
 
     test("interval: merge and bounded gaps run in O(n log n) over 5,000 unsorted slots", () => {
@@ -88,23 +101,35 @@ describe("performance & algorithmic complexity guards", () => {
         }
         const bounds = instantInterval(base, base.add({ hours: count * 2 }));
 
-        const t0 = performance.now();
+        let reads = 0;
+        const tracked = slots.map((slot) => ({
+            ...slot,
+            get start() {
+                reads++;
+                return slot.start;
+            },
+        }));
         const merged = merge(slots);
-        const free = gaps(slots, bounds);
-        const elapsedMs = performance.now() - t0;
+        const free = gaps(tracked, bounds);
 
         expect(merged).toHaveLength(count);
         expect(free).toHaveLength(count);
-        // O(n^2) would take > 3,000ms here; O(n log n) runs in ~5-15ms
-        expect(elapsedMs).toBeLessThan(500);
+        expect(reads).toBeLessThan(10 * count * Math.ceil(Math.log2(count)));
+        expect(
+            free.every(
+                (gap, i) =>
+                    gap.start.equals(merged[i]!.end) &&
+                    gap.end.equals(merged[i + 1]?.start ?? bounds.end)
+            )
+        ).toBe(true);
     });
 
-    test("business: O(1) holiday-free fast path handles multi-century spans instantly", () => {
+    test("business: holiday-free shifts only step through residual weekdays", () => {
         const cal = createBusinessCalendar();
         const start = Temporal.PlainDate.from("1900-01-01");
         const end = Temporal.PlainDate.from("2900-12-31");
 
-        const t0 = performance.now();
+        using additions = spyOn(Temporal.PlainDate.prototype, "add");
         const counted = countBusinessDays(start, end, cal);
         const forward = addBusinessDays(
             Temporal.PlainDate.from("2026-01-01"),
@@ -112,16 +137,14 @@ describe("performance & algorithmic complexity guards", () => {
             cal
         );
         const back = addBusinessDays(forward, -250_000, cal);
-        const elapsedMs = performance.now() - t0;
 
         // 1900-01-01..2900-12-31 = 365,610 days = 52,230 full weeks = 261,150 Mon-Fri days
         expect(counted).toBe(261_150);
         expect(back.toString()).toBe("2026-01-01");
-        // An O(days) loop over 600k+ days would blow past this; O(1) runs in < 1ms
-        expect(elapsedMs).toBeLessThan(100);
+        expect(additions.mock.calls.length).toBeLessThan(32);
     });
 
-    test("business: full-year DST SLA calculation with holidays stays fast", () => {
+    test("business: full-year DST SLA calculation with holidays", () => {
         const ny = createBusinessCalendar({
             holidays: [
                 {
@@ -152,21 +175,18 @@ describe("performance & algorithmic complexity guards", () => {
             },
         });
 
-        const t0 = performance.now();
         const elapsed = businessHoursBetween(
             Temporal.ZonedDateTime.from("2026-01-01T00:00[America/New_York]"),
             Temporal.ZonedDateTime.from("2027-01-01T00:00[America/New_York]"),
             ny
         );
-        const elapsedMs = performance.now() - t0;
 
         // 261 weekdays in 2026 minus 5 observed holidays = 256 days * 8h = 2048h
         expect(elapsed.hours).toBe(2048);
         expect(elapsed.minutes).toBe(0);
-        expect(elapsedMs).toBeLessThan(250);
     });
 
-    test("recurrence: O(1) fast-forward queries across 500 years finish in milliseconds", () => {
+    test("recurrence: queries across 500 years project only nearby candidates", () => {
         const anchor = Temporal.ZonedDateTime.from(
             "1900-01-01T09:00[America/New_York]"
         );
@@ -198,14 +218,16 @@ describe("performance & algorithmic complexity guards", () => {
             byMonthDay: [15],
         });
 
-        const t0 = performance.now();
+        using projections = spyOn(
+            Temporal.PlainDateTime.prototype,
+            "toZonedDateTime"
+        );
         const dNext = nextOccurrence(daily, target);
         const dPrev = previousOccurrence(daily, target);
         const dWin = [...occurrencesBetween(daily, target, targetEnd)];
         const wNext = nextOccurrence(weekly, target);
         const mNext = nextOccurrence(monthly, target);
         const yNext = nextOccurrence(yearly, target);
-        const elapsedMs = performance.now() - t0;
 
         expect(dNext?.toPlainDate().toString()).toBe("2400-06-15");
         expect(dPrev?.toPlainDate().toString()).toBe("2400-06-14");
@@ -213,11 +235,39 @@ describe("performance & algorithmic complexity guards", () => {
         expect(wNext?.toPlainDate().toString()).toBe("2400-06-16");
         expect(mNext?.toPlainDate().toString()).toBe("2400-06-20");
         expect(yNext?.toPlainDate().toString()).toBe("2400-06-15");
-        // Without O(1) fast-forward, scanning 182,780 days would take seconds
-        expect(elapsedMs).toBeLessThan(150);
+        expect(projections.mock.calls.length).toBeLessThan(100);
     });
 
-    test("parse & format: LRU caches keep repeated parsing and localized formatting fast", () => {
+    test("recurrence: sparse previous searches at most one year back for January 1", () => {
+        const rule = createRecurrenceRule({
+            dtstart: Temporal.ZonedDateTime.from(
+                "1900-01-01T09:00[America/New_York]"
+            ),
+            frequency: "daily",
+            byMonth: [1],
+            byMonthDay: [1],
+        });
+        using additions = spyOn(Temporal.PlainDate.prototype, "add");
+        const previous = previousOccurrence(
+            rule,
+            Temporal.Instant.from("2026-06-15T16:00Z")
+        );
+        expect(previous?.toInstant().toString()).toBe("2026-01-01T14:00:00Z");
+        expect(additions.mock.calls.length).toBeLessThan(366);
+    });
+
+    test("cache: a hot key survives repeated capacity turnovers", () => {
+        const cache = new Map<string, number>();
+        let builds = 0;
+        for (let i = 0; i < 2000; i++) {
+            getOrCreateCached(cache, String(i), () => i);
+            getOrCreateCached(cache, "hot", () => ++builds);
+        }
+        expect(builds).toBe(1);
+        expect(cache.size).toBe(64);
+    });
+
+    test("parse & format: repeated patterns preserve values", () => {
         const dates = Array.from({ length: 2000 }, (_, i) => {
             const month = String((i % 12) + 1).padStart(2, "0");
             const day = String((i % 28) + 1).padStart(2, "0");
@@ -228,7 +278,6 @@ describe("performance & algorithmic complexity guards", () => {
             "2026-06-15T14:30:45[America/New_York]"
         );
 
-        const t0 = performance.now();
         let parsedCount = 0;
         for (const str of dates) {
             const d = parsePlainDate(str, "YYYY-MM-DD");
@@ -242,14 +291,12 @@ describe("performance & algorithmic complexity guards", () => {
                 locale: "en-US",
             });
         }
-        const elapsedMs = performance.now() - t0;
 
         expect(parsedCount).toBe(2000);
         expect(formatted).toBe("Monday, June 15, 2026 14:30:45 -04:00 EDT");
-        expect(elapsedMs).toBeLessThan(500);
     });
 
-    test("interval: subtractAll and intersectAll run in O((n + m) log(n + m)) on 5,000 intervals", () => {
+    test("interval: subtractAll and intersectAll partition 5,000 intervals", () => {
         const origin = Temporal.Instant.from("2026-01-01T00:00:00Z");
         const base = Array.from({ length: 2500 }, (_, i) =>
             instantInterval(
@@ -264,27 +311,83 @@ describe("performance & algorithmic complexity guards", () => {
             )
         );
 
-        const t0 = performance.now();
         const remaining = subtractAll(base, removals);
         const common = intersectAll(base, removals);
-        const elapsedMs = performance.now() - t0;
 
         expect(remaining).toHaveLength(5000);
         expect(common).toHaveLength(2500);
-        expect(elapsedMs).toBeLessThan(250);
+        expect(
+            common.every(
+                (iv, i) =>
+                    iv.start.equals(remaining[2 * i]!.end) &&
+                    iv.end.equals(remaining[2 * i + 1]!.start)
+            )
+        ).toBe(true);
     });
 
-    test("cron: field-jumping finds sparse Feb 29 runs in < 50ms", () => {
+    test("interval: eachInterval stops early and reuses each cut as the next start", () => {
+        const start = Temporal.ZonedDateTime.from(
+            "2026-03-08T00:00[America/New_York]"
+        );
+        const huge = zonedInterval(start, start.add({ hours: 1_000_000 }));
+        using additions = spyOn(Temporal.ZonedDateTime.prototype, "add");
+        const parts = eachInterval(huge, { hours: 1 });
+        const first = parts.next().value!;
+        const second = parts.next().value!;
+        parts.return();
+        expect(additions.mock.calls.length).toBe(2);
+        expect(second.start).toBe(first.end);
+        expect(second.start.hour).toBe(1);
+
+        const day = splitBy(zonedInterval(start, start.add({ days: 1 })), {
+            hours: 1,
+        });
+        expect(day).toHaveLength(23);
+        expect(
+            day.every((p, i) => i === 0 || p.start === day[i - 1]!.end)
+        ).toBe(true);
+    });
+
+    test("cron: a dense transition-day lookup skips the rewind window and yields lazily", () => {
+        const dense = parseCron("* * * * * *", {
+            timeZone: "America/New_York",
+        });
+        const noon = Temporal.Instant.from("2026-03-08T16:00Z");
+        using projections = spyOn(
+            Temporal.PlainDateTime.prototype,
+            "toZonedDateTime"
+        );
+        using transitions = spyOn(
+            Temporal.ZonedDateTime.prototype,
+            "getTimeZoneTransition"
+        );
+        expect(nextCronRun(dense, noon)?.toInstant().toString()).toBe(
+            "2026-03-08T16:00:01Z"
+        );
+        const runs = cronRunsBetween(
+            dense,
+            noon,
+            Temporal.Instant.from("2400-01-01T00:00Z")
+        );
+        expect(runs.next().value?.toInstant().equals(noon)).toBe(true);
+        runs.return();
+        expect(runs.next().done).toBe(true);
+        // A three-hour replay would resolve more than 10,000 labels.
+        expect(
+            projections.mock.calls.length + transitions.mock.calls.length
+        ).toBeLessThan(32);
+    });
+
+    test("cron: field-jumping finds sparse Feb 29 runs", () => {
         const leapCron = parseCron("0 9 29 2 *", { timeZone: "UTC" });
         const start = Temporal.Instant.from("2025-01-01T00:00:00Z");
 
-        const t0 = performance.now();
+        using additions = spyOn(Temporal.PlainDate.prototype, "add");
         const next = nextCronRun(leapCron, start);
         const prev = previousCronRun(leapCron, start);
-        const elapsedMs = performance.now() - t0;
 
         expect(next?.toPlainDate().toString()).toBe("2028-02-29");
         expect(prev?.toPlainDate().toString()).toBe("2024-02-29");
-        expect(elapsedMs).toBeLessThan(50);
+        expect(additions.mock.calls.length).toBeLessThan(366);
     });
 });

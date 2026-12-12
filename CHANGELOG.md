@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-12
+
+See the [v1 → v2 migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/) for examples and upgrade steps.
+
+### Changed (breaking)
+
+- `stellar-time/interval`: `splitBy` cuts with years, months, weeks or days are `start + n × step` from the interval start instead of the previous cut plus the step, so month ends and DST-shifted wall times no longer drift (Jan 31 by one month: Feb 28, Mar 31, not Mar 28). A cut on a skipped civil date moves forward past the gap and is dropped if it then coincides with the next cut, rather than producing an empty part or throwing. Hour and smaller steps are unchanged.
+- `stellar-time/interval`: Endpoints and operands must share `calendarId` (and `timeZoneId` for zoned intervals). `clampInterval` clamps a half-open upper bound to the preceding day or nanosecond. Zoned `eachDay` omits skipped dates and yields repeated dates once. Set operations and splits are typed as the base interval family instead of the argument's own type.
+- `stellar-time/business`: Working time is the set of actual instants whose local date is a business day and whose wall time is in `[start, end)`. Folds count both passes, skipped dates contribute nothing, and `addBusinessHours` can no longer return an earlier instant (ST-002..004). Holiday years outside −271821…275760 throw `RangeError` instead of returning empty results or hanging (ST-001). Calendar options are snapshotted on creation.
+- `stellar-time/cron`: Vixie day matching: day-of-month and day-of-week are ANDed when either starts with `*` (including `*/n`), otherwise ORed (`0 0 */2 * MON` runs 26 times in 2026, not 212). Runs are distinct projected instants in epoch order; `"reject"` only throws for projections inside the query.
+- `stellar-time/recurrence`: YEARLY `byWeekday`, `byMonthDay` and `nthWeekday` expand across the whole year unless `byMonth` restricts them, and ordinal weekdays are year-relative. Coincident projected instants are deduplicated before `count`. `toRRule` rejects an `until` that RRULE cannot represent exactly instead of truncating it; `parseRRule` grammar and integer limits are strict.
+- `stellar-time/parse`: Patterns with adjacent variable-width numeric fields (`YYYYMD`, `Hm`) throw `RangeError` instead of silently choosing one split.
+- `stellar-time/format`: Numeric fields and localized names follow the input's calendar, overriding locale `-u-ca-` extensions. Plain values format independently of the host time zone.
+- `stellar-time/calendar`: Zoned boundaries enclose the input and use the first or last instant of the civil period, even on discontinuous historical days (America/Goose_Bay). Fiscal helpers reject calendars without twelve months every year (Hebrew, Chinese, Dangi). Boundary helpers are typed as the base Temporal class.
+- `stellar-time/relative`, `stellar-time/interop`: Plain relative targets compare ISO coordinates regardless of calendar. `toUnixSeconds` keeps sub-millisecond precision. `fromUnixSeconds` rounds to the nearest nanosecond, ties away from zero; Date and millisecond outputs floor.
+- All modules: Explicit `null` option fields throw `TypeError` instead of selecting defaults. Arrays in place of options objects, sparse arrays and unsafe integer counts are rejected. Some error messages changed. Wrong-typed recurrence selectors and holiday `nth` values throw `TypeError` instead of `RangeError`. `addBusinessHours`/`subtractBusinessHours` reject ISO duration strings and `null` with `TypeError`. Recurrence rules snapshot `dtstart`/`until` as base Temporal classes.
+
+### Added
+
+- `stellar-time/interval`: `eachInterval`, a lazy, eagerly validated form of `splitBy`.
+- `stellar-time/business`: `subtractBusinessHours`, `nextWorkingTime`, `previousWorkingTime` and `eachWorkingInterval`. `weekendDays` implements the full `ReadonlySet` interface.
+- `stellar-time/parse`: Strict interchange parsers `parseRfc3339Instant`, `parseRfc9557ZonedDateTime` and `parseIsoDate`, plus `parseIsoWeekDate`.
+- `stellar-time/format`: `formatIsoWeekDate`. `format` and the pattern parsers accept `SSSSSS` and `SSSSSSSSS` fractional-second tokens.
+- `stellar-time/calendar`: `localeWeekSettings` for CLDR first day of week and weekend days.
+- `stellar-time/relative`: `formatCalendarRelative` for calendar-aware month, year, week and day differences.
+- Every new API is exported from the root entry. The package now ships `src` so source and declaration maps resolve.
+- Release verification: packed-tarball consumer checks (Node 22/24/26, Bun, TypeScript 6/7), browser bundle budgets with tree-shaking checks, coverage reporting, and native plus polyfilled execution of every documentation example.
+
+### Performance
+
+- Dense cron schedules on DST transition days: `nextCronRun` 19 ms → 4.5 µs (Node). Sparse `previousOccurrence` with a 1900 `dtstart`: 51 ms → 127 µs. `merge` and `gaps` on 1,000 intervals: 5–20× faster. `isDST` returns early for UTC and fixed-offset zones.
+- Zoned `startOfWeek` and the other zoned boundaries are about 2× slower (1.3 → 2.8 µs on Node) because they inspect offset changes around the boundary for correctness.
+- The minified, gzipped root namespace bundle grew from 20,301 to 22,823 bytes (+12%). Measurements are in [docs/v2-baseline.md](docs/v2-baseline.md).
+
+### Fixed
+
+- `stellar-time/interval`: Closed intervals ending at Temporal's maximum date or instant no longer throw in set operations, iteration or splitting.
+
 ## [1.0.1] - 2026-12-09
 
 ### Changed

@@ -1,32 +1,46 @@
 ---
 import Default from "@astrojs/starlight/components/Head.astro";
-import balooVariableLatin from "@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2?url";
-import spaceGroteskLatin from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url";
-import haskligBold from "../styles/fonts/Hasklig-Bold.woff2?url";
-import haskligRegular from "../styles/fonts/Hasklig-Regular.woff2?url";
+import bodyFont from "@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2?url";
 
-// Preload the 4 above-the-fold font files (2 variable + 2 static mono weights)
-// so `font-display: optional` resolves before first paint with zero FOUT or FOIT.
-const preloadedFonts = [
-    balooVariableLatin,
-    spaceGroteskLatin,
-    haskligRegular,
-    haskligBold,
-];
+const { entry, head, id } = Astro.locals.starlightRoute;
+const { title } = entry.data;
+const home = Astro.url.pathname === "/";
+const image = new URL("/social.png", Astro.site).href;
+const url = new URL(Astro.url.pathname, Astro.site).href;
+let description = entry.data.description;
+
+// TypeDoc places the public TSDoc summary immediately after the source link.
+if (id === "api") {
+    description = "Browse stellar-time functions, interfaces and type aliases with signatures, examples and links to source.";
+} else if (id.startsWith("api/")) {
+    const summary = entry.body?.match(/^Defined in: .+\n\n([^\n#]+)/m)?.[1]
+        ?.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[`*\\]/g, "")
+        .trim();
+    description = `${title} — ${summary || "TypeScript API reference for stellar-time."}`;
+}
+
+for (const { tag, attrs } of head) {
+    if (tag !== "meta" || !attrs) continue;
+    if (home && attrs.property === "og:type") attrs.content = "website";
+    if (description && (attrs.name === "description" || attrs.property === "og:description")) {
+        attrs.content = description;
+    }
+}
+const schema = {
+    "@context": "https://schema.org",
+    "@type": home ? "WebSite" : "TechArticle",
+    name: home ? "stellar-time" : title,
+    description,
+    url,
+    image,
+};
 ---
 
 <Default><slot /></Default>
-{/* Hold Chrome Paint Holding until header, left sidebar, right TOC, and main content
-    are parsed so MPA navigation paints in one atomic frame with no partial blackout. */}
-<link rel="expect" href="#stellar-footer" blocking="render" />
-{
-    preloadedFonts.map((href) => (
-        <link
-            rel="preload"
-            as="font"
-            type="font/woff2"
-            href={href}
-            crossorigin
-        />
-    ))
-}
+<link rel="preload" as="font" type="font/woff2" href={bodyFont} crossorigin />
+<meta property="og:image" content={image} />
+<meta property="og:image:alt" content="stellar-time — Temporal utilities for TypeScript" />
+<meta name="twitter:image" content={image} />
+{id === "404" ? <meta name="robots" content="noindex" /> :
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll("<", "\\u003c")} />}

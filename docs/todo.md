@@ -11,6 +11,12 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
+- [ ] [P1] v2 release (needs approval): push `feat/v2.0.0`, open PR, confirm first GitHub runs of `ci.yml` (new jobs) pass, merge, tag `v2.0.0` (npm publish via OIDC), deploy docs, then run `post-release.yml` and `extended.yml` once (added 2026-12-12)
+- [ ] [P2] Local Bun is the Linuxbrew 1.4.5 build (ICU 79.1); CI uses the official 1.4.5 binary (ICU 78.3), which returned empty `iso8601` month names that local tests missed. Install the official binary locally (or add a check against it) so local `check` matches CI (added 2026-12-12)
+- [ ] [P2] API pages render one "Throws" heading per `@throws` tag (93 pages, duplicate TOC entries) and drop the `{TypeError}`/`{RangeError}` class; pre-existing since v1. Merge into one section listing the error class per item (added 2026-12-12)
+- [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
+- [ ] [P3] `dist/calendar.js` has 13 B gzip headroom (5,491/5,504 B; emitted TSDoc counts); expect a rebudget on the next calendar change (added 2026-12-12)
+
 <!-- Add active items sorted by priority (P0 -> P3):
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
@@ -23,8 +29,42 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] v2 release prep (plan §20): version 2.0.0, CHANGELOG `[2.0.0] - 2026-12-12`, roadmap v2 shipped, spec wording, full local verification (done 2026-12-12)
+
+- [x] [P1] v2 phase 14: independent audit (3 verified contract issues fixed with tests, duplicate helpers moved to `src/internal/`) and full local verification recorded in [baseline](v2-baseline.md#phase-14-audit-and-final-verification) (done 2026-12-12)
+
+- [x] [P1] v2 phase 13: CI coverage gate (`coverage.mjs --min=99`) and `verify:business`; weekly `extended.yml` (bench on Node/Bun, Lighthouse a11y/BP/SEO = 100 via `docs-site/scripts/lighthouse.mjs`); `post-release.yml` (registry integrity, signatures, SLSA provenance via `verify-package.mjs --published=<v>`, consumer matrix, deployed docs routes); actionlint clean. Post-release and extended workflows are untested until they first run on GitHub (done 2026-12-12)
+
+- [x] [P1] v2 phase 12: migration guide on the site, v2 APIs in examples and module picker, stale cron/interop/contract/benchmark pages fixed, Safari 27.3 beta corrected, site metadata checks in `docs:build`, Lighthouse 96–100/100/100/100 and viewport sweep recorded in [baseline](v2-baseline.md#phase-12-documentation-site) (done 2026-12-12)
+
+- [x] [P2] v2 phase 3 review of interval/calendar/timezone vs spec (subagent, findings re-verified): no behavior bugs (~257k randomized/reference cases); fixed 2 stale doc statements (skipped-date cut wording, spec §3.3 zoned `endOf*` formula) (done 2026-12-12)
+
+- [x] [P1] `splitBy`/`eachInterval` drop calendar cuts on skipped civil dates instead of throwing "Expected step to advance" (Apia 2011-12-30 daily split: Dec 29→31, then daily); spec, TSDoc, guide, CHANGELOG, baseline updated (done 2026-12-12)
+
+- [x] [P2] Classified every uncovered branch ([baseline](v2-baseline.md#remaining-branches-classified)); added edge-input tests, removed 2 dead branches, `coverage.mjs --uncovered`; branches 98.29%→99.06% (done 2026-12-12)
+
+- [x] [P1] v2 phase 13 quick gates: Bun pinned to 1.4.5 via `.bun-version` in CI and publish; CI `verify` runs `bun run check` (adds forced-polyfill smoke on Node 26 that CI skipped); new `docs` job runs docs-site typecheck and `docs:build` + link check; fixed 5 `astro check` errors in `Head.astro` (done 2026-12-12)
+
+- [x] [P1] v2 phase 11 done: README polyfill install, TS 6/7-only guidance (removed unverified TS 5 advice in the setup guide), root import example, bundle sizes, upgrade section; `docs:verify-examples` checks Markdown links/anchors/site pages and complete README export tables; `docs:build` runs `docs-site/scripts/verify-site.mjs` (43,531 internal links, 192 pages; the referenced script was missing) (done 2026-12-12)
+
+- [x] [P1] v2 phase 11: TSDoc `@example` on the 9 business-day helpers and each `eachHour` overload (every exported signature now has one); docs verifier now asserts result comments on dotted calls such as `Array.from(...)` (144 snippets, 118 assertions) (done 2026-12-12)
+- [x] [P1] v2 phase 11: [migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/) (before/after examples checked against a v1.0.1 build, run by `docs:verify-examples`), `[Unreleased]` CHANGELOG entry and README link (done 2026-12-12)
+- [x] [P1] v2 phase 10: `verify-bundles.mjs` (packed-tarball consumer bundles, 17 gzip budgets, tree-shaking parity, unused-module/polyfill detection) in `check` + CI; `verify-package` CI job; check-size budgets must match exports; smoke checks root has no extra exports; audit + publint clean (done 2026-12-12)
+- [x] [P1] v2 phase 9: timezone branches 78.46%→98.46%; total statements 99.22%, branches 98.29%, functions 314/315 (unreachable comparator), lines 99.41%; per-module table and unreachable branches in [baseline](v2-baseline.md); coverage.mjs reports functions/lines (done 2026-12-12)
+- [x] [P1] v2 phase 7: bench rerun v1.0.1 vs v2 on Node/Bun recorded in [baseline](v2-baseline.md); dense cron transition 19 ms→4.5 µs, sparse 1900 previous 51 ms→127 µs; fixed `splitBy` per-part ZonedDateTime rebuilds (55→12 µs Node), `isDST` UTC/fixed-offset fast path; added eachInterval laziness/reuse invariant (done 2026-12-12)
+- [x] [P1] Anchor `splitBy`/`eachInterval` calendar-unit cuts at `start + n × step` (no month-end or DST wall-time drift); TSDoc, spec, docs-site example and polyfill smoke updated (done 2026-12-12)
+- [x] [P1] v2 phase 8: `eachInterval` (shared with `splitBy`), `formatIsoWeekDate`/`parseIsoWeekDate` (week 53 checked against an independent rule for 0000–9999) and `localeWeekSettings`; format budget 3,072→3,584 B; check + docs:build green, 256 tests (done 2026-12-12)
+- [x] [P1] Ship `src` so published source/declaration maps resolve; `verify-package.mjs` passes (78 files, Node 22/24/26, Bun, TS 6/7) (done 2026-12-12)
+- [x] [P1] Rebudget 6 emitted-size subpaths after measuring code-only growth ([baseline](v2-baseline.md)); `env bun run check` green (done 2026-12-12)
+- [x] [P1] Integrate interrupted agent work: root barrel/README exports, docs verifier (120 snippets, 85 assertions, native + polyfill), coverage tool (statements 98.76%, branches 97.3%) (done 2026-12-12)
+- [x] [P1] v2 phases 3–5 core fixes and phase 8 D/F/H/B/C APIs: 248 tests, 52,199 assertions pass (done 2026-12-12)
+
+- [x] [P0] v2 phase 2: fix ST-001–004 and verify 2,257 working-time comparisons on each engine (done 2026-12-12)
+- [x] [P1] v2 phase 0: refresh [baseline](v2-baseline.md) and specify v2 contracts (done 2026-12-12)
+
 <!-- Move finished items here with `(done YYYY-MM-DD)`. Prune items older than 30 days. -->
 
+- [x] [P1] Complete the v1.0.1 audit and save the [v2.0.0 implementation plan](v2-implementation-plan.md) (done 2026-12-12)
 - [x] [P2] Configure and validate npm Trusted Publishing (OIDC) via GitHub Actions (`v1.0.1` with provenance) (done 2026-12-09)
 - [x] [P1] Flip `masomh-personal/stellar-time` to public, merge release PR #1, publish `stellar-time@1.0.0` to npmjs, and create GitHub Release `v1.0.0` (done 2026-12-09)
 

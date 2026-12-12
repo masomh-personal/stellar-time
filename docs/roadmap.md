@@ -1,5 +1,13 @@
 # `stellar-time` Roadmap
 
+## `v2.0.0` — Correctness & Hardening (Shipped)
+
+One coordinated major release, built in [implementation phases](v2-implementation-plan.md) and measured in the [baseline](v2-baseline.md). See the [CHANGELOG](../CHANGELOG.md#200---2026-12-12) and the [migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/).
+
+- Correctness: DST-safe working time (ST-001–004), enclosing zoned boundaries, drift-free `splitBy` calendar cuts, Vixie cron day matching, year-wide YEARLY recurrence selectors, calendar-aware formatting, strict option and parse validation.
+- New APIs: `eachInterval`, `subtractBusinessHours`, `nextWorkingTime`, `previousWorkingTime`, `eachWorkingInterval`, strict RFC 3339 / RFC 9557 / ISO date parsers, ISO week-date format and parse, `localeWeekSettings`, `formatCalendarRelative`, 6- and 9-digit fractional-second tokens.
+- Verification: independent reference models, ≥99% coverage gate, packed-tarball consumer checks (Node 22/24/26, Bun, TypeScript 6/7), bundle budgets with tree-shaking checks, native and polyfilled documentation examples, weekly bench and Lighthouse runs, and post-release registry and provenance checks.
+
 ## `v0.1.0` — Tier 1: Everyday Ergonomics (Shipped)
 
 - `stellar-time/probe` — Stage 4 `Temporal` runtime probe and actionable assertion helper.

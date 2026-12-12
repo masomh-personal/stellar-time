@@ -1,6 +1,6 @@
 {
     "name": "stellar-time",
-    "version": "1.0.1",
+    "version": "2.0.0",
     "description": "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal",
     "keywords": [
         "business-days",
@@ -35,6 +35,7 @@
     },
     "files": [
         "dist",
+        "src",
         "README.md",
         "LICENSE"
     ],
@@ -102,15 +103,18 @@
         "format": "oxfmt --write .",
         "format:check": "oxfmt --check .",
         "smoke:node": "node scripts/smoke-node.mjs",
-        "smoke:node:polyfill": "node --import temporal-polyfill/global scripts/smoke-node.mjs",
+        "smoke:node:polyfill": "node --import ./scripts/force-polyfill.mjs scripts/smoke-node.mjs",
+        "verify:business": "node scripts/verify-business.mjs && node --import ./scripts/force-polyfill.mjs scripts/verify-business.mjs",
         "check:size": "node scripts/check-size.mjs",
+        "check:bundles": "bun scripts/verify-bundles.mjs",
+        "verify:package": "node scripts/verify-package.mjs",
         "bench": "node scripts/bench.mjs",
         "docs": "bun run --cwd docs-site preview",
         "docs:dev": "bun run --cwd docs-site dev",
-        "docs:build": "bun run --cwd docs-site build",
+        "docs:build": "bun run --cwd docs-site build && bun run --cwd docs-site verify:links",
         "docs:preview": "bun run --cwd docs-site preview",
         "docs:verify-examples": "node scripts/verify-docs-examples.mjs",
-        "check": "bun run format:check && bun run lint && bun run typecheck && bun run build && bun run test && bun run smoke:node && bun run smoke:node:polyfill && bun run check:size && bun run docs:verify-examples"
+        "check": "bun run format:check && bun run lint && bun run typecheck && bun run build && bun run test && bun run smoke:node && bun run smoke:node:polyfill && bun run check:size && bun run check:bundles && bun run docs:verify-examples"
     },
     "dependencies": {},
     "devDependencies": {

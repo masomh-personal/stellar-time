@@ -1,8 +1,6 @@
 ---
-import type { TocItem } from "@astrojs/starlight/utils/generateToC";
-
 interface Props {
-    toc: TocItem[];
+    toc: NonNullable<App.Locals["starlightRoute"]["toc"]>["items"];
     depth?: number;
 }
 

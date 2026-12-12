@@ -3,7 +3,7 @@
         "target": "ES2022",
         "module": "NodeNext",
         "moduleResolution": "NodeNext",
-        "lib": ["ES2022", "ESNext.Temporal"],
+        "lib": ["ES2022", "ES2025.Collection", "ESNext.Temporal"],
         "types": ["bun"],
         "strict": true,
         "isolatedDeclarations": true,

@@ -4,6 +4,7 @@ import {
     assertOptionsObject,
     assertPlainDate,
     assertPlainYearMonth,
+    assertString,
     isPlainDate,
     isPlainDateTime,
     isPlainYearMonth,
@@ -63,7 +64,9 @@ export interface MonthGridOptions {
 }
 
 /**
- * Options for fiscal calendar calculations.
+ * Options for fiscal calendar calculations. Only calendars with twelve
+ * months every year are supported. Hebrew, Chinese and Dangi are excluded
+ * even in common years because a fiscal period can span a leap month.
  */
 export interface FiscalOptions {
     /**
@@ -87,59 +90,129 @@ function extractPlainDate(value: CalendarDateInput): Temporal.PlainDate {
     );
 }
 
-function toBoundaryStart<T extends CalendarDateInput>(
-    original: T,
-    targetDate: Temporal.PlainDate
-): T {
-    if (isPlainDate(original)) {
-        return targetDate as T;
+type Boundary<T extends CalendarDateInput> = T extends Temporal.PlainDate
+    ? Temporal.PlainDate
+    : T extends Temporal.PlainDateTime
+      ? Temporal.PlainDateTime
+      : Temporal.ZonedDateTime;
+
+const DAY_NS = 86_400_000_000_000n;
+const INSTANT_LIMIT = 100_000_000n * DAY_NS;
+
+// Every legal offset has magnitude < 24 hours. Inspect each constant-offset
+// segment around the wall boundary: the next midnight can precede a second
+// visit to the date (Goose Bay), or a whole boundary date can be skipped.
+function zonedBoundary(
+    original: Temporal.ZonedDateTime,
+    epochDay: number,
+    end: boolean
+): Temporal.ZonedDateTime {
+    const wall = BigInt(epochDay) * DAY_NS + (end ? DAY_NS - 1n : 0n);
+    const low = wall - DAY_NS;
+    const high = wall + DAY_NS;
+    const at = (ns: bigint) =>
+        new Temporal.ZonedDateTime(
+            ns,
+            original.timeZoneId,
+            original.calendarId
+        );
+    if (low >= INSTANT_LIMIT) return at(INSTANT_LIMIT);
+    if (high <= -INSTANT_LIMIT) return at(-INSTANT_LIMIT);
+
+    let cursor = at(low < -INSTANT_LIMIT ? -INSTANT_LIMIT : low);
+    let latest: bigint | undefined;
+    while (true) {
+        const first = cursor.epochNanoseconds;
+        const next = cursor.getTimeZoneTransition("next");
+        const last = next ? next.epochNanoseconds - 1n : INSTANT_LIMIT;
+        const candidate = wall - BigInt(cursor.offsetNanoseconds);
+        if (end) {
+            if (candidate >= first)
+                latest = candidate < last ? candidate : last;
+        } else if (candidate <= last) {
+            return at(candidate > first ? candidate : first);
+        }
+        if (!next || last >= high) break;
+        cursor = next;
     }
-    if (isPlainDateTime(original)) {
-        return targetDate.toPlainDateTime({
-            hour: 0,
-            minute: 0,
-            second: 0,
-            millisecond: 0,
-            microsecond: 0,
-            nanosecond: 0,
-        }) as T;
-    }
-    return targetDate.toZonedDateTime({ timeZone: original.timeZoneId }) as T;
+    if (latest !== undefined) return at(latest);
+    throw new RangeError(
+        "No representable instant for this calendar boundary."
+    );
 }
 
-function toBoundaryEnd<T extends CalendarDateInput>(
+function boundary<T extends CalendarDateInput>(
     original: T,
-    targetDate: Temporal.PlainDate
-): T {
-    if (isPlainDate(original)) {
-        return targetDate as T;
+    date: Temporal.PlainDate,
+    days: number,
+    end: boolean
+): Boundary<T> {
+    if (isZonedDateTime(original)) {
+        const epochDay = new Temporal.PlainDate(1970, 1, 1).until(
+            date.withCalendar("iso8601")
+        ).days;
+        return zonedBoundary(original, epochDay + days, end) as Boundary<T>;
     }
-    if (isPlainDateTime(original)) {
-        return targetDate.toPlainDateTime({
-            hour: 23,
-            minute: 59,
-            second: 59,
-            millisecond: 999,
-            microsecond: 999,
-            nanosecond: 999,
-        }) as T;
+    const target = days === 0 ? date : date.add({ days });
+    if (isPlainDate(original)) return target as Boundary<T>;
+    return target.toPlainDateTime(
+        end
+            ? {
+                  hour: 23,
+                  minute: 59,
+                  second: 59,
+                  millisecond: 999,
+                  microsecond: 999,
+                  nanosecond: 999,
+              }
+            : undefined
+    ) as Boundary<T>;
+}
+
+function monthBoundary<T extends CalendarDateInput>(
+    original: T,
+    date: Temporal.PlainDate,
+    months: number,
+    end: boolean
+): Boundary<T> {
+    if (months !== 0 && isZonedDateTime(original)) {
+        const limit = end ? INSTANT_LIMIT : -INSTANT_LIMIT;
+        // A twelve-month period fits within 400 days, including offset
+        // changes. Check the edge month before attempting a date outside it.
+        const remaining =
+            INSTANT_LIMIT -
+            (end ? original.epochNanoseconds : -original.epochNanoseconds);
+        if (remaining < 400n * DAY_NS) {
+            const edge = new Temporal.ZonedDateTime(
+                limit,
+                original.timeZoneId,
+                original.calendarId
+            );
+            const distance =
+                (edge.year - date.year) * 12 + edge.month - date.month;
+            if (end ? months >= distance : months <= distance)
+                return edge as Boundary<T>;
+        }
     }
-    const nextDayStart = targetDate
-        .add({ days: 1 })
-        .toZonedDateTime({ timeZone: original.timeZoneId });
-    return nextDayStart.subtract({ nanoseconds: 1 }) as T;
+    const shifted = months === 0 ? date : date.add({ months });
+    return boundary(
+        original,
+        shifted,
+        (end ? shifted.daysInMonth : 1) - shifted.day,
+        end
+    );
 }
 
 function resolveWeekStartsOn(options?: WeekOptions): DayOfWeek {
     assertOptionsObject(options);
-    const weekStartsOn = options?.weekStartsOn ?? 1;
+    const { weekStartsOn = 1 } = options ?? {};
     assertDayOfWeek(weekStartsOn, "options.weekStartsOn");
     return weekStartsOn;
 }
 
 function resolveFiscalStartMonth(options?: FiscalOptions): number {
     assertOptionsObject(options);
-    const startMonth = options?.startMonth ?? 1;
+    const { startMonth = 1 } = options ?? {};
     if (typeof startMonth !== "number") {
         throw new TypeError(
             "Expected options.startMonth to be a number between 1 and 12."
@@ -157,8 +230,9 @@ function resolveFiscalStartMonth(options?: FiscalOptions): number {
  * Returns the start of the calendar day containing `value`, preserving its
  * `Temporal` type.
  *
- * For `Temporal.ZonedDateTime`, this is DST-safe even when `00:00` is skipped
- * due to a midnight spring-forward transition.
+ * All zoned start/end helpers select the first/last representable instant
+ * in the civil period, even if visits to the period are discontinuous.
+ * Time is O(1 + k) for k transitions within 24 hours of the wall boundary.
  *
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the day in the same `Temporal` type as `value`.
@@ -171,18 +245,17 @@ function resolveFiscalStartMonth(options?: FiscalOptions): number {
  * // 2026-06-17T00:00:00
  * ```
  */
-export function startOfDay<T extends CalendarDateInput>(value: T): T {
+export function startOfDay<T extends CalendarDateInput>(value: T): Boundary<T> {
     const date = extractPlainDate(value);
-    return toBoundaryStart(value, date);
+    return boundary(value, date, 0, false);
 }
 
 /**
  * Returns the last representable nanosecond of the calendar day containing
  * `value`, preserving its `Temporal` type.
  *
- * For `Temporal.ZonedDateTime`, this computes the exact nanosecond before the
- * next day's `startOfDay()`, guaranteeing exactness on 23-hour, 25-hour, and
- * midnight-transition DST days.
+ * For `Temporal.ZonedDateTime`, this includes the final visit to the date
+ * even if another date occurred between visits.
  *
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The end of the day in the same `Temporal` type as `value`.
@@ -195,9 +268,9 @@ export function startOfDay<T extends CalendarDateInput>(value: T): T {
  * // 2026-06-17T23:59:59.999999999
  * ```
  */
-export function endOfDay<T extends CalendarDateInput>(value: T): T {
+export function endOfDay<T extends CalendarDateInput>(value: T): Boundary<T> {
     const date = extractPlainDate(value);
-    return toBoundaryEnd(value, date);
+    return boundary(value, date, 0, true);
 }
 
 /**
@@ -207,7 +280,7 @@ export function endOfDay<T extends CalendarDateInput>(value: T): T {
  * @param options - Optional week configuration (`weekStartsOn`, default `1` = Monday).
  * @returns The start of the week in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `weekStartsOn` is not a number.
- * @throws {RangeError} If `weekStartsOn` is outside `1..7`.
+ * @throws {RangeError} If `weekStartsOn` is outside `1..7` or the plain boundary is out of range.
  * @example
  * ```ts
  * import { startOfWeek } from "stellar-time/calendar";
@@ -218,12 +291,11 @@ export function endOfDay<T extends CalendarDateInput>(value: T): T {
 export function startOfWeek<T extends CalendarDateInput>(
     value: T,
     options?: WeekOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
     const weekStartsOn = resolveWeekStartsOn(options);
     const offset = (date.dayOfWeek - weekStartsOn + 7) % 7;
-    const target = date.subtract({ days: offset });
-    return toBoundaryStart(value, target);
+    return boundary(value, date, -offset, false);
 }
 
 /**
@@ -233,7 +305,7 @@ export function startOfWeek<T extends CalendarDateInput>(
  * @param options - Optional week configuration (`weekStartsOn`, default `1` = Monday).
  * @returns The end of the week in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `weekStartsOn` is not a number.
- * @throws {RangeError} If `weekStartsOn` is outside `1..7`.
+ * @throws {RangeError} If `weekStartsOn` is outside `1..7` or the plain boundary is out of range.
  * @example
  * ```ts
  * import { endOfWeek } from "stellar-time/calendar";
@@ -244,12 +316,11 @@ export function startOfWeek<T extends CalendarDateInput>(
 export function endOfWeek<T extends CalendarDateInput>(
     value: T,
     options?: WeekOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
     const weekStartsOn = resolveWeekStartsOn(options);
     const offset = (date.dayOfWeek - weekStartsOn + 7) % 7;
-    const target = date.add({ days: 6 - offset });
-    return toBoundaryEnd(value, target);
+    return boundary(value, date, 6 - offset, true);
 }
 
 /**
@@ -258,6 +329,7 @@ export function endOfWeek<T extends CalendarDateInput>(
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the month in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If the plain boundary is outside Temporal's range.
  * @example
  * ```ts
  * import { startOfMonth } from "stellar-time/calendar";
@@ -265,10 +337,11 @@ export function endOfWeek<T extends CalendarDateInput>(
  * startOfMonth(Temporal.PlainDate.from("2026-06-17")); // 2026-06-01
  * ```
  */
-export function startOfMonth<T extends CalendarDateInput>(value: T): T {
+export function startOfMonth<T extends CalendarDateInput>(
+    value: T
+): Boundary<T> {
     const date = extractPlainDate(value);
-    const target = date.with({ day: 1 });
-    return toBoundaryStart(value, target);
+    return monthBoundary(value, date, 0, false);
 }
 
 /**
@@ -277,6 +350,7 @@ export function startOfMonth<T extends CalendarDateInput>(value: T): T {
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The end of the month in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If the plain boundary is outside Temporal's range.
  * @example
  * ```ts
  * import { endOfMonth } from "stellar-time/calendar";
@@ -284,10 +358,9 @@ export function startOfMonth<T extends CalendarDateInput>(value: T): T {
  * endOfMonth(Temporal.PlainDate.from("2024-02-10")); // 2024-02-29
  * ```
  */
-export function endOfMonth<T extends CalendarDateInput>(value: T): T {
+export function endOfMonth<T extends CalendarDateInput>(value: T): Boundary<T> {
     const date = extractPlainDate(value);
-    const target = date.with({ day: date.daysInMonth });
-    return toBoundaryEnd(value, target);
+    return monthBoundary(value, date, 0, true);
 }
 
 function assertTwelveMonthCalendar(value: CalendarMonthInput): void {
@@ -306,7 +379,7 @@ function assertTwelveMonthCalendar(value: CalendarMonthInput): void {
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
- * @throws {RangeError} If `value`'s calendar year does not have 12 months (e.g., a 13-month Hebrew leap year).
+ * @throws {RangeError} If the year does not have 12 months or the plain boundary is out of range.
  * @example
  * ```ts
  * import { startOfQuarter } from "stellar-time/calendar";
@@ -314,12 +387,12 @@ function assertTwelveMonthCalendar(value: CalendarMonthInput): void {
  * startOfQuarter(Temporal.PlainDate.from("2026-05-15")); // 2026-04-01
  * ```
  */
-export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
+export function startOfQuarter<T extends CalendarDateInput>(
+    value: T
+): Boundary<T> {
     const date = extractPlainDate(value);
     assertTwelveMonthCalendar(date);
-    const firstMonth = Math.floor((date.month - 1) / 3) * 3 + 1;
-    const target = date.with({ month: firstMonth, day: 1 });
-    return toBoundaryStart(value, target);
+    return monthBoundary(value, date, -((date.month - 1) % 3), false);
 }
 
 /**
@@ -330,7 +403,7 @@ export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The end of the quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
- * @throws {RangeError} If `value`'s calendar year does not have 12 months (e.g., a 13-month Hebrew leap year).
+ * @throws {RangeError} If the year does not have 12 months or the plain boundary is out of range.
  * @example
  * ```ts
  * import { endOfQuarter } from "stellar-time/calendar";
@@ -338,13 +411,12 @@ export function startOfQuarter<T extends CalendarDateInput>(value: T): T {
  * endOfQuarter(Temporal.PlainDate.from("2026-05-15")); // 2026-06-30
  * ```
  */
-export function endOfQuarter<T extends CalendarDateInput>(value: T): T {
+export function endOfQuarter<T extends CalendarDateInput>(
+    value: T
+): Boundary<T> {
     const date = extractPlainDate(value);
     assertTwelveMonthCalendar(date);
-    const lastMonth = Math.floor((date.month - 1) / 3) * 3 + 3;
-    const monthStart = date.with({ month: lastMonth, day: 1 });
-    const target = monthStart.with({ day: monthStart.daysInMonth });
-    return toBoundaryEnd(value, target);
+    return monthBoundary(value, date, 2 - ((date.month - 1) % 3), true);
 }
 
 /**
@@ -353,6 +425,7 @@ export function endOfQuarter<T extends CalendarDateInput>(value: T): T {
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The start of the year in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If the plain boundary is outside Temporal's range.
  * @example
  * ```ts
  * import { startOfYear } from "stellar-time/calendar";
@@ -360,10 +433,11 @@ export function endOfQuarter<T extends CalendarDateInput>(value: T): T {
  * startOfYear(Temporal.PlainDate.from("2026-08-19")); // 2026-01-01
  * ```
  */
-export function startOfYear<T extends CalendarDateInput>(value: T): T {
+export function startOfYear<T extends CalendarDateInput>(
+    value: T
+): Boundary<T> {
     const date = extractPlainDate(value);
-    const target = date.with({ month: 1, day: 1 });
-    return toBoundaryStart(value, target);
+    return boundary(value, date, 1 - date.dayOfYear, false);
 }
 
 /**
@@ -372,6 +446,7 @@ export function startOfYear<T extends CalendarDateInput>(value: T): T {
  * @param value - A `PlainDate`, `PlainDateTime`, or `ZonedDateTime`.
  * @returns The end of the year in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value.
+ * @throws {RangeError} If the plain boundary is outside Temporal's range.
  * @example
  * ```ts
  * import { endOfYear } from "stellar-time/calendar";
@@ -379,11 +454,9 @@ export function startOfYear<T extends CalendarDateInput>(value: T): T {
  * endOfYear(Temporal.PlainDate.from("2026-08-19")); // 2026-12-31
  * ```
  */
-export function endOfYear<T extends CalendarDateInput>(value: T): T {
+export function endOfYear<T extends CalendarDateInput>(value: T): Boundary<T> {
     const date = extractPlainDate(value);
-    const lastMonth = date.with({ month: date.monthsInYear, day: 1 });
-    const target = lastMonth.with({ day: lastMonth.daysInMonth });
-    return toBoundaryEnd(value, target);
+    return boundary(value, date, date.daysInYear - date.dayOfYear, true);
 }
 
 /**
@@ -403,18 +476,22 @@ export function endOfYear<T extends CalendarDateInput>(value: T): T {
  * ```
  */
 export function quarterOfYear(value: CalendarMonthInput): 1 | 2 | 3 | 4 {
-    if (
-        !isPlainDate(value) &&
-        !isPlainDateTime(value) &&
-        !isZonedDateTime(value) &&
-        !isPlainYearMonth(value)
-    ) {
-        throw new TypeError(
-            "Expected value to be a Temporal.PlainDate, Temporal.PlainDateTime, Temporal.ZonedDateTime, or Temporal.PlainYearMonth."
-        );
-    }
+    assertCalendarMonthInput(value);
     assertTwelveMonthCalendar(value);
     return (Math.floor((value.month - 1) / 3) + 1) as 1 | 2 | 3 | 4;
+}
+
+function assertFiscalCalendar(value: CalendarMonthInput): void {
+    // A common lunisolar year does not rule out a leap month in the
+    // adjacent year spanned by the fiscal period.
+    if (
+        ["chinese", "dangi", "hebrew"].includes(value.calendarId) ||
+        value.monthsInYear !== 12
+    ) {
+        throw new RangeError(
+            `Fiscal calculations require a consistently 12-month calendar; received "${value.calendarId}".`
+        );
+    }
 }
 
 function assertCalendarMonthInput(
@@ -443,7 +520,7 @@ function assertCalendarMonthInput(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns The fiscal year number.
  * @throws {TypeError} If `value` is not a supported month-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or the calendar does not always have 12 months.
  * @example
  * ```ts
  * import { fiscalYear } from "stellar-time/calendar";
@@ -457,7 +534,7 @@ export function fiscalYear(
     options?: FiscalOptions
 ): number {
     assertCalendarMonthInput(value);
-    assertTwelveMonthCalendar(value);
+    assertFiscalCalendar(value);
     const startMonth = resolveFiscalStartMonth(options);
     if (startMonth === 1) {
         return value.year;
@@ -472,7 +549,7 @@ export function fiscalYear(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns `1`, `2`, `3`, or `4`.
  * @throws {TypeError} If `value` is not a supported month-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12` or the calendar does not always have 12 months.
  * @example
  * ```ts
  * import { fiscalQuarter } from "stellar-time/calendar";
@@ -486,7 +563,7 @@ export function fiscalQuarter(
     options?: FiscalOptions
 ): 1 | 2 | 3 | 4 {
     assertCalendarMonthInput(value);
-    assertTwelveMonthCalendar(value);
+    assertFiscalCalendar(value);
     const startMonth = resolveFiscalStartMonth(options);
     const offsetMonths = (value.month - startMonth + 12) % 12;
     return (Math.floor(offsetMonths / 3) + 1) as 1 | 2 | 3 | 4;
@@ -500,7 +577,7 @@ export function fiscalQuarter(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns The start of the fiscal year in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12`, the calendar does not always have 12 months, or the plain boundary is out of range.
  * @example
  * ```ts
  * import { startOfFiscalYear } from "stellar-time/calendar";
@@ -512,13 +589,16 @@ export function fiscalQuarter(
 export function startOfFiscalYear<T extends CalendarDateInput>(
     value: T,
     options?: FiscalOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
-    assertTwelveMonthCalendar(date);
+    assertFiscalCalendar(date);
     const startMonth = resolveFiscalStartMonth(options);
-    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
-    const target = date.with({ year: fyStartYear, month: startMonth, day: 1 });
-    return toBoundaryStart(value, target);
+    return monthBoundary(
+        value,
+        date,
+        -((date.month - startMonth + 12) % 12),
+        false
+    );
 }
 
 /**
@@ -529,7 +609,7 @@ export function startOfFiscalYear<T extends CalendarDateInput>(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns The end of the fiscal year in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12`, the calendar does not always have 12 months, or the plain boundary is out of range.
  * @example
  * ```ts
  * import { endOfFiscalYear } from "stellar-time/calendar";
@@ -541,14 +621,16 @@ export function startOfFiscalYear<T extends CalendarDateInput>(
 export function endOfFiscalYear<T extends CalendarDateInput>(
     value: T,
     options?: FiscalOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
-    assertTwelveMonthCalendar(date);
+    assertFiscalCalendar(date);
     const startMonth = resolveFiscalStartMonth(options);
-    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
-    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
-    const target = fyStart.add({ years: 1 }).subtract({ days: 1 });
-    return toBoundaryEnd(value, target);
+    return monthBoundary(
+        value,
+        date,
+        11 - ((date.month - startMonth + 12) % 12),
+        true
+    );
 }
 
 /**
@@ -559,7 +641,7 @@ export function endOfFiscalYear<T extends CalendarDateInput>(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns The start of the fiscal quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12`, the calendar does not always have 12 months, or the plain boundary is out of range.
  * @example
  * ```ts
  * import { startOfFiscalQuarter } from "stellar-time/calendar";
@@ -571,16 +653,16 @@ export function endOfFiscalYear<T extends CalendarDateInput>(
 export function startOfFiscalQuarter<T extends CalendarDateInput>(
     value: T,
     options?: FiscalOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
-    assertTwelveMonthCalendar(date);
+    assertFiscalCalendar(date);
     const startMonth = resolveFiscalStartMonth(options);
-    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
-    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
-    const offsetMonths = (date.month - startMonth + 12) % 12;
-    const qStartMonths = Math.floor(offsetMonths / 3) * 3;
-    const target = fyStart.add({ months: qStartMonths });
-    return toBoundaryStart(value, target);
+    return monthBoundary(
+        value,
+        date,
+        -((date.month - startMonth + 12) % 3),
+        false
+    );
 }
 
 /**
@@ -591,7 +673,7 @@ export function startOfFiscalQuarter<T extends CalendarDateInput>(
  * @param options - Optional fiscal configuration (`startMonth`, default `1`).
  * @returns The end of the fiscal quarter in the same `Temporal` type as `value`.
  * @throws {TypeError} If `value` is not a date-bearing `Temporal` value or `options` is invalid.
- * @throws {RangeError} If `startMonth` is outside `1..12` or `value`'s calendar year does not have 12 months.
+ * @throws {RangeError} If `startMonth` is outside `1..12`, the calendar does not always have 12 months, or the plain boundary is out of range.
  * @example
  * ```ts
  * import { endOfFiscalQuarter } from "stellar-time/calendar";
@@ -603,18 +685,16 @@ export function startOfFiscalQuarter<T extends CalendarDateInput>(
 export function endOfFiscalQuarter<T extends CalendarDateInput>(
     value: T,
     options?: FiscalOptions
-): T {
+): Boundary<T> {
     const date = extractPlainDate(value);
-    assertTwelveMonthCalendar(date);
+    assertFiscalCalendar(date);
     const startMonth = resolveFiscalStartMonth(options);
-    const fyStartYear = date.month >= startMonth ? date.year : date.year - 1;
-    const fyStart = date.with({ year: fyStartYear, month: startMonth, day: 1 });
-    const offsetMonths = (date.month - startMonth + 12) % 12;
-    const qStartMonths = Math.floor(offsetMonths / 3) * 3;
-    const target = fyStart
-        .add({ months: qStartMonths + 3 })
-        .subtract({ days: 1 });
-    return toBoundaryEnd(value, target);
+    return monthBoundary(
+        value,
+        date,
+        2 - ((date.month - startMonth + 12) % 3),
+        true
+    );
 }
 
 /**
@@ -638,7 +718,7 @@ export function isWeekend(
 ): boolean {
     const date = extractPlainDate(value);
     assertOptionsObject(options);
-    const weekendDays = options?.weekendDays ?? DEFAULT_WEEKEND_DAYS;
+    const { weekendDays = DEFAULT_WEEKEND_DAYS } = options ?? {};
     if (!Array.isArray(weekendDays)) {
         throw new TypeError("Expected options.weekendDays to be an array.");
     }
@@ -646,6 +726,71 @@ export function isWeekend(
         assertDayOfWeek(day, "options.weekendDays[]");
     }
     return weekendDays.includes(date.dayOfWeek as DayOfWeek);
+}
+
+/**
+ * Week conventions of a locale, as reported by `Intl.Locale` week info.
+ */
+export interface LocaleWeekSettings {
+    /** First day of the week, usable as `weekStartsOn`. */
+    readonly firstDay: DayOfWeek;
+    /** Ascending weekend days, usable as `weekendDays`. */
+    readonly weekend: readonly DayOfWeek[];
+}
+
+interface WeekInfoLocale {
+    getWeekInfo?: () => unknown;
+    weekInfo?: unknown;
+}
+
+/**
+ * Reads a locale's first day of week and weekend days from the runtime's
+ * CLDR data. ECMA-402 does not expose minimum days in the first week, so
+ * none is returned. Results can change with runtime ICU updates. O(1).
+ *
+ * @param locale - BCP 47 locale tag. A `-u-fw-` extension overrides `firstDay`.
+ * @returns Frozen settings with a frozen `weekend` array.
+ * @throws {TypeError} If `locale` is not a string or week days are not numbers.
+ * @throws {RangeError} If `locale` is not a valid locale tag or week days are
+ * outside `1..7`.
+ * @throws {Error} If the runtime lacks `Intl.Locale` week info.
+ * @example
+ * ```ts
+ * import { localeWeekSettings, startOfWeek } from "stellar-time/calendar";
+ *
+ * const { firstDay } = localeWeekSettings("en-US"); // 7 (Sunday)
+ * startOfWeek(Temporal.PlainDate.from("2026-06-17"), { weekStartsOn: firstDay }).toString(); // "2026-06-14"
+ * ```
+ */
+export function localeWeekSettings(locale: string): LocaleWeekSettings {
+    assertString(locale, "locale");
+    const tag = new Intl.Locale(locale) as Intl.Locale & WeekInfoLocale;
+    const info =
+        typeof tag.getWeekInfo === "function"
+            ? tag.getWeekInfo()
+            : tag.weekInfo;
+    if (typeof info !== "object" || info === null) {
+        throw new Error(
+            "Intl.Locale week info is unavailable in this runtime; pass weekStartsOn and weekendDays explicitly."
+        );
+    }
+    const { firstDay, weekend } = info as {
+        firstDay?: unknown;
+        weekend?: unknown;
+    };
+    assertDayOfWeek(firstDay, "weekInfo.firstDay");
+    if (!Array.isArray(weekend)) {
+        throw new RangeError("Expected weekInfo.weekend to be an array.");
+    }
+    const days: DayOfWeek[] = [];
+    for (const day of weekend as unknown[]) {
+        assertDayOfWeek(day, "weekInfo.weekend[]");
+        days.push(day);
+    }
+    return Object.freeze({
+        firstDay,
+        weekend: Object.freeze(days.sort((a, b) => a - b)),
+    });
 }
 
 /**
@@ -657,7 +802,7 @@ export function isWeekend(
  * @param value - An integer year or a year-bearing `Temporal` value.
  * @returns `true` if the year is a leap year.
  * @throws {TypeError} If `value` is neither a number nor a supported `Temporal` value.
- * @throws {RangeError} If `value` is a non-integer or non-finite number.
+ * @throws {RangeError} If a numeric year is not a safe integer.
  * @example
  * ```ts
  * import { isLeapYear } from "stellar-time/calendar";
@@ -697,7 +842,7 @@ export function isLeapYear(value: number | CalendarMonthInput): boolean {
  * @param end - Inclusive end date.
  * @returns A generator yielding each `Temporal.PlainDate` in `[start, end]`.
  * @throws {TypeError} If `start` or `end` is not a `Temporal.PlainDate`.
- * @throws {RangeError} If `start` is after `end`.
+ * @throws {RangeError} If calendars differ or `start` is after `end`.
  * @example
  * ```ts
  * import { eachDayOfInterval } from "stellar-time/calendar";
@@ -716,6 +861,11 @@ export function eachDayOfInterval(
 ): Generator<Temporal.PlainDate, void, undefined> {
     assertPlainDate(start, "start");
     assertPlainDate(end, "end");
+    if (start.calendarId !== end.calendarId) {
+        throw new RangeError(
+            "Expected start and end to use the same calendar."
+        );
+    }
     if (Temporal.PlainDate.compare(start, end) > 0) {
         throw new RangeError("Expected start to be on or before end.");
     }
@@ -725,8 +875,9 @@ export function eachDayOfInterval(
         undefined
     > {
         let current = start;
-        while (Temporal.PlainDate.compare(current, end) <= 0) {
+        while (true) {
             yield current;
+            if (Temporal.PlainDate.compare(current, end) === 0) return;
             current = current.add({ days: 1 });
         }
     })();
@@ -740,6 +891,7 @@ export function eachDayOfInterval(
  * @param yearMonth - Target `Temporal.PlainYearMonth`.
  * @returns A generator yielding each `Temporal.PlainDate` of the month.
  * @throws {TypeError} If `yearMonth` is not a `Temporal.PlainYearMonth`.
+ * @throws {RangeError} If the full month is outside Temporal's date range.
  * @example
  * ```ts
  * import { eachDayOfMonth } from "stellar-time/calendar";
@@ -765,8 +917,8 @@ export function eachDayOfMonth(
  * @param yearMonth - Target `Temporal.PlainYearMonth`.
  * @param options - Optional `weekStartsOn` (default `1` = Monday) and `fixedWeeks` (default `false`; `true` always produces 6 rows).
  * @returns An array of week rows, each containing 7 `Temporal.PlainDate` entries.
- * @throws {TypeError} If `yearMonth` is not a `Temporal.PlainYearMonth` or `weekStartsOn` is not a number.
- * @throws {RangeError} If `weekStartsOn` is outside `1..7`.
+ * @throws {TypeError} If `yearMonth`, `options`, `weekStartsOn` or `fixedWeeks` has the wrong type.
+ * @throws {RangeError} If `weekStartsOn` is outside `1..7` or the grid is outside Temporal's date range.
  * @example
  * ```ts
  * import { monthGrid } from "stellar-time/calendar";
@@ -783,7 +935,7 @@ export function monthGrid(
 ): Temporal.PlainDate[][] {
     assertPlainYearMonth(yearMonth, "yearMonth");
     const weekStartsOn = resolveWeekStartsOn(options);
-    const fixedWeeks = options?.fixedWeeks ?? false;
+    const { fixedWeeks = false } = options ?? {};
     assertBoolean(fixedWeeks, "options.fixedWeeks");
 
     const firstOfMonth = yearMonth.toPlainDate({ day: 1 });
@@ -801,7 +953,7 @@ export function monthGrid(
         const week: Temporal.PlainDate[] = [];
         for (let d = 0; d < 7; d += 1) {
             week.push(cursor);
-            cursor = cursor.add({ days: 1 });
+            if (d < 6 || r + 1 < rowCount) cursor = cursor.add({ days: 1 });
         }
         rows.push(week);
     }

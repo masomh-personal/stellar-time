@@ -3,7 +3,10 @@ import {
     addBusinessHours,
     businessHoursBetween,
     createBusinessCalendar,
+    eachWorkingInterval,
     isBusinessDay,
+    nextWorkingTime,
+    subtractBusinessHours,
 } from "stellar-time/business";
 
 const usCalendar = createBusinessCalendar({
@@ -36,3 +39,22 @@ console.log(`4-hour SLA due: ${slaDue.toString()}`);
 console.log(
     `Elapsed business hours: ${businessHoursBetween(ticketOpened, slaDue, usCalendar).toString()}`
 );
+
+// Working-time navigation: when does the clock start, and when must work begin?
+const thursdayEvening = Temporal.Instant.from("2026-07-02T23:30:00Z"); // Thursday 19:30 EDT; Friday is the observed holiday
+console.log(
+    `Clock starts: ${nextWorkingTime(thursdayEvening, usCalendar).toString()}`
+);
+const reviewDue = Temporal.ZonedDateTime.from(
+    "2026-07-06T10:00:00-04:00[America/New_York]"
+);
+console.log(
+    `Start 3h review by: ${subtractBusinessHours(reviewDue, { hours: 3 }, usCalendar).toString()}`
+);
+
+// Contiguous working spans between two instants, clipped to the query.
+for (const span of eachWorkingInterval(ticketOpened, slaDue, usCalendar)) {
+    console.log(
+        `Working span: ${span.start.toPlainTime()}–${span.end.toPlainTime()} on ${span.start.toPlainDate()}`
+    );
+}

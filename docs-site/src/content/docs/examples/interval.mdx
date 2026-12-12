@@ -31,9 +31,11 @@ First busy block split into 60m slots: 3
 
 - **O(n log n) coalescing (`merge`):** Sorts unsorted intervals and collapses overlapping or abutting ranges without mutating the input array.
 - **Bounded gap discovery (`gaps(busy, day)`):** Returns all uncovered intervals inside the enclosing `day` window in a single linear pass after merging.
+- **Calendar steps count from the start (`splitBy`, `eachInterval`):** With years, months, weeks or days, each cut is `start + n × step` rather than the previous cut plus `step`. Splitting `2026-01-31..2026-03-31` by `{ months: 1 }` cuts at Feb 28 and then Mar 31; chaining would drift to Mar 28 because February has no 31st. In a `ZonedInterval`, a daily cut that a DST gap pushed from 02:30 to 03:30 returns to 02:30 the next day. Calendar parts can therefore differ in length; hour and smaller steps are exact elapsed time.
 - **Half-open defaults (`"[)"`):** `instantInterval` and `zonedInterval` default to half-open `[start, end)` so adjacent meetings (`09:30..11:00` and `11:00..12:00`) abut without overlapping; `dateRange` defaults to closed `"[]"`.
 
 <Aside type="note" title="Lazy Iteration">
-    Use `eachDay(range)` or `eachHour(interval)` to iterate lazily across large
-    ranges without materializing every tick upfront.
+    Use `eachInterval(interval, step)`, `eachDay(range)` or `eachHour(interval)`
+    to iterate lazily across large ranges without materializing every part
+    upfront.
 </Aside>
