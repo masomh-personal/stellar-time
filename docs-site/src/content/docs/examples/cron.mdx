@@ -33,6 +33,7 @@ Runs across DST weekend:
 - **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` for schedules that land inside a spring-forward gap or fall-back fold.
 
 <Aside type="note" title="Vixie Cron DOM/DOW Semantics">
-    When both `dayOfMonth` and `dayOfWeek` are restricted (neither is `*`), a
-    calendar date matches if either field matches—matching standard Vixie cron.
+    If either `dayOfMonth` or `dayOfWeek` starts with `*` (including stepped
+    wildcards such as `*/2`), a date must match both fields. Otherwise either
+    field is enough. So `0 0 */2 * MON` runs on odd-numbered Mondays only.
 </Aside>

@@ -27,8 +27,9 @@ Round-trip ms: 2026-06-15T16:30:00Z
 
 ## Walkthrough & Tradeoffs
 
-- **Zero prototype coupling (`fromDate`):** Uses `Temporal.Instant.fromEpochMilliseconds(date.getTime())` after verifying `date instanceof Date` and `Number.isFinite(date.getTime())`.
-- **Precision preservation (`fromUnixSeconds`):** Uses exact `BigInt` nanoseconds for integer seconds and nanosecond rounding for fractional seconds.
+- **Zero prototype coupling (`fromDate`):** Reads the timestamp with `Date.prototype.getTime`, so an overridden `getTime` cannot hide an invalid date, and never depends on `Date.prototype.toTemporalInstant`.
+- **Precision (`fromUnixSeconds` / `toUnixSeconds`):** Seconds input uses the number's decimal digits, rounded to the nearest nanosecond (ties away from zero). Seconds output keeps every fraction a `number` can hold, so distinct instants can still collapse far from the epoch; use `epochNanoseconds` for lossless interchange.
+- **Milliseconds and `Date`:** `fromUnixMilliseconds` requires an integer. `toUnixMilliseconds` and `toDate` floor to the preceding millisecond, also before the epoch.
 
 <Aside type="note" title="Zoned Output">
     `toDate`, `toUnixSeconds`, and `toUnixMilliseconds` accept both

@@ -22,12 +22,14 @@ Backup: in 3 hours
 Reminder: tomorrow
 Build (short): 4 min, 18 sec
 Build (digital): 0:04:18
+Renewal: next month
 ```
 
 ## Walkthrough & Tradeoffs
 
 - **Deterministic tests (`now`):** Inject a fixed `Instant`, `ZonedDateTime`, `PlainDate`, or `PlainDateTime` matching `target` so snapshots never flake.
 - **Natural calendar phrasing (`numeric: "auto"`):** Produces `"tomorrow"` / `"yesterday"` instead of `"in 1 day"` when desired.
+- **Elapsed vs calendar differences:** `formatRelative` measures elapsed time with fixed 30-day months. `formatCalendarRelative` uses Temporal's calendar difference in the unit you choose, so January 31 to February 28 is "next month".
 - **Node 22 compatibility:** `formatDuration` automatically falls back to `Intl.NumberFormat` + `Intl.ListFormat` when `Intl.DurationFormat` is unavailable.
 
 <Aside type="tip" title="Explicit Units">

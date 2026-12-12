@@ -61,6 +61,14 @@ Use this quick decision guide to map common date/time problems directly to the r
             ],
         },
         {
+            need: "Accept exact ISO 8601 / RFC 3339 / RFC 9557 strings from APIs",
+            detail: "Strict interchange profiles that reject loose syntax, plus ISO week dates.",
+            targets: [
+                { label: "parse Example", href: "/examples/parse/" },
+                { label: "API", href: "/api/functions/parserfc3339instant/" },
+            ],
+        },
+        {
             need: "Render '3 hours ago' or '4 min, 18 sec' deterministically",
             detail: "Injectable now for deterministic tests plus automatic Node 22 duration fallback.",
             targets: [
@@ -117,6 +125,20 @@ Use this quick decision guide to map common date/time problems directly to the r
                     label: "API",
                     href: "/api/functions/createbusinesscalendar/",
                 },
+                {
+                    need: "Find when an SLA clock starts, work back from a deadline, or list working spans",
+                    detail: "nextWorkingTime, previousWorkingTime, subtractBusinessHours and lazy eachWorkingInterval.",
+                    targets: [
+                        {
+                            label: "business Example",
+                            href: "/examples/business/",
+                        },
+                        {
+                            label: "API",
+                            href: "/api/functions/nextworkingtime/",
+                        },
+                    ],
+                },
             ],
         },
         {
@@ -125,6 +147,14 @@ Use this quick decision guide to map common date/time problems directly to the r
             targets: [
                 { label: "recurrence Example", href: "/examples/recurrence/" },
                 { label: "API", href: "/api/functions/createrecurrencerule/" },
+            ],
+        },
+        {
+            need: "Run jobs on cron expressions in a specific time zone",
+            detail: "5- and 6-field cron with Vixie day matching and explicit DST disambiguation.",
+            targets: [
+                { label: "cron Example", href: "/examples/cron/" },
+                { label: "API", href: "/api/functions/parsecron/" },
             ],
         },
     ]}

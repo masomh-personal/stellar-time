@@ -1,4 +1,4 @@
-import { format } from "stellar-time/format";
+import { format, formatIsoWeekDate } from "stellar-time/format";
 
 const launch = Temporal.ZonedDateTime.from(
     "2026-06-15T14:05:09.042-04:00[America/New_York]"
@@ -15,3 +15,10 @@ console.log(
 console.log(
     format(launch.toPlainDate(), "dddd, D MMMM YYYY", { locale: "fr-FR" })
 );
+
+// Fractional seconds at micro/nanosecond precision (truncated, never rounded).
+const precise = Temporal.PlainTime.from("14:05:09.123456789");
+console.log(format(precise, "HH:mm:ss.SSSSSS"));
+console.log(format(precise, "HH:mm:ss.SSSSSSSSS"));
+// ISO 8601 week dates: the week year can differ from the calendar year.
+console.log(formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")));

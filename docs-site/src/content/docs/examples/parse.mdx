@@ -23,12 +23,21 @@ PlainDateTime: 2026-06-15T14:45:00
 ZonedDateTime: America/New_York (-04:00)
 Instant: 2026-06-15T18:45:00Z
 Invalid date rejected: RangeError
+ISO date: 2026-06-15
+ISO week date: 2027-01-01
+RFC 3339: 2026-06-15T18:45:00.123456789Z
+RFC 9557 (second 01:30): 2026-11-01T06:30:00Z
+Microseconds: 456
+Ambiguous pattern rejected: RangeError
 ```
 
 ## Walkthrough & Tradeoffs
 
 - **Zero silent rollover:** `parsePlainDate("2026-02-30", "YYYY-MM-DD")` throws `RangeError` rather than shifting into March.
 - **Ambiguity protection:** Using 12-hour `hh` without `A`/`a`, or combining `HH` and `hh` in the same pattern, throws `RangeError`.
+- **No guessing between adjacent numbers:** A run of digits may contain at most one variable-width field. `YYYYMD` throws because `2026111` could be January 11 or November 1; use `YYYYMMDD` or `YYYY-M-D`.
+- **Strict interchange profiles:** `parseIsoDate`, `parseIsoWeekDate`, `parseRfc3339Instant` and `parseRfc9557ZonedDateTime` accept exactly one documented syntax, for API payloads and logs. The RFC 9557 parser requires the offset to match the zone, which also picks a side of a fall-back fold.
+- **Sub-millisecond fields:** `SSSSSS` and `SSSSSSSSS` read exactly 6 or 9 fractional digits.
 - **Explicit DST/offset policies:** `parseZonedDateTime` exposes RFC 9557 `offset` (`"reject" | "use" | "prefer" | "ignore"`) and `disambiguation` options directly.
 
 <Aside type="note" title="Two-Digit Years">
