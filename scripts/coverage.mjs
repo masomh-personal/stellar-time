@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const input = resolve(process.argv[2] ?? root);
+const args = process.argv.slice(2);
+// `--uncovered` also lists every unexecuted statement, function and branch arm.
+const listUncovered = args.includes("--uncovered");
+const input = resolve(args.find((arg) => !arg.startsWith("--")) ?? root);
 const work = mkdtempSync(join(tmpdir(), "stellar-coverage-"));
 
 function bun(...args) {
@@ -109,6 +112,30 @@ try {
     for (const file of map.files().sort())
         report(file, map.fileCoverageFor(file).toSummary());
     report("Total", map.getCoverageSummary());
+    if (listUncovered) {
+        for (const file of map.files().sort()) {
+            const { s, statementMap, f, fnMap, b, branchMap } =
+                map.fileCoverageFor(file).data;
+            for (const [id, hits] of Object.entries(s))
+                if (!hits)
+                    console.log(
+                        `${file}:${statementMap[id].start.line} statement`
+                    );
+            for (const [id, hits] of Object.entries(f))
+                if (!hits)
+                    console.log(
+                        `${file}:${fnMap[id].loc.start.line} function ${fnMap[id].name}`
+                    );
+            for (const [id, arms] of Object.entries(b)) {
+                const { type, locations, loc } = branchMap[id];
+                arms.forEach((hits, arm) => {
+                    if (hits) return;
+                    const line = (locations[arm] ?? loc).start.line;
+                    console.log(`${file}:${line} ${type} arm ${arm}`);
+                });
+            }
+        }
+    }
 } finally {
     rmSync(work, { recursive: true, force: true });
 }
