@@ -49,8 +49,33 @@ jobs:
             - name: Subpath bundle-size check
               run: node scripts/check-size.mjs
 
+            - name: Consumer bundle check (packed tarball)
+              run: bun run check:bundles
+
             - name: Verify documentation examples
               run: bun run docs:verify-examples
+
+    package:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build
+              run: bun run build
+
+            - name: Packed tarball consumers (Node 22/24/26, Bun, TypeScript 6/7)
+              run: bun run verify:package
 
     smoke-node:
         runs-on: ubuntu-24.04
