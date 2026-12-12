@@ -8,6 +8,10 @@ import { basename, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+// `--published=<version>` verifies the npm registry tarball instead of the checkout.
+const published = process.argv
+    .find((arg) => arg.startsWith("--published="))
+    ?.slice("--published=".length);
 const modules = [
     "probe",
     "compare",
@@ -39,7 +43,7 @@ export async function withConsumer(verify, tools = []) {
                 "npm",
                 [
                     "pack",
-                    root,
+                    published ? `stellar-time@${published}` : root,
                     "--json",
                     "--ignore-scripts",
                     "--pack-destination",
@@ -48,6 +52,20 @@ export async function withConsumer(verify, tools = []) {
                 { cwd, encoding: "utf8" }
             )
         );
+        if (published) {
+            const registry = execFileSync(
+                "npm",
+                ["view", `stellar-time@${published}`, "dist.integrity"],
+                { cwd, encoding: "utf8" }
+            ).trim();
+            assert.equal(pack.version, published);
+            assert.equal(
+                pack.integrity,
+                registry,
+                "registry tarball integrity"
+            );
+            console.log(`Tarball integrity matches the registry: ${registry}`);
+        }
         writeFileSync(
             join(cwd, "package.json"),
             '{"private":true,"type":"module"}'
@@ -57,11 +75,29 @@ export async function withConsumer(verify, tools = []) {
             "--ignore-scripts",
             "--no-audit",
             "--no-fund",
-            "--no-save",
+            ...(published ? [] : ["--no-save"]),
             "--prefer-offline",
-            `./${pack.filename}`,
+            published ? `stellar-time@${published}` : `./${pack.filename}`,
             ...tools,
         ]);
+        if (published) {
+            // Registry signatures and the Sigstore SLSA provenance attestation.
+            const audit = JSON.parse(
+                execFileSync(
+                    "npm",
+                    ["audit", "signatures", "--json", "--include-attestations"],
+                    { cwd, encoding: "utf8" }
+                )
+            );
+            assert.deepEqual([audit.invalid, audit.missing], [[], []]);
+            const self = audit.verified.find((p) => p.name === "stellar-time");
+            assert.equal(
+                self?.attestations?.provenance?.predicateType,
+                "https://slsa.dev/provenance/v1",
+                "stellar-time provenance attestation"
+            );
+            console.log("Registry signatures and SLSA provenance verified.");
+        }
         const dir = join(cwd, "node_modules/stellar-time");
         const pkg = JSON.parse(read(join(dir, "package.json")));
         await verify({
