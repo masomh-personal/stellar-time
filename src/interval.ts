@@ -779,22 +779,48 @@ export function splitBy<I extends AnyInterval>(
     interval: I,
     step: Temporal.Duration | Temporal.DurationLike
 ): Result<I>[] {
-    assertInterval(interval, "interval");
-    const duration = splitStep(interval.kind, step);
+    return Array.from(eachInterval(interval, step));
+}
+
+function* partitions<I extends AnyInterval>(
+    interval: I,
+    duration: Temporal.Duration
+): Generator<Result<I>, void, undefined> {
     const { start, limit } = span(interval);
-    const parts: Result<I>[] = [];
     let cursor = start;
     while (cursor < limit) {
         const next =
             cursor === limit - 1n
                 ? limit
                 : nextLimit(interval, cursor, limit, duration);
-        parts.push(
-            materialize<I>({ source: interval, start: cursor, limit: next })
-        );
+        yield materialize<I>({ source: interval, start: cursor, limit: next });
         cursor = next;
     }
-    return parts;
+}
+
+/**
+ * Lazily yields the same parts as {@link splitBy}, computing each cut on demand.
+ * Arguments are validated eagerly. O(1) space and O(1) amortized time per part.
+ * @param interval - Interval to partition.
+ * @param step - Positive duration with the same unit rules as `splitBy`.
+ * @returns A generator of ordered, contiguous nonempty parts.
+ * @throws {TypeError} For malformed intervals or duration objects.
+ * @throws {RangeError} For invalid bounds, order, calendar, zone, unsafe duration
+ * fields, incompatible units or nonpositive steps; nonadvancing steps throw on iteration.
+ * @example
+ * ```ts
+ * import { eachInterval, instantInterval } from "stellar-time/interval";
+ * const t = Temporal.Instant.from("2026-06-15T09:00Z");
+ * const [first] = eachInterval(instantInterval(t, t.add({ hours: 1e6 })), { hours: 1 });
+ * String(first?.end); // "2026-06-15T10:00:00Z"
+ * ```
+ */
+export function eachInterval<I extends AnyInterval>(
+    interval: I,
+    step: Temporal.Duration | Temporal.DurationLike
+): Generator<Result<I>, void, undefined> {
+    assertInterval(interval, "interval");
+    return partitions<I>(interval, splitStep(interval.kind, step));
 }
 
 function dayNumber(ns: bigint): bigint {

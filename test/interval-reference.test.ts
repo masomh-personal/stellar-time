@@ -6,6 +6,7 @@ import {
     dateRange,
     eachDay,
     eachHour,
+    eachInterval,
     gaps,
     instantInterval,
     intersectAll,
@@ -203,6 +204,17 @@ for (const edge of ["min", "ordinary", "max"] as const) {
                         a,
                         kind === "date" ? { days: 3 } : { nanoseconds: 3 }
                     );
+                    expect(
+                        [
+                            ...eachInterval(
+                                a,
+                                kind === "date"
+                                    ? { days: 3 }
+                                    : { nanoseconds: 3 }
+                            ),
+                        ],
+                        context
+                    ).toEqual(parts);
                     expect(parts.map(members), context).toEqual(
                         A.filter((_, j) => j % 3 === 0).map((_, j) =>
                             A.slice(j * 3, j * 3 + 3)
@@ -300,4 +312,44 @@ test("validate split units and duration bags before empty or singleton shortcuts
     expect(() =>
         splitBy(instantInterval(t, t), { nanoseconds: 2 ** 53 })
     ).toThrow(RangeError);
+});
+
+test("eachInterval partitions lazily and validates before iteration", () => {
+    const t = Temporal.Instant.from("2026-06-15T09:00Z");
+    const huge = instantInterval(t, t.add({ hours: 1_000_000 }), "[]");
+    const parts = eachInterval(huge, { nanoseconds: 1 });
+    expect(String(parts.next().value?.end)).toBe(
+        "2026-06-15T09:00:00.000000001Z"
+    );
+    expect(parts.return(undefined).done).toBe(true);
+
+    const z = (s: string) => Temporal.ZonedDateTime.from(s);
+    const fallBack = zonedInterval(
+        z("2026-11-01T00:00-04:00[America/New_York]"),
+        z("2026-11-02T00:00-05:00[America/New_York]")
+    );
+    expect([...eachInterval(fallBack, { days: 1 })]).toEqual([fallBack]);
+    expect(
+        [...eachInterval(fallBack, { hours: 12 })].map((p) =>
+            p.start.until(p.end).total("hours")
+        )
+    ).toEqual([12, 12, 1]);
+
+    const d = Temporal.PlainDate.from("2026-01-01");
+    expect(
+        [...eachInterval(dateRange(d, d.add({ days: 73 })), { months: 1 })].map(
+            (p) => `${p.start}/${p.end}${p.bounds}`
+        )
+    ).toEqual([
+        "2026-01-01/2026-01-31[]",
+        "2026-02-01/2026-02-28[]",
+        "2026-03-01/2026-03-15[]",
+    ]);
+
+    expect(() => eachInterval(dateRange(d, d), { hours: 1 })).toThrow(
+        RangeError
+    );
+    expect(() => eachInterval(huge, { nanoseconds: 0 })).toThrow(RangeError);
+    expect(() => eachInterval(huge, null as never)).toThrow(TypeError);
+    expect(() => eachInterval({} as never, { hours: 1 })).toThrow(TypeError);
 });

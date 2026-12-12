@@ -150,6 +150,10 @@ assert.strictEqual(
 const slot = interval.instantInterval(inst, later);
 assert.strictEqual(interval.splitBy(slot, { hours: 1 }).length, 3);
 assert.strictEqual([...interval.eachHour(slot)].length, 3);
+assert.strictEqual(
+    String(interval.eachInterval(slot, { hours: 1 }).next().value?.end),
+    String(inst.add({ hours: 1 }))
+);
 
 const bizCal = business.createBusinessCalendar({
     holidays: [

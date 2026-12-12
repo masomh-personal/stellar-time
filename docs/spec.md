@@ -17,7 +17,7 @@ These decisions supersede conflicting v1 descriptions below during the migration
 
 ### v2 additions
 
-- `eachInterval(interval, step)` lazily yields the same base-family partitions as `splitBy`, with eager argument validation. No arbitrary subtype preservation.
+- `eachInterval(interval, step)` lazily yields the same base-family partitions as `splitBy` (which collects it), with eager argument validation; a non-advancing step throws during iteration. No arbitrary subtype preservation.
 - `eachWorkingInterval(start, end, calendar?)` yields contiguous half-open `ZonedInterval` spans clipped to `[start,end)` in the configured zone (ISO dates). Like `businessHoursBetween`, both bounds accept `Instant | ZonedDateTime`. `subtractBusinessHours(start, duration, calendar?)` mirrors addition backwards. `nextWorkingTime(start, calendar?)` and `previousWorkingTime(start, calendar?)` return the nearest working instant at or after/before the input (inclusive, nanosecond precision). Arithmetic and navigation throw on range exhaustion or four years without work.
 - `parseRfc3339Instant(input: string): Temporal.Instant` accepts a four-digit ISO date, uppercase T, required hh:mm:ss, optional 1–9 decimal digits and uppercase Z or numeric ±hh:mm (reject unknown -00:00 and leap seconds). `parseRfc9557ZonedDateTime(input: string): Temporal.ZonedDateTime` requires that profile plus a single bracketed named zone, matching offset including Z, no other annotations. `parseIsoDate(input: string): Temporal.PlainDate` accepts exactly YYYY-MM-DD. These are strict application profiles.
 - Tokens `SSSSSS` and `SSSSSSSSS` extend `SSS`: fixed 6/9 digits of fractional seconds, longest match, truncate without rounding, zero-fill omitted lower precision.
@@ -154,7 +154,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
 - `InstantInterval` and `ZonedInterval` operations operate on the unified discrete nanosecond lattice (`[startNs, exclEndNs)`), guaranteeing full algebraic consistency across `"[)"` and `"[]"` mixes. All binary, collection, and point operations on `ZonedInterval` enforce matching `timeZoneId` (throwing `RangeError` on mismatch).
 - Predicates & set operations: `isEmptyInterval`, `intervalDuration`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (O(n log n) with linear cursor sweep and optional enclosing `bounds`), `subtractAll` (O((n + m) log(n + m)) two-pointer sweep), `intersectAll` (O((n + m) log(n + m)) two-pointer sweep), `clampInterval`, `splitBy`.
-- Lazy iterators (with eager input validation and `Generator<T, void, undefined>` return types): `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
+- Lazy iterators (with eager input validation and `Generator<T, void, undefined>` return types): `eachInterval(interval, step)`, `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
 
 ### 3.10 `stellar-time/business`
 

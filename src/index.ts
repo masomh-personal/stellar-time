@@ -110,6 +110,7 @@ export {
     dateRange,
     eachDay,
     eachHour,
+    eachInterval,
     gaps,
     instantInterval,
     intersectAll,
