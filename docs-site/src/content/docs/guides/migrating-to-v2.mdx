@@ -186,14 +186,12 @@ Options use their default only when omitted or `undefined`. An explicit `null` f
 
 ## New APIs
 
-| Module     | Addition                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `interval` | `eachInterval(interval, step)`: lazy `splitBy`                                                                                                    |
-| `business` | `subtractBusinessHours`, `nextWorkingTime`, `previousWorkingTime`, `eachWorkingInterval`                                                          |
-| `parse`    | `parseRfc3339Instant`, `parseRfc9557ZonedDateTime` and `parseIsoDate` (strict interchange profiles), `parseIsoWeekDate`, `SSSSSS` and `SSSSSSSSS` |
-| `format`   | `formatIsoWeekDate`, `SSSSSS` and `SSSSSSSSS` (micro- and nanosecond fractions)                                                                   |
-| `calendar` | `localeWeekSettings(locale)`: CLDR first day of week and weekend                                                                                  |
-| `relative` | `formatCalendarRelative(target, { now, unit })` and `CalendarRelativeOptions`                                                                     |
+- **`interval`:** `eachInterval(interval, step)`, a lazy `splitBy`.
+- **`business`:** `subtractBusinessHours`, `nextWorkingTime`, `previousWorkingTime` and `eachWorkingInterval`.
+- **`parse`:** strict interchange profiles `parseRfc3339Instant`, `parseRfc9557ZonedDateTime` and `parseIsoDate`; `parseIsoWeekDate`; `SSSSSS` and `SSSSSSSSS` tokens.
+- **`format`:** `formatIsoWeekDate`; `SSSSSS` and `SSSSSSSSS` (micro- and nanosecond fractions).
+- **`calendar`:** `localeWeekSettings(locale)`, the CLDR first day of week and weekend.
+- **`relative`:** `formatCalendarRelative(target, { now, unit })` and `CalendarRelativeOptions`.
 
 All are also exported from the root entry.
 
