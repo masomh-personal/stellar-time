@@ -25,5 +25,6 @@ All public functions validate untrusted inputs at the boundary. Options use thei
 - **Bounded `Intl` caches:** `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, and `Intl.DurationFormat` instances are stored in bounded 64-entry caches so servers handling arbitrary locales never leak memory.
 - **Frozen value objects:** Intervals (`DateRange`, `InstantInterval`, `ZonedInterval`), `BusinessCalendar`, `RecurrenceRule` and `CronExpression` objects are frozen with `Object.freeze()`, snapshot their configuration when created, and are never mutated by operations.
 - **Non-mutating helpers:** Sorting (`sortAsc`, `sortDesc`) and interval set math (`merge`, `gaps`, `subtract`) always return new arrays.
+- **Caller-owned policy boundaries:** Holiday calendars/observance rules, interval inclusivity (`[)` vs. `[]`), DST disambiguation, and shift topology stay explicit. In particular, `BusinessCalendar`'s `workingHours` intentionally models a single same-day window (`start < end`); overnight or split shifts are composed by the caller.
 
 The full contract, including DST, calendar and recurrence invariants, is in the [specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md).

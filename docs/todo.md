@@ -11,7 +11,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] v2 release (needs approval): push `feat/v2.0.0`, open PR, confirm first GitHub runs of `ci.yml` (new jobs) pass, merge, tag `v2.0.0` (npm publish via OIDC), deploy docs, then run `post-release.yml` and `extended.yml` once (added 2026-12-12)
 - [ ] [P2] Local Bun is the Linuxbrew 1.4.5 build (ICU 79.1); CI uses the official 1.4.5 binary (ICU 78.3), which returned empty `iso8601` month names that local tests missed. Install the official binary locally (or add a check against it) so local `check` matches CI (added 2026-12-12)
 - [ ] [P2] API pages render one "Throws" heading per `@throws` tag (93 pages, duplicate TOC entries) and drop the `{TypeError}`/`{RangeError}` class; pre-existing since v1. Merge into one section listing the error class per item (added 2026-12-12)
 - [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
@@ -28,6 +27,9 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] Positioning overhaul & real-browser/SSR verification harness: concrete native-vs-Stellar holiday+DST SLA comparison in README, "Use Temporal Directly When...", caller-owned policy boundaries, `choosing-a-module.mdx` fix, isolated `browser-verify/` Playwright harness (Chromium/Firefox/WebKit + Node SSR parity + code-split bundle measurements), `docs/browser-verification.md`, and `extended.yml` + `post-release.yml` browser jobs (done 2026-12-12)
+- [x] [P1] v2.0.0 release: merged `feat/v2.0.0`, tagged `v2.0.0`, published to npm, and deployed docs (done 2026-12-12)
 
 - [x] [P1] v2 release prep (plan §20): version 2.0.0, CHANGELOG `[2.0.0] - 2026-12-12`, roadmap v2 shipped, spec wording, full local verification (done 2026-12-12)
 

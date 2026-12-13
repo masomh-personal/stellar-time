@@ -1,0 +1,12 @@
+{
+    "name": "stellar-time-browser-verify",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "verify": "bun verify.mjs"
+    },
+    "devDependencies": {
+        "playwright": "^1.66.0",
+        "temporal-polyfill": "^1.0.9"
+    }
+}

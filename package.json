@@ -1,6 +1,6 @@
 {
     "name": "stellar-time",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal",
     "keywords": [
         "business-days",
@@ -108,6 +108,7 @@
         "check:size": "node scripts/check-size.mjs",
         "check:bundles": "bun scripts/verify-bundles.mjs",
         "verify:package": "node scripts/verify-package.mjs",
+        "verify:browser": "bun run --cwd browser-verify verify",
         "bench": "node scripts/bench.mjs",
         "docs": "bun run --cwd docs-site preview",
         "docs:dev": "bun run --cwd docs-site dev",

@@ -22,11 +22,132 @@
 
 ## Why `stellar-time`?
 
+TC39 Stage 4 `Temporal` solves calendar arithmetic, immutable date/time types, and IANA time zones — you no longer need a wrapper library for everyday date math. `stellar-time` fills the layer above `Temporal`: DST-safe scheduling, business calendars & SLAs, interval set math, strict token formatting/parsing, RFC 5545 `RRULE`, and cron schedules.
+
+### A Concrete Problem: Business-Hours SLA Across a Holiday & DST
+
+Suppose a support ticket opens Thursday `2026-03-05` at `15:00` in `America/New_York` with a **4-hour SLA**, `09:00–17:00` Mon–Fri working hours, and a company holiday on Friday `2026-03-06` (observed for Saturday `2026-03-07`). Sunday `2026-03-08` is the 23-hour US spring-forward day where `02:30` does not exist.
+
+**With `stellar-time`:**
+
+```ts
+import {
+    addBusinessHours,
+    businessHoursBetween,
+    createBusinessCalendar,
+} from "stellar-time/business";
+import { classifyWallTime } from "stellar-time/timezone";
+
+const cal = createBusinessCalendar({
+    workingHours: {
+        start: Temporal.PlainTime.from("09:00"),
+        end: Temporal.PlainTime.from("17:00"),
+        timeZone: "America/New_York",
+    },
+    holidays: [
+        { kind: "fixed", month: 3, day: 7, observance: "nearestWeekday" },
+    ],
+});
+const opened = Temporal.ZonedDateTime.from(
+    "2026-03-05T15:00[America/New_York]"
+);
+
+const due = addBusinessHours(opened, { hours: 4 }, cal); // 2026-03-09T11:00:00-04:00[America/New_York]
+businessHoursBetween(opened, due, cal).total("hours"); // 4
+classifyWallTime(
+    Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+    "America/New_York"
+).status; // "skipped"
+```
+
+**Shortest correct native `Temporal` equivalent:**
+
+```ts
+const zone = "America/New_York";
+const workStart = Temporal.PlainTime.from("09:00");
+const workEnd = Temporal.PlainTime.from("17:00");
+// Caller computes observance shifts (Sat 2026-03-07 -> Fri 2026-03-06)
+const holidays = new Set(["2026-03-06"]);
+
+function addSlaHours(start: Temporal.ZonedDateTime, hours: number) {
+    let remainingNs = BigInt(hours) * 3_600_000_000_000n;
+    let day = start.toPlainDate();
+    while (remainingNs > 0n) {
+        const isWorkingDay =
+            day.dayOfWeek <= 5 && !holidays.has(day.toString());
+        if (isWorkingDay) {
+            const winStart = day.toZonedDateTime({
+                timeZone: zone,
+                plainTime: workStart,
+            });
+            const winEnd = day.toZonedDateTime({
+                timeZone: zone,
+                plainTime: workEnd,
+            });
+            const fromNs =
+                start.epochNanoseconds > winStart.epochNanoseconds
+                    ? start.epochNanoseconds
+                    : winStart.epochNanoseconds;
+            if (fromNs < winEnd.epochNanoseconds) {
+                const availNs = winEnd.epochNanoseconds - fromNs;
+                if (remainingNs <= availNs) {
+                    return new Temporal.ZonedDateTime(
+                        fromNs + remainingNs,
+                        zone
+                    );
+                }
+                remainingNs -= availNs;
+            }
+        }
+        day = day.add({ days: 1 });
+    }
+    return start;
+}
+
+const opened = Temporal.ZonedDateTime.from(
+    "2026-03-05T15:00[America/New_York]"
+);
+const due = addSlaHours(opened, 4); // 2026-03-09T11:00:00-04:00[America/New_York]
+
+// Wall-time classification requires probing both disambiguations
+const wall = Temporal.PlainDateTime.from("2026-03-08T02:30:00");
+const earlier = wall.toZonedDateTime(zone, { disambiguation: "earlier" });
+const later = wall.toZonedDateTime(zone, { disambiguation: "later" });
+const wallStatus =
+    Temporal.PlainDateTime.compare(earlier.toPlainDateTime(), wall) !== 0
+        ? "skipped"
+        : earlier.epochNanoseconds !== later.epochNanoseconds
+          ? "ambiguous"
+          : "unique";
+if (wallStatus !== "skipped") throw new Error("Expected skipped wall time");
+```
+
+Even that native snippet omits fall-back fold accounting, `businessHoursBetween`, backwards deadlines (`subtractBusinessHours`), and lazy working-span iteration.
+
+### Caller-Owned Policy Decisions
+
+`stellar-time` keeps domain policy explicit rather than baking in hidden defaults:
+
+- **Holiday calendars & observance rules:** You supply the rules (`fixed`, `nthWeekday`, `date`, `custom`, plus observance shifts); `stellar-time` does not ship a jurisdiction holiday database.
+- **Single same-day working window:** `workingHours` intentionally requires `start < end` on the same civil date. Overnight or split shifts are modeled at the application layer.
+- **Endpoint inclusivity:** Intervals make `[start, end)` vs. `[start, end]` explicit via `bounds`.
+- **Wall-time disambiguation:** DST gaps and folds accept explicit `"compatible" | "earlier" | "later" | "reject"` policy where applicable.
+
+### Core Guarantees
+
 - **Zero wrapper classes** — Operates directly on native `Temporal.*` values (`PlainDate`, `ZonedDateTime`, `Instant`, `Duration`). No lock-in, no `.toTemporal()` ceremony.
-- **Zero runtime dependencies & 100% synchronous** — `"dependencies": {}`, `"peerDependencies": {}`, zero top-level `await`, and zero bundled polyfill weight.
+- **Zero runtime dependencies & 100% synchronous** — `"dependencies": {}`, `"peerDependencies": {}`, zero top-level `await`, and zero bundled polyfill weight. (Runtimes without native Stage 4 `Temporal` still load `temporal-polyfill/global` at the application entry.)
 - **12 tree-shakeable subpath exports** — `"sideEffects": false` with gzip budgets enforced in CI. Import only what you use (`stellar-time/format`, `stellar-time/cron`, etc.).
-- **Built for real production & enterprise edge cases** — DST-safe 23h/25h days, wall-time ambiguity classification, interval free-busy set math, business-hour SLAs, fiscal calendars, RFC 5545 `RRULE`, and DST-safe cron schedules.
 - **Strict boundary validation** — Rejects invalid inputs, `NaN` dates, invalid IANA zones, and impossible dates like `2026-02-30` with actionable `TypeError` (wrong type) / `RangeError` (invalid value) messages. `assertTemporalSupport()` throws an `Error` when `Temporal` is missing.
+
+### Use `Temporal` Directly When...
+
+You do not need `stellar-time` for straightforward native operations:
+
+- **Basic date/time arithmetic** — `.add()`, `.subtract()`, `.until()`, `.since()`, `.with()`, and `.round()`.
+- **Standard ISO 8601 / RFC 9557 parsing** — when native `Temporal.PlainDate.from()`, `Temporal.Instant.from()`, or `Temporal.ZonedDateTime.from()` already matches your input contract.
+- **Direct zone conversion** — `instant.toZonedDateTimeISO(zone)` when the zone is already trusted and default disambiguation is fine.
+- **One-off locale formatting** — `date.toLocaleString("en-US", { dateStyle: "medium" })` when you do not need pattern tokens or a bounded `Intl` cache.
 
 ---
 

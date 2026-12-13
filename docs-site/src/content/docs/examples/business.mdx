@@ -33,6 +33,7 @@ Working span: 09:00:00–11:00:00 on 2026-07-06
 - **Composable holiday rules:** Mix exact `date`, `fixed`, `nthWeekday` (including `-1` for last weekday of a month), and `custom` resolvers in one frozen calendar.
 - **DST-safe SLA math (`addBusinessHours` / `businessHoursBetween`):** In this example, a ticket opened Thursday 15:00 uses 2 hours before 17:00, skips observed Friday July 3 and the weekend, and finishes the remaining 2 hours on Monday July 6 at 11:00 EDT.
 - **Working-time model:** Working time is the set of actual instants whose local date is a business day and whose wall time falls inside the working hours. A fall-back fold counts both passes; skipped local time and skipped dates count nothing.
+- **Single same-day working window:** `workingHours` intentionally enforces `start < end` on the same civil date (for example `09:00` to `17:00`). Overnight shifts or multi-shift split schedules are caller-owned policies and should be composed at the application layer.
 - **Navigation (`nextWorkingTime` / `previousWorkingTime`):** Find when the SLA clock starts or last ran. Both are inclusive of the input instant.
 - **Backwards deadlines (`subtractBusinessHours`):** Work back from a due time to the latest moment work can begin.
 - **Spans (`eachWorkingInterval`):** Lazily yields the contiguous half-open working intervals between two instants, clipped to the query, for timelines and utilization reports.
