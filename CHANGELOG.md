@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Isolated Playwright browser & Node SSR verification harness (`browser-verify/`, `bun run verify:browser`) verifying packed and published tarballs across Chromium, Firefox, and Playwright WebKit on native `Temporal`, forced polyfill, missing `Temporal`, and Node SSR parity paths, wired into `extended.yml` and `post-release.yml` with recorded evidence in [docs/browser-verification.md](docs/browser-verification.md).
+
+### Changed
+
+- Sharpened `README.md` and docs-site positioning with a runnable native-`Temporal` vs. `stellar-time` holiday + DST SLA comparison, caller-owned policy boundaries (including single same-day `workingHours`), a "Use `Temporal` Directly When..." guide, and a fix for a misplaced `business` entry in `choosing-a-module.mdx`.
+
 ## [2.0.0] - 2026-12-12
 
 See the [v1 → v2 migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/) for examples and upgrade steps.

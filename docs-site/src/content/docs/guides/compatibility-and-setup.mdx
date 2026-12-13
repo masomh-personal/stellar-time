@@ -44,9 +44,16 @@ Shipping dynamic polyfill fallback inside a library causes four serious problems
 | **React Native (Hermes)**         | Unsupported                         | **Needs polyfill**           | Import `temporal-polyfill/global` at app entry |
 
 <Aside type="tip" title="Which Polyfill Should I Use?">
-    The Node compatibility checks use `temporal-polyfill` (`v1.x`). Its `global`
-    entry point installs the API that `stellar-time` expects.
+    The Node and real-browser compatibility checks use `temporal-polyfill`
+    (`v1.x`). Its `global` entry point installs the API that `stellar-time`
+    expects.
 </Aside>
+
+### Verified Browser & SSR Evidence
+
+`stellar-time` includes an isolated Playwright verification harness (`bun run verify:browser`) that packs the npm tarball, builds a code-split conditional-fallback bundle, and runs Chromium, Firefox, and Playwright WebKit across native `Temporal` (asserting 0 lazy polyfill fetches), forced polyfill, missing `Temporal`, and Node SSR parity paths. See the recorded baseline and bundle measurements in [docs/browser-verification.md](https://github.com/masomh-personal/stellar-time/blob/main/docs/browser-verification.md).
+
+**Playwright WebKit vs. shipping Safari:** Playwright's Linux WebKit build enables upcoming JavaScriptCore features (including native `Temporal`) before they reach stable Safari on macOS and iOS. Passing in Playwright WebKit does not replace testing on shipping macOS Safari or iOS Safari/WKWebView; keep `temporal-polyfill/global` configured for Safari `<= 27.2` until Safari `27.3` ships GA and is verified directly.
 
 ---
 

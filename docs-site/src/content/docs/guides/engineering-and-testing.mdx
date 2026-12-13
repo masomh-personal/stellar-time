@@ -26,7 +26,9 @@ This single command executes 10 gates in sequence:
 
 CI additionally runs `node scripts/verify-package.mjs`, which installs the packed tarball into isolated consumers on Node 22/24 (polyfill), Node 26 (native, forced polyfill, missing `Temporal`), Bun, and strict TypeScript 6/7 with `NodeNext` and `Bundler` resolution. CI also requires at least 99% statement, branch, function and line coverage (`bun scripts/coverage.mjs --min=99`), compares working-time results against an independent reference on native and polyfilled `Temporal` (`bun run verify:business`), and type-checks, builds and link-checks this site.
 
-A weekly workflow runs the benchmarks on Node and Bun (each case asserts its result) and requires Lighthouse accessibility, best-practices and SEO scores of 100 on representative pages. After each release, a workflow verifies the published npm tarball's integrity, registry signatures and SLSA provenance, reruns the consumer checks against it, and checks the deployed documentation.
+A weekly workflow runs the benchmarks on Node and Bun (each case asserts its result), executes the isolated Playwright browser and Node SSR verification harness (`bun run verify:browser`) across Chromium, Firefox, and Playwright WebKit, and requires Lighthouse accessibility, best-practices and SEO scores of 100 on representative pages. After each release, a workflow verifies the published npm tarball's integrity, registry signatures and SLSA provenance, reruns the Node/TypeScript and Playwright browser consumer checks against it, and checks the deployed documentation.
+
+See [docs/browser-verification.md](https://github.com/masomh-personal/stellar-time/blob/main/docs/browser-verification.md) for the recorded browser matrix, code-split bundle measurements, and the distinction between Playwright WebKit and shipping Safari (macOS/iOS).
 
 For full Node (V8) and Bun (JSC) microbenchmark baselines, see the [Benchmarks](/guides/benchmarks/) guide (`bun run bench`).
 
