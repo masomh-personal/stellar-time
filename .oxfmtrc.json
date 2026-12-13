@@ -17,6 +17,8 @@
         "docs-site/.astro",
         "docs-site/dist",
         "docs-site/node_modules",
-        "docs-site/src/content/docs/api"
+        "docs-site/src/content/docs/api",
+        "browser-verify/node_modules",
+        "browser-verify/dist"
     ]
 }
