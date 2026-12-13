@@ -125,19 +125,19 @@ Use this quick decision guide to map common date/time problems directly to the r
                     label: "API",
                     href: "/api/functions/createbusinesscalendar/",
                 },
+            ],
+        },
+        {
+            need: "Find when an SLA clock starts, work back from a deadline, or list working spans",
+            detail: "nextWorkingTime, previousWorkingTime, subtractBusinessHours and lazy eachWorkingInterval.",
+            targets: [
                 {
-                    need: "Find when an SLA clock starts, work back from a deadline, or list working spans",
-                    detail: "nextWorkingTime, previousWorkingTime, subtractBusinessHours and lazy eachWorkingInterval.",
-                    targets: [
-                        {
-                            label: "business Example",
-                            href: "/examples/business/",
-                        },
-                        {
-                            label: "API",
-                            href: "/api/functions/nextworkingtime/",
-                        },
-                    ],
+                    label: "business Example",
+                    href: "/examples/business/",
+                },
+                {
+                    label: "API",
+                    href: "/api/functions/nextworkingtime/",
                 },
             ],
         },
@@ -159,3 +159,14 @@ Use this quick decision guide to map common date/time problems directly to the r
         },
     ]}
 />
+
+## Use `Temporal` Directly When...
+
+You do not need `stellar-time` when native Stage 4 `Temporal` already covers the task cleanly:
+
+- **Basic date and time arithmetic:** `.add()`, `.subtract()`, `.until()`, `.since()`, `.with()`, and `.round()`.
+- **Standard ISO 8601 / RFC 9557 parsing:** `Temporal.PlainDate.from()`, `Temporal.Instant.from()`, and `Temporal.ZonedDateTime.from()` when native parsing rules already match your input contract.
+- **Direct zone conversion:** `instant.toZonedDateTimeISO(zone)` when the zone ID is trusted and default disambiguation is sufficient.
+- **One-off locale formatting:** `value.toLocaleString(locale, options)` when you do not need pattern tokens or a bounded `Intl` cache.
+
+Note that `"dependencies": {}` means `stellar-time` ships no runtime dependencies of its own; applications targeting runtimes without native Stage 4 `Temporal` (Safari `<= 27.2`, Node 22/24 LTS, Hermes) still preload `temporal-polyfill/global` once at startup. See [Compatibility & Polyfill Setup](/guides/compatibility-and-setup/).
