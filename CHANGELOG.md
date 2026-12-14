@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-14
+
+### Added
+
+- `bun run check:ci` runs local verification with the official Bun binary pinned by `.bun-version`, including CI's ICU data.
+
+### Changed
+
+- Updated the README to highlight documented exceptions and explain how to reproduce CI checks locally.
+
+### Fixed
+
+- Generated API pages now list error classes and conditions under one Throws heading per function, including overloads.
+
+### Security
+
+- Temporarily pin `css-what` to 8.1.0 in the docs site to address three moderate advisories until SVGO and `css-select` accept the patched version.
+
 ## [2.0.1] - 2026-12-13
 
 ### Added

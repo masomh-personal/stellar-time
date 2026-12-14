@@ -11,10 +11,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P2] Local Bun is the Linuxbrew 1.4.5 build (ICU 79.1); CI uses the official 1.4.5 binary (ICU 78.3), which returned empty `iso8601` month names that local tests missed. Install the official binary locally (or add a check against it) so local `check` matches CI (added 2026-12-12)
-- [ ] [P2] API pages render one "Throws" heading per `@throws` tag (93 pages, duplicate TOC entries) and drop the `{TypeError}`/`{RangeError}` class; pre-existing since v1. Merge into one section listing the error class per item (added 2026-12-12)
-- [ ] [P2] docs-site `bun audit`: 5 moderate advisories in build-time tooling only (`css-what` via astro→svgo→css-select, `minimatch` via typedoc); no fix within upstream ranges yet. Recheck at release; consider overrides only with a docs build + typecheck (added 2026-12-12)
-- [ ] [P3] `dist/calendar.js` has 13 B gzip headroom (5,491/5,504 B; emitted TSDoc counts); expect a rebudget on the next calendar change (added 2026-12-12)
+- [ ] [P1] Release v2.0.2 and verify the updated npm README and live API documentation (added 2026-12-14)
 
 <!-- Add active items sorted by priority (P0 -> P3):
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
@@ -22,11 +19,19 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Waiting / Blocked
 
+- [ ] [P2] Recheck two moderate docs-only `minimatch` advisories when TypeDoc updates its `^10.2.5` range. Overriding to 11.0.13 breaks TypeDoc 0.28.20 (`mini.matchOne is not a function`). Remove the `css-what` override once SVGO and `css-select` accept ≥8.1.0 (added 2026-12-12)
+
 <!-- Add items waiting on external dependencies or manual actions:
 - [ ] [P1] Short title — what it is waiting on (added YYYY-MM-DD)
 -->
 
 ## Completed
+
+- [x] [P2] Group typed exceptions on 114 API pages, including `eachHour` overloads; verified 210 distinct per-page entries and no duplicate Throws headings (done 2026-12-14)
+- [x] [P2] Add `env bun run check:ci` using official Bun 1.4.5 (ICU 78.3) without replacing Linuxbrew (done 2026-12-14)
+- [x] [P2] Recheck docs advisories and pin `css-what` 8.1.0; five moderate findings reduced to two, docs build and typecheck pass (done 2026-12-14)
+- [x] [P3] Confirm `dist/calendar.js` at 5,457/5,504 B gzip; retain budget with 47 B headroom (done 2026-12-14)
+- [x] [P3] Confirm browser, bench and Lighthouse on `main` via [extended verification](https://github.com/masomh-personal/stellar-time/actions/runs/49319945416) (done 2026-12-14)
 
 - [x] [P1] Positioning overhaul & real-browser/SSR verification harness: concrete native-vs-Stellar holiday+DST SLA comparison in README, "Use Temporal Directly When...", caller-owned policy boundaries, `choosing-a-module.mdx` fix, isolated `browser-verify/` Playwright harness (Chromium/Firefox/WebKit + Node SSR parity + code-split bundle measurements), `docs/browser-verification.md`, and `extended.yml` + `post-release.yml` browser jobs (done 2026-12-12)
 - [x] [P1] v2.0.0 release: merged `feat/v2.0.0`, tagged `v2.0.0`, published to npm, and deployed docs (done 2026-12-12)
