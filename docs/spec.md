@@ -41,7 +41,9 @@ All public functions validate untrusted inputs at the boundary:
 
 - **`TypeError`**: Thrown when an argument has the wrong runtime type (e.g., `null`, `undefined`, primitive where a `Temporal.*` object or `Date` is expected, non-string pattern or time zone ID, non-number epoch timestamp, or mismatched Temporal types in comparison functions).
 - **`RangeError`**: Thrown when a value has the right type but is out of domain or invalid (e.g., `NaN` / `Infinity` timestamps, `new Date(NaN)`, invalid IANA time zone ID, invalid calendar date such as `2026-02-30`, `min` > `max` in `clamp`, `start` > `end` in `eachDayOfInterval`, empty array in `min`/`max`, invalid `weekStartsOn` outside `1..7`, invalid `inclusivity`, formatting an `Instant` with local wall-clock tokens without supplying `timeZone`, or input not matching a strict parse pattern).
-- **`Error`**: Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, with an actionable message recommending a runtime upgrade or `temporal-polyfill/global`.
+- **`Error`**: Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable or by `localeWeekSettings()` when week information is unavailable.
+
+Document each exception with a typed `@throws` tag. The API reference groups the error classes and conditions into one Throws section per function, including overloads.
 
 ---
 

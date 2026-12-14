@@ -102,6 +102,8 @@ export default defineConfig({
                         collapsed: false,
                     },
                     typeDoc: {
+                        plugin: ["./scripts/typedoc-throws.mjs"],
+                        preservedTypeAnnotationTags: ["@throws"],
                         entryFileName: "index.md",
                         name: "API Reference",
                         excludeInternal: true,
