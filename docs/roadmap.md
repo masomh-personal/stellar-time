@@ -50,4 +50,4 @@ One coordinated major release, built in [implementation phases](v2-implementatio
 ## Documentation Site (Shipped)
 
 - Isolated `docs-site/` built with **Astro Starlight** and **TypeDoc**, using its own `docs-site/package.json` and `docs-site/bun.lock` so documentation tooling never leaks into the published package or constrains root TypeScript 7.
-- Automated docs example verification script (`docs:verify-examples`) integrated into CI.
+- Automated docs example verification (`docs:verify-examples`) integrated into CI. Run `bun run check:ci` locally with the official pinned Bun and its bundled ICU data.
