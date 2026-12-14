@@ -346,12 +346,16 @@ v2 keeps every v1 export and import path. It corrects results around DST transit
 ## Documentation
 
 - **[Full Documentation & Guides](https://stellar-time.hamadeh.dev)** — Getting started, compatibility setup, module picker, cookbook, and benchmarks.
-- **[API Reference](https://stellar-time.hamadeh.dev/api/)** — Complete TypeDoc reference for all 12 modules.
+- **[API Reference](https://stellar-time.hamadeh.dev/api/)** — All 12 modules, including error classes and the conditions that cause each exception.
 - **[Specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md)** — Formal design contract, error semantics, and DST/calendar invariants.
 - **[Changelog](https://github.com/masomh-personal/stellar-time/blob/main/CHANGELOG.md)** — Release history.
 - **[Migrating from v1](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/)** — Breaking changes, replacements and new APIs in v2.
 
 ---
+
+## Local verification
+
+Run `env bun run check` with your installed Bun. To match GitHub Actions, run `env bun run check:ci`. It uses `bunx` to fetch and cache the official Bun version pinned in `.bun-version` without changing your global installation. Distribution builds can use different ICU data even at the same Bun version, affecting localized date formatting.
 
 ## License
 

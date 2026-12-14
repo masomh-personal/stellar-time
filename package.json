@@ -115,6 +115,7 @@
         "docs:build": "bun run --cwd docs-site build && bun run --cwd docs-site verify:links",
         "docs:preview": "bun run --cwd docs-site preview",
         "docs:verify-examples": "node scripts/verify-docs-examples.mjs",
+        "check:ci": "bunx --package bun@$(cat .bun-version) bun run check",
         "check": "bun run format:check && bun run lint && bun run typecheck && bun run build && bun run test && bun run smoke:node && bun run smoke:node:polyfill && bun run check:size && bun run check:bundles && bun run docs:verify-examples"
     },
     "dependencies": {},
