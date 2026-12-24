@@ -2,9 +2,26 @@ import type { DayOfWeek } from "./calendar.js";
 import { zonedInterval, type ZonedInterval } from "./interval.js";
 import { getOrCreateCached } from "./internal/cache.js";
 import {
+    completeYear,
+    isRepresentableDay,
+    nthWeekdayOfMonth,
+    timeNanoseconds,
+} from "./internal/dates.js";
+import {
+    DAY_NS,
+    MAX_DAYS_IN_MONTH,
+    MAX_NS,
+    MAX_YEAR,
+    MIN_YEAR,
+    VALID_NTH,
+} from "./internal/limits.js";
+import {
     assertDayOfWeek,
     assertInstantOrZoned,
+    assertIntegerInRange,
+    assertNotAfter,
     assertNumber,
+    assertOnOrBefore,
     assertOptionsObject,
     assertPlainDate,
     assertString,
@@ -13,7 +30,6 @@ import {
     isPlainDate,
     isPlainTime,
 } from "./internal/validation.js";
-import { nthWeekdayOfMonth } from "./internal/dates.js";
 
 export type { DayOfWeek };
 
@@ -110,19 +126,14 @@ const VALID_OBSERVANCES = new Set<string>([
     "precedingFriday",
 ]);
 
-const VALID_NTH = new Set<number>([1, 2, 3, 4, 5, -1]);
-
-const MAX_DAYS_IN_MONTH = [
-    0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
-] as const;
-
 const MAX_CONSECUTIVE_NON_BUSINESS_DAYS = 1461;
-const MIN_YEAR = -271821;
-const MAX_YEAR = 275760;
+// Below this, walking day by day costs less than counting a year.
+const MIN_JUMP_DAYS = 30;
 
 interface InternalCalendarState {
     readonly weekendSet: ReadonlySet<DayOfWeek>;
-    readonly holidayYearCache: Map<string, ReadonlySet<string>>;
+    // Observed dates per year, as `month * 100 + day` keys.
+    readonly holidayYearCache: Map<string, ReadonlySet<number>>;
 }
 
 const calendarStates = new WeakMap<BusinessCalendar, InternalCalendarState>();
@@ -141,13 +152,20 @@ function createFrozenReadonlySet<T>(source: Set<T>): ReadonlySet<T> {
         has(value: T): boolean {
             return source.has(value);
         },
-        union: source.union.bind(source),
-        intersection: source.intersection.bind(source),
-        difference: source.difference.bind(source),
-        symmetricDifference: source.symmetricDifference.bind(source),
-        isSubsetOf: source.isSubsetOf.bind(source),
-        isSupersetOf: source.isSupersetOf.bind(source),
-        isDisjointFrom: source.isDisjointFrom.bind(source),
+        union: <U>(other: ReadonlySetLike<U>): Set<T | U> =>
+            source.union(other),
+        intersection: <U>(other: ReadonlySetLike<U>): Set<T & U> =>
+            source.intersection(other),
+        difference: <U>(other: ReadonlySetLike<U>): Set<T> =>
+            source.difference(other),
+        symmetricDifference: <U>(other: ReadonlySetLike<U>): Set<T | U> =>
+            source.symmetricDifference(other),
+        isSubsetOf: (other: ReadonlySetLike<unknown>): boolean =>
+            source.isSubsetOf(other),
+        isSupersetOf: (other: ReadonlySetLike<unknown>): boolean =>
+            source.isSupersetOf(other),
+        isDisjointFrom: (other: ReadonlySetLike<unknown>): boolean =>
+            source.isDisjointFrom(other),
         forEach(
             callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void,
             thisArg?: unknown
@@ -177,22 +195,6 @@ function getDefaultCalendar(): BusinessCalendar {
         defaultCalendarInstance = createBusinessCalendar();
     }
     return defaultCalendarInstance;
-}
-
-function assertIntegerInRange(
-    value: unknown,
-    min: number,
-    max: number,
-    name: string
-): asserts value is number {
-    if (typeof value !== "number") {
-        throw new TypeError(`Expected ${name} to be a number.`);
-    }
-    if (!Number.isInteger(value) || value < min || value > max) {
-        throw new RangeError(
-            `Expected ${name} to be an integer between ${min} and ${max}, received ${String(value)}.`
-        );
-    }
 }
 
 function validateHolidayRule(rule: unknown, index: number): HolidayRule {
@@ -442,20 +444,14 @@ function resolveRuleForYear(
     }
     // Resolve built-ins in an equivalent complete Gregorian cycle. Observance
     // may move an otherwise unrepresentable weekend into the supported range.
-    if (rule.kind !== "custom" && (year === MIN_YEAR || year === MAX_YEAR)) {
-        const shift = year === MIN_YEAR ? 400 : -400;
-        const observed = resolveRuleForYear(rule, year + shift);
+    const safeYear = completeYear(year);
+    if (rule.kind !== "custom" && safeYear !== year) {
+        const observed = resolveRuleForYear(rule, safeYear);
         if (!observed) return null;
-        const y = observed.year - shift;
-        const md = observed.month * 100 + observed.day;
-        if (
-            y < MIN_YEAR ||
-            y > MAX_YEAR ||
-            (y === MIN_YEAR && md < 419) ||
-            (y === MAX_YEAR && md > 913)
-        )
-            return null;
-        return new Temporal.PlainDate(y, observed.month, observed.day);
+        const y = observed.year + year - safeYear;
+        return isRepresentableDay(y, observed.month, observed.day)
+            ? new Temporal.PlainDate(y, observed.month, observed.day)
+            : null;
     }
     if (rule.kind === "fixed") {
         const daysInMonth = Temporal.PlainYearMonth.from({
@@ -487,11 +483,11 @@ function resolveRuleForYear(
 function getHolidayDatesForYear(
     calendar: BusinessCalendar,
     year: number
-): ReadonlySet<string> {
+): ReadonlySet<number> {
     // Callers return early for calendars without holidays.
     const state = calendarStates.get(calendar)!;
     return getOrCreateCached(state.holidayYearCache, String(year), () => {
-        const dates = new Set<string>();
+        const dates = new Set<number>();
         // Check adjacent years so observance shifts across Dec 31 / Jan 1 are captured.
         for (const offset of [-1, 0, 1]) {
             const y = year + offset;
@@ -499,12 +495,22 @@ function getHolidayDatesForYear(
             for (const rule of calendar.holidays) {
                 const d = resolveRuleForYear(rule, y);
                 if (d !== null && d.year === year) {
-                    dates.add(d.toString());
+                    dates.add(d.month * 100 + d.day);
                 }
             }
         }
         return dates;
     });
+}
+
+// `iso` must be in the ISO calendar.
+function isHolidayDate(
+    calendar: BusinessCalendar,
+    iso: Temporal.PlainDate
+): boolean {
+    return getHolidayDatesForYear(calendar, iso.year).has(
+        iso.month * 100 + iso.day
+    );
 }
 
 /**
@@ -534,8 +540,7 @@ export function isHoliday(
     if (cal.holidays.length === 0) {
         return false;
     }
-    const iso = toIsoDate(date);
-    return getHolidayDatesForYear(cal, iso.year).has(iso.toString());
+    return isHolidayDate(cal, toIsoDate(date));
 }
 
 /**
@@ -568,11 +573,12 @@ export function holidaysInYear(
     if (cal.holidays.length === 0) {
         return [];
     }
-    const dates = Array.from(getHolidayDatesForYear(cal, year), (iso) =>
-        Temporal.PlainDate.from(iso)
-    );
-    dates.sort(Temporal.PlainDate.compare);
-    return dates;
+    return Array.from(getHolidayDatesForYear(cal, year))
+        .sort((a, b) => a - b)
+        .map(
+            (key) =>
+                new Temporal.PlainDate(year, Math.floor(key / 100), key % 100)
+        );
 }
 
 /**
@@ -611,9 +617,7 @@ export function eachHoliday(
     const cal = resolveCalendar(calendar);
     const startIso = toIsoDate(start);
     const endIso = toIsoDate(end);
-    if (Temporal.PlainDate.compare(startIso, endIso) > 0) {
-        throw new RangeError("Expected start to be on or before end.");
-    }
+    assertOnOrBefore(Temporal.PlainDate.compare(startIso, endIso) > 0);
     return (function* iterateHolidays(): Generator<
         Temporal.PlainDate,
         void,
@@ -666,7 +670,26 @@ export function isBusinessDay(
     if (cal.holidays.length === 0) {
         return true;
     }
-    return !getHolidayDatesForYear(cal, iso.year).has(iso.toString());
+    return !isHolidayDate(cal, iso);
+}
+
+function adjacentBusinessDay(
+    date: Temporal.PlainDate,
+    calendar: BusinessCalendar,
+    step: 1 | -1
+): Temporal.PlainDate {
+    let cursor = date.add({ days: step });
+    let skipped = 0;
+    while (!isBusinessDay(cursor, calendar)) {
+        skipped++;
+        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
+            throw new RangeError(
+                "No business day found within 4 years; check calendar weekendDays and holiday rules."
+            );
+        }
+        cursor = cursor.add({ days: step });
+    }
+    return cursor;
 }
 
 /**
@@ -689,19 +712,7 @@ export function nextBusinessDay(
     calendar?: BusinessCalendar
 ): Temporal.PlainDate {
     assertPlainDate(date, "date");
-    const cal = resolveCalendar(calendar);
-    let cursor = date.add({ days: 1 });
-    let skipped = 0;
-    while (!isBusinessDay(cursor, cal)) {
-        skipped++;
-        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
-            throw new RangeError(
-                "No business day found within 4 years; check calendar weekendDays and holiday rules."
-            );
-        }
-        cursor = cursor.add({ days: 1 });
-    }
-    return cursor;
+    return adjacentBusinessDay(date, resolveCalendar(calendar), 1);
 }
 
 /**
@@ -724,19 +735,103 @@ export function previousBusinessDay(
     calendar?: BusinessCalendar
 ): Temporal.PlainDate {
     assertPlainDate(date, "date");
-    const cal = resolveCalendar(calendar);
-    let cursor = date.subtract({ days: 1 });
-    let skipped = 0;
-    while (!isBusinessDay(cursor, cal)) {
-        skipped++;
-        if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
-            throw new RangeError(
-                "No business day found within 4 years; check calendar weekendDays and holiday rules."
-            );
-        }
-        cursor = cursor.subtract({ days: 1 });
+    return adjacentBusinessDay(date, resolveCalendar(calendar), -1);
+}
+
+function assertDayCount(days: unknown): asserts days is number {
+    assertNumber(days, "days");
+    if (!Number.isSafeInteger(days)) {
+        throw new RangeError(
+            `Expected days to be a safe integer, received ${String(days)}.`
+        );
     }
-    return cursor;
+}
+
+/**
+ * Business days in ISO `[start, end]` by arithmetic. Resolves holidays only for
+ * years with a weekday in the range, as walking the days would.
+ */
+function countRange(
+    calendar: BusinessCalendar,
+    start: Temporal.PlainDate,
+    end: Temporal.PlainDate
+): number {
+    const { weekendSet } = calendarStates.get(calendar)!;
+    const totalDays = start.until(end).days + 1;
+    let count = Math.floor(totalDays / 7) * (7 - weekendSet.size);
+    let dow = start.dayOfWeek;
+    for (let i = 0; i < totalDays % 7; i++) {
+        if (!weekendSet.has(dow as DayOfWeek)) count++;
+        dow = (dow % 7) + 1;
+    }
+    if (calendar.holidays.length === 0) return count;
+    const first = start.month * 100 + start.day;
+    const last = end.month * 100 + end.day;
+    for (let year = start.year; year <= end.year; year++) {
+        const from = year === start.year ? first : 101;
+        const to = year === end.year ? last : 1231;
+        // Only an edge year can consist of weekend days alone.
+        if (!hasWeekday(start, end, year, weekendSet)) continue;
+        for (const key of getHolidayDatesForYear(calendar, year)) {
+            if (key < from || key > to) continue;
+            const holiday = new Temporal.PlainDate(
+                year,
+                Math.floor(key / 100),
+                key % 100
+            );
+            if (!weekendSet.has(holiday.dayOfWeek as DayOfWeek)) count--;
+        }
+    }
+    return count;
+}
+
+// Whether the part of `[start, end]` inside `year` contains a non-weekend day.
+function hasWeekday(
+    start: Temporal.PlainDate,
+    end: Temporal.PlainDate,
+    year: number,
+    weekendSet: ReadonlySet<DayOfWeek>
+): boolean {
+    if (year !== start.year && year !== end.year) return true;
+    const from =
+        year === start.year ? start : new Temporal.PlainDate(year, 1, 1);
+    const to = year === end.year ? end : new Temporal.PlainDate(year, 12, 31);
+    const length = Math.min(from.until(to).days + 1, 7);
+    for (let i = 0; i < length; i++) {
+        const dow = ((from.dayOfWeek - 1 + i) % 7) + 1;
+        if (!weekendSet.has(dow as DayOfWeek)) return true;
+    }
+    return false;
+}
+
+/**
+ * The last business day left in the cursor's ISO year in the direction of
+ * travel, with the number of business days up to it, when that is fewer than
+ * `remaining`. Never looks at another year.
+ */
+function yearJump(
+    cursor: Temporal.PlainDate,
+    remaining: number,
+    calendar: BusinessCalendar,
+    step: 1 | -1
+): { readonly date: Temporal.PlainDate; readonly days: number } | undefined {
+    const iso = toIsoDate(cursor);
+    // The extreme years are partial; walk them.
+    if (iso.year <= MIN_YEAR + 1 || iso.year >= MAX_YEAR - 1) return undefined;
+    const edge =
+        step === 1
+            ? new Temporal.PlainDate(iso.year, 12, 31)
+            : new Temporal.PlainDate(iso.year, 1, 1);
+    if (iso.equals(edge)) return undefined;
+    const next = iso.add({ days: step });
+    const days =
+        step === 1
+            ? countRange(calendar, next, edge)
+            : countRange(calendar, edge, next);
+    if (days === 0 || days >= remaining) return undefined;
+    let last = edge;
+    while (!isBusinessDay(last, calendar)) last = last.add({ days: -step });
+    return { date: last.withCalendar(cursor.calendarId), days };
 }
 
 /**
@@ -766,14 +861,7 @@ export function addBusinessDays(
     calendar?: BusinessCalendar
 ): Temporal.PlainDate {
     assertPlainDate(date, "date");
-    if (typeof days !== "number") {
-        throw new TypeError("Expected days to be a number.");
-    }
-    if (!Number.isSafeInteger(days)) {
-        throw new RangeError(
-            `Expected days to be a safe integer, received ${String(days)}.`
-        );
-    }
+    assertDayCount(days);
     const cal = resolveCalendar(calendar);
     if (days === 0) {
         return Temporal.PlainDate.from(date);
@@ -792,20 +880,22 @@ export function addBusinessDays(
         }
     }
 
-    let skipped = 0;
+    let triedYear: number | undefined;
     while (remaining > 0) {
-        cursor = cursor.add({ days: step });
-        if (isBusinessDay(cursor, cal)) {
-            remaining--;
-            skipped = 0;
-        } else {
-            skipped++;
-            if (skipped >= MAX_CONSECUTIVE_NON_BUSINESS_DAYS) {
-                throw new RangeError(
-                    "No business day found within 4 years; check calendar weekendDays and holiday rules."
-                );
+        if (remaining > MIN_JUMP_DAYS && cal.holidays.length > 0) {
+            const year = toIsoDate(cursor).year;
+            if (year !== triedYear) {
+                triedYear = year;
+                const jump = yearJump(cursor, remaining, cal, step);
+                if (jump) {
+                    cursor = jump.date;
+                    remaining -= jump.days;
+                    continue;
+                }
             }
         }
+        cursor = adjacentBusinessDay(cursor, cal, step);
+        remaining--;
     }
     return cursor;
 }
@@ -834,14 +924,7 @@ export function subtractBusinessDays(
     days: number,
     calendar?: BusinessCalendar
 ): Temporal.PlainDate {
-    if (typeof days !== "number") {
-        throw new TypeError("Expected days to be a number.");
-    }
-    if (!Number.isSafeInteger(days)) {
-        throw new RangeError(
-            `Expected days to be a safe integer, received ${String(days)}.`
-        );
-    }
+    assertDayCount(days);
     return addBusinessDays(date, -days, calendar);
 }
 
@@ -872,28 +955,8 @@ export function countBusinessDays(
     assertPlainDate(start, "start");
     assertPlainDate(end, "end");
     const cal = resolveCalendar(calendar);
-    if (Temporal.PlainDate.compare(start, end) > 0) {
-        throw new RangeError("Expected start to be less than or equal to end.");
-    }
-    if (cal.holidays.length === 0) {
-        const state = calendarStates.get(cal)!;
-        const businessDaysPerWeek = 7 - state.weekendSet.size;
-        const totalDays = toIsoDate(start).until(toIsoDate(end)).days + 1;
-        const fullWeeks = Math.floor(totalDays / 7);
-        const remainder = totalDays % 7;
-        let count = fullWeeks * businessDaysPerWeek;
-        let dow = start.dayOfWeek;
-        for (let i = 0; i < remainder; i++) {
-            if (!state.weekendSet.has(dow as DayOfWeek)) {
-                count++;
-            }
-            dow = (dow % 7) + 1;
-        }
-        return count;
-    }
-    let count = 0;
-    for (const _day of eachBusinessDay(start, end, cal)) count++;
-    return count;
+    assertNotAfter(Temporal.PlainDate.compare(start, end) > 0);
+    return countRange(cal, toIsoDate(start), toIsoDate(end));
 }
 
 /**
@@ -923,9 +986,7 @@ export function eachBusinessDay(
     assertPlainDate(start, "start");
     assertPlainDate(end, "end");
     const cal = resolveCalendar(calendar);
-    if (Temporal.PlainDate.compare(start, end) > 0) {
-        throw new RangeError("Expected start to be less than or equal to end.");
-    }
+    assertNotAfter(Temporal.PlainDate.compare(start, end) > 0);
     return (function* iterateBusinessDays(): Generator<
         Temporal.PlainDate,
         void,
@@ -969,22 +1030,10 @@ function durationToNanoseconds(
         );
     }
     if (dur.sign < 0) {
-        throw new RangeError(
-            "Expected duration to be non-negative for addBusinessHours."
-        );
+        throw new RangeError("Expected duration to be non-negative.");
     }
-    return (
-        BigInt(dur.hours) * 3_600_000_000_000n +
-        BigInt(dur.minutes) * 60_000_000_000n +
-        BigInt(dur.seconds) * 1_000_000_000n +
-        BigInt(dur.milliseconds) * 1_000_000n +
-        BigInt(dur.microseconds) * 1_000n +
-        BigInt(dur.nanoseconds)
-    );
+    return timeNanoseconds(dur);
 }
-
-const DAY_NS = 86_400_000_000_000n;
-const MAX_NS = 100_000_000n * DAY_NS;
 
 function clockNs(time: Temporal.PlainTime): bigint {
     return BigInt(
@@ -1008,6 +1057,8 @@ function* workingSegments(
     const close = clockNs(end);
     let lastWork = cursor;
     const reverse = cursor > limit;
+    // The next offset change in the direction of travel, queried once until passed.
+    let transition: bigint | null | undefined;
     while (cursor !== limit) {
         const sample = reverse ? cursor - 1n : cursor;
         const local = new Temporal.ZonedDateTime(sample, timeZone);
@@ -1015,19 +1066,25 @@ function* workingSegments(
         const midnight = sample - (((wall % DAY_NS) + DAY_NS) % DAY_NS);
         let left = reverse ? midnight : cursor;
         let right = reverse ? cursor : midnight + DAY_NS;
-        if (reverse) {
+        if (
+            transition === undefined ||
+            (transition !== null &&
+                (reverse ? transition >= cursor : transition <= cursor))
+        ) {
             // previous is exclusive, so query the exclusive edge, not the sample.
             const edge =
-                cursor > MAX_NS
+                !reverse || cursor > MAX_NS
                     ? local
                     : new Temporal.ZonedDateTime(cursor, timeZone);
-            const prev =
-                edge.getTimeZoneTransition("previous")?.epochNanoseconds;
-            if (prev !== undefined && prev > left) left = prev;
+            transition =
+                edge.getTimeZoneTransition(reverse ? "previous" : "next")
+                    ?.epochNanoseconds ?? null;
+        }
+        if (reverse) {
+            if (transition !== null && transition > left) left = transition;
             if (left < limit) left = limit;
         } else {
-            const next = local.getTimeZoneTransition("next")?.epochNanoseconds;
-            if (next !== undefined && next < right) right = next;
+            if (transition !== null && transition < right) right = transition;
             if (right > limit) right = limit;
         }
         const lo = left > midnight + open ? left : midnight + open;
@@ -1210,8 +1267,7 @@ export function eachWorkingInterval(
     assertInstantOrZoned(start, "start");
     assertInstantOrZoned(end, "end");
     const cal = resolveCalendar(calendar);
-    if (start.epochNanoseconds > end.epochNanoseconds)
-        throw new RangeError("Expected start to be on or before end.");
+    assertOnOrBefore(start.epochNanoseconds > end.epochNanoseconds);
     const at = (ns: bigint) =>
         new Temporal.ZonedDateTime(ns, cal.workingHours.timeZone);
     return (function* () {
@@ -1264,9 +1320,7 @@ export function businessHoursBetween(
     const cal = resolveCalendar(calendar);
     const startNs = start.epochNanoseconds;
     const endNs = end.epochNanoseconds;
-    if (startNs > endNs) {
-        throw new RangeError("Expected start to be less than or equal to end.");
-    }
+    assertNotAfter(startNs > endNs);
     if (startNs === endNs) {
         return Temporal.Duration.from({ hours: 0 });
     }
@@ -1275,29 +1329,9 @@ export function businessHoursBetween(
     for (const [lo, hi] of workingSegments(startNs, endNs, cal))
         totalNs += hi - lo;
 
-    const NS_PER_HOUR = 3_600_000_000_000n;
-    const NS_PER_MINUTE = 60_000_000_000n;
-    const NS_PER_SECOND = 1_000_000_000n;
-    const NS_PER_MS = 1_000_000n;
-    const NS_PER_US = 1_000n;
-
-    const hours = Number(totalNs / NS_PER_HOUR);
-    totalNs %= NS_PER_HOUR;
-    const minutes = Number(totalNs / NS_PER_MINUTE);
-    totalNs %= NS_PER_MINUTE;
-    const seconds = Number(totalNs / NS_PER_SECOND);
-    totalNs %= NS_PER_SECOND;
-    const milliseconds = Number(totalNs / NS_PER_MS);
-    totalNs %= NS_PER_MS;
-    const microseconds = Number(totalNs / NS_PER_US);
-    const nanoseconds = Number(totalNs % NS_PER_US);
-
-    return Temporal.Duration.from({
-        hours,
-        minutes,
-        seconds,
-        milliseconds,
-        microseconds,
-        nanoseconds,
-    });
+    // The elapsed total ends within [start, end], so it is always representable.
+    return Temporal.Instant.fromEpochNanoseconds(startNs).until(
+        Temporal.Instant.fromEpochNanoseconds(startNs + totalNs),
+        { largestUnit: "hour" }
+    );
 }

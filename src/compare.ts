@@ -1,5 +1,9 @@
+import { pairWithNow, type NowPair } from "./internal/now.js";
 import {
     assertIterable,
+    assertNotAfter,
+    assertOptionsObject,
+    assertSameDateKind,
     isDuration,
     isInstant,
     isPlainDate,
@@ -40,48 +44,61 @@ export type TemporalMonthLike = TemporalDateLike | Temporal.PlainYearMonth;
 export type Inclusivity = "[]" | "[)" | "(]" | "()";
 
 /**
- * Three-way comparison result compatible with `stellar-ds/compare`'s `Comparator<T>`.
+ * Three-way comparison result for use as a sort comparator.
  */
 export type CompareResult = -1 | 0 | 1;
 
-function normalizeCompare(result: number): CompareResult {
-    if (result < 0) {
-        return -1;
-    }
-    if (result > 0) {
-        return 1;
-    }
-    return 0;
+function sign(result: number): CompareResult {
+    return Math.sign(result) as CompareResult;
 }
 
-function getDateKind(value: unknown): string | null {
-    if (isPlainDate(value)) {
-        return "PlainDate";
-    }
-    if (isPlainDateTime(value)) {
-        return "PlainDateTime";
-    }
-    if (isZonedDateTime(value)) {
-        return "ZonedDateTime";
-    }
-    return null;
+type Comparer = (a: TemporalComparable, b: TemporalComparable) => number;
+
+// Name, guard and class. Classes are read lazily, so a polyfill loaded later
+// still works.
+type Kind = readonly [
+    name: string,
+    is: (value: unknown) => boolean,
+    type: () => object,
+];
+
+const KINDS: readonly Kind[] = [
+    ["Instant", isInstant, () => Temporal.Instant],
+    ["ZonedDateTime", isZonedDateTime, () => Temporal.ZonedDateTime],
+    ["PlainDate", isPlainDate, () => Temporal.PlainDate],
+    ["PlainDateTime", isPlainDateTime, () => Temporal.PlainDateTime],
+    ["PlainTime", isPlainTime, () => Temporal.PlainTime],
+    ["PlainYearMonth", isPlainYearMonth, () => Temporal.PlainYearMonth],
+    ["Duration", isDuration, () => Temporal.Duration],
+];
+
+// Every listed class has a static `compare` for two of its own instances.
+function comparer([, , type]: Kind): Comparer {
+    return (type() as { compare: Comparer }).compare;
 }
 
-function getMonthKind(value: unknown): string | null {
-    const dateKind = getDateKind(value);
-    if (dateKind !== null) {
-        return dateKind;
+function kindOf(value: unknown): Kind {
+    const found = KINDS.find(([, is]) => is(value));
+    if (!found) {
+        throw new TypeError(
+            "Expected comparable Temporal values (Instant, ZonedDateTime, PlainDate, PlainDateTime, PlainTime, PlainYearMonth, or Duration)."
+        );
     }
-    if (isPlainYearMonth(value)) {
-        return "PlainYearMonth";
+    return found;
+}
+
+function assertKind(value: unknown, [name, is]: Kind): void {
+    if (!is(value)) {
+        throw new TypeError(
+            `Cannot compare Temporal.${name} with a different type.`
+        );
     }
-    return null;
 }
 
 /**
  * Compares two `Temporal` values of the same type and returns `-1`, `0`, or `1`.
  *
- * Compatible with `Array.prototype.sort` and `stellar-ds/compare`'s `Comparator<T>`.
+ * Compatible with `Array.prototype.sort`.
  *
  * @param a - First `Temporal` value.
  * @param b - Second `Temporal` value of the same type as `a`.
@@ -101,65 +118,9 @@ export function compareTemporal<T extends TemporalComparable>(
     a: T,
     b: T
 ): CompareResult {
-    if (isInstant(a)) {
-        if (!isInstant(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.Instant with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.Instant.compare(a, b));
-    }
-    if (isZonedDateTime(a)) {
-        if (!isZonedDateTime(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.ZonedDateTime with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.ZonedDateTime.compare(a, b));
-    }
-    if (isPlainDate(a)) {
-        if (!isPlainDate(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.PlainDate with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.PlainDate.compare(a, b));
-    }
-    if (isPlainDateTime(a)) {
-        if (!isPlainDateTime(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.PlainDateTime with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.PlainDateTime.compare(a, b));
-    }
-    if (isPlainTime(a)) {
-        if (!isPlainTime(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.PlainTime with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.PlainTime.compare(a, b));
-    }
-    if (isPlainYearMonth(a)) {
-        if (!isPlainYearMonth(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.PlainYearMonth with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.PlainYearMonth.compare(a, b));
-    }
-    if (isDuration(a)) {
-        if (!isDuration(b)) {
-            throw new TypeError(
-                "Cannot compare Temporal.Duration with a different type."
-            );
-        }
-        return normalizeCompare(Temporal.Duration.compare(a, b));
-    }
-    throw new TypeError(
-        "Expected comparable Temporal values (Instant, ZonedDateTime, PlainDate, PlainDateTime, PlainTime, PlainYearMonth, or Duration)."
-    );
+    const found = kindOf(a);
+    assertKind(b, found);
+    return sign(comparer(found)(a, b));
 }
 
 /**
@@ -243,18 +204,7 @@ export function isEqual<T extends TemporalComparable>(a: T, b: T): boolean {
  * ```
  */
 export function isSameDay<T extends TemporalDateLike>(a: T, b: T): boolean {
-    const kindA = getDateKind(a);
-    const kindB = getDateKind(b);
-    if (kindA === null || kindB === null) {
-        throw new TypeError(
-            "Expected PlainDate, PlainDateTime, or ZonedDateTime values."
-        );
-    }
-    if (kindA !== kindB) {
-        throw new TypeError(
-            `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
-        );
-    }
+    assertSameDateKind(a, b);
     return (
         a.calendarId === b.calendarId &&
         a.year === b.year &&
@@ -281,18 +231,7 @@ export function isSameDay<T extends TemporalDateLike>(a: T, b: T): boolean {
  * ```
  */
 export function isSameMonth<T extends TemporalMonthLike>(a: T, b: T): boolean {
-    const kindA = getMonthKind(a);
-    const kindB = getMonthKind(b);
-    if (kindA === null || kindB === null) {
-        throw new TypeError(
-            "Expected PlainDate, PlainDateTime, ZonedDateTime, or PlainYearMonth values."
-        );
-    }
-    if (kindA !== kindB) {
-        throw new TypeError(
-            `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
-        );
-    }
+    assertSameDateKind(a, b, true);
     return (
         a.calendarId === b.calendarId &&
         a.year === b.year &&
@@ -318,18 +257,7 @@ export function isSameMonth<T extends TemporalMonthLike>(a: T, b: T): boolean {
  * ```
  */
 export function isSameYear<T extends TemporalMonthLike>(a: T, b: T): boolean {
-    const kindA = getMonthKind(a);
-    const kindB = getMonthKind(b);
-    if (kindA === null || kindB === null) {
-        throw new TypeError(
-            "Expected PlainDate, PlainDateTime, ZonedDateTime, or PlainYearMonth values."
-        );
-    }
-    if (kindA !== kindB) {
-        throw new TypeError(
-            `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
-        );
-    }
+    assertSameDateKind(a, b, true);
     return a.calendarId === b.calendarId && a.year === b.year;
 }
 
@@ -375,14 +303,29 @@ export function isBetween<T extends TemporalComparable>(
             `Invalid inclusivity "${String(inclusivity)}". Expected "[]", "[)", "(]", or "()".`
         );
     }
-    if (compareTemporal(start, end) > 0) {
-        throw new RangeError("Expected start to be less than or equal to end.");
-    }
+    assertNotAfter(compareTemporal(start, end) > 0);
     const cmpStart = compareTemporal(value, start);
     const cmpEnd = compareTemporal(value, end);
     const lowerOk = inclusivity[0] === "[" ? cmpStart >= 0 : cmpStart > 0;
     const upperOk = inclusivity[1] === "]" ? cmpEnd <= 0 : cmpEnd < 0;
     return lowerOk && upperOk;
+}
+
+function extreme<T extends TemporalComparable>(
+    values: Iterable<T>,
+    sign: -1 | 1
+): T {
+    assertIterable<T>(values, "values");
+    let best: T | undefined;
+    for (const item of values) {
+        // The first item is compared with itself to reject unsupported values.
+        const order = compareTemporal(item, best ?? item);
+        if (best === undefined || order === sign) best = item;
+    }
+    if (best === undefined) {
+        throw new RangeError("Expected values to be non-empty.");
+    }
+    return best;
 }
 
 /**
@@ -405,22 +348,7 @@ export function isBetween<T extends TemporalComparable>(
  * ```
  */
 export function min<T extends TemporalComparable>(values: Iterable<T>): T {
-    assertIterable<T>(values, "values");
-    let best: T | undefined;
-    let hasValue = false;
-    for (const item of values) {
-        if (!hasValue) {
-            compareTemporal(item, item);
-            best = item;
-            hasValue = true;
-        } else if (compareTemporal(item, best as T) < 0) {
-            best = item;
-        }
-    }
-    if (!hasValue) {
-        throw new RangeError("Expected values to be non-empty.");
-    }
-    return best as T;
+    return extreme(values, -1);
 }
 
 /**
@@ -443,22 +371,7 @@ export function min<T extends TemporalComparable>(values: Iterable<T>): T {
  * ```
  */
 export function max<T extends TemporalComparable>(values: Iterable<T>): T {
-    assertIterable<T>(values, "values");
-    let best: T | undefined;
-    let hasValue = false;
-    for (const item of values) {
-        if (!hasValue) {
-            compareTemporal(item, item);
-            best = item;
-            hasValue = true;
-        } else if (compareTemporal(item, best as T) > 0) {
-            best = item;
-        }
-    }
-    if (!hasValue) {
-        throw new RangeError("Expected values to be non-empty.");
-    }
-    return best as T;
+    return extreme(values, 1);
 }
 
 /**
@@ -500,69 +413,6 @@ export function clamp<T extends TemporalComparable>(
     return value;
 }
 
-interface TypedSorter<T> {
-    readonly guard: (value: unknown) => boolean;
-    readonly compare: (a: T, b: T) => number;
-    readonly typeName: string;
-}
-
-function resolveSorter<T extends TemporalComparable>(
-    first: unknown
-): TypedSorter<T> {
-    if (isInstant(first)) {
-        return {
-            guard: isInstant,
-            compare: Temporal.Instant.compare as (a: T, b: T) => number,
-            typeName: "Instant",
-        };
-    }
-    if (isZonedDateTime(first)) {
-        return {
-            guard: isZonedDateTime,
-            compare: Temporal.ZonedDateTime.compare as (a: T, b: T) => number,
-            typeName: "ZonedDateTime",
-        };
-    }
-    if (isPlainDate(first)) {
-        return {
-            guard: isPlainDate,
-            compare: Temporal.PlainDate.compare as (a: T, b: T) => number,
-            typeName: "PlainDate",
-        };
-    }
-    if (isPlainDateTime(first)) {
-        return {
-            guard: isPlainDateTime,
-            compare: Temporal.PlainDateTime.compare as (a: T, b: T) => number,
-            typeName: "PlainDateTime",
-        };
-    }
-    if (isPlainTime(first)) {
-        return {
-            guard: isPlainTime,
-            compare: Temporal.PlainTime.compare as (a: T, b: T) => number,
-            typeName: "PlainTime",
-        };
-    }
-    if (isPlainYearMonth(first)) {
-        return {
-            guard: isPlainYearMonth,
-            compare: Temporal.PlainYearMonth.compare as (a: T, b: T) => number,
-            typeName: "PlainYearMonth",
-        };
-    }
-    if (isDuration(first)) {
-        return {
-            guard: isDuration,
-            compare: Temporal.Duration.compare as (a: T, b: T) => number,
-            typeName: "Duration",
-        };
-    }
-    throw new TypeError(
-        "Expected comparable Temporal values (Instant, ZonedDateTime, PlainDate, PlainDateTime, PlainTime, PlainYearMonth, or Duration)."
-    );
-}
-
 function sortTemporal<T extends TemporalComparable>(
     values: Iterable<T>,
     descending: boolean
@@ -572,21 +422,18 @@ function sortTemporal<T extends TemporalComparable>(
     if (copy.length === 0) {
         return copy;
     }
-    const sorter = resolveSorter<T>(copy[0]);
+    // A leading `undefined` is rejected by kindOf.
+    const first = copy[0] as T;
+    const found = kindOf(first);
     for (let i = 1; i < copy.length; i += 1) {
-        if (!sorter.guard(copy[i])) {
-            throw new TypeError(
-                `Cannot compare Temporal.${sorter.typeName} with a different type.`
-            );
-        }
+        assertKind(copy[i], found);
     }
+    const compare = comparer(found);
     if (copy.length === 1) {
-        sorter.compare(copy[0] as T, copy[0] as T);
+        compare(first, first);
         return copy;
     }
-    return descending
-        ? copy.sort((a, b) => sorter.compare(b, a))
-        : copy.sort(sorter.compare);
+    return descending ? copy.sort((a, b) => compare(b, a)) : copy.sort(compare);
 }
 
 /**
@@ -637,4 +484,123 @@ export function sortDesc<T extends TemporalComparable>(
     values: Iterable<T>
 ): T[] {
     return sortTemporal(values, true);
+}
+
+/** Options for {@link isToday}, {@link isPast} and {@link isFuture}. */
+export interface CurrentTimeOptions {
+    /**
+     * Reference "now". Defaults to the system clock. Must pair with the value:
+     * an `Instant` or `ZonedDateTime` for either of those, otherwise the same
+     * plain class.
+     */
+    readonly now?:
+        | Temporal.Instant
+        | Temporal.ZonedDateTime
+        | Temporal.PlainDate
+        | Temporal.PlainDateTime;
+}
+
+function currentPair(value: unknown, options?: CurrentTimeOptions): NowPair {
+    assertOptionsObject(options);
+    return pairWithNow(value, options?.now, "value");
+}
+
+// Negative when the value is before now. Plain values compare ISO fields.
+function compareWithNow(pair: NowPair): number {
+    if (pair.kind === "date") {
+        return Temporal.PlainDate.compare(pair.value, pair.now);
+    }
+    if (pair.kind === "dateTime") {
+        return Temporal.PlainDateTime.compare(pair.value, pair.now);
+    }
+    return sign(
+        Number(pair.value.epochNanoseconds - pair.now.epochNanoseconds)
+    );
+}
+
+/**
+ * Returns `true` if `value` falls on the current calendar day. Dates compare in
+ * the ISO calendar; for a `ZonedDateTime`, `now` is viewed in the value's zone.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
+ * @param options - Optional `now`.
+ * @returns Whether both fall on the same day.
+ * @throws {TypeError} For an `Instant` (it has no calendar date), other unsupported values, or a mismatched `now`.
+ * @example
+ * ```ts
+ * import { isToday } from "stellar-time/compare";
+ *
+ * const now = Temporal.PlainDate.from("2026-06-15");
+ * isToday(now, { now }); // true
+ * ```
+ */
+export function isToday(
+    value: TemporalDateLike,
+    options?: CurrentTimeOptions
+): boolean {
+    if (isInstant(value)) {
+        throw new TypeError(
+            "Expected value to be a Temporal.PlainDate, Temporal.PlainDateTime, or Temporal.ZonedDateTime."
+        );
+    }
+    const pair = currentPair(value, options);
+    let now:
+        | Temporal.PlainDate
+        | Temporal.PlainDateTime
+        | Temporal.ZonedDateTime;
+    if (pair.kind !== "exact") {
+        now = pair.now;
+    } else {
+        // Only a ZonedDateTime reaches here: Instants were rejected above.
+        const zone = (pair.value as Temporal.ZonedDateTime).timeZoneId;
+        const instant = isInstant(pair.now) ? pair.now : pair.now.toInstant();
+        now = instant.toZonedDateTimeISO(zone);
+    }
+    // PlainDate.compare ignores calendars, comparing the ISO date.
+    return Temporal.PlainDate.compare(value, now) === 0;
+}
+
+/**
+ * Returns `true` if `value` is strictly before now. A value equal to now, such
+ * as today's `PlainDate`, is neither past nor future.
+ *
+ * @param value - An `Instant`, `ZonedDateTime`, `PlainDate` or `PlainDateTime`.
+ * @param options - Optional `now`.
+ * @returns Whether `value` is earlier than now.
+ * @throws {TypeError} For unsupported values or a mismatched `now`.
+ * @example
+ * ```ts
+ * import { isPast } from "stellar-time/compare";
+ *
+ * const now = Temporal.PlainDate.from("2026-06-15");
+ * isPast(now.subtract({ days: 1 }), { now }); // true
+ * ```
+ */
+export function isPast(
+    value: Temporal.Instant | TemporalDateLike,
+    options?: CurrentTimeOptions
+): boolean {
+    return compareWithNow(currentPair(value, options)) < 0;
+}
+
+/**
+ * Returns `true` if `value` is strictly after now.
+ *
+ * @param value - An `Instant`, `ZonedDateTime`, `PlainDate` or `PlainDateTime`.
+ * @param options - Optional `now`.
+ * @returns Whether `value` is later than now.
+ * @throws {TypeError} For unsupported values or a mismatched `now`.
+ * @example
+ * ```ts
+ * import { isFuture } from "stellar-time/compare";
+ *
+ * const now = Temporal.PlainDate.from("2026-06-15");
+ * isFuture(now.add({ days: 1 }), { now }); // true
+ * ```
+ */
+export function isFuture(
+    value: Temporal.Instant | TemporalDateLike,
+    options?: CurrentTimeOptions
+): boolean {
+    return compareWithNow(currentPair(value, options)) > 0;
 }

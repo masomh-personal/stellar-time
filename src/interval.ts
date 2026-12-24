@@ -1,3 +1,5 @@
+import { epochDay } from "./internal/dates.js";
+import { DAY_NS, MAX_DAY, MAX_NS } from "./internal/limits.js";
 import {
     assertInstant,
     assertIterable,
@@ -215,17 +217,11 @@ export function zonedInterval(
 
 // Half-open coordinates allow a one-past-maximum sentinel without constructing
 // a Temporal value there. Calendar days use ISO day numbers even for leap months.
-const MAX_DAY = 100_000_000n;
 const HOUR_NS = 3_600_000_000_000n;
-const DAY_NS = 24n * HOUR_NS;
-const MAX_NS = MAX_DAY * DAY_NS;
 
 function coordinate(point: AnyInterval["start"]): bigint {
     if (!isPlainDate(point)) return point.epochNanoseconds;
-    return BigInt(
-        point.withCalendar("iso8601").since(new Temporal.PlainDate(1970, 1, 1))
-            .days
-    );
+    return BigInt(epochDay(point));
 }
 
 function dateAt(day: bigint, calendar: string): Temporal.PlainDate {

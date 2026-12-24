@@ -1,9 +1,11 @@
 import { getOrCreateCached } from "./internal/cache.js";
+import { timeNanoseconds } from "./internal/dates.js";
+import { DAY_NS, NS_PER_SECOND } from "./internal/limits.js";
+import { pairWithNow } from "./internal/now.js";
 import {
     assertDuration,
     assertOptionsObject,
     assertString,
-    isInstant,
     isPlainDate,
     isPlainDateTime,
     isZonedDateTime,
@@ -112,17 +114,15 @@ export interface DurationFormatOptions {
     readonly style?: DurationFormatStyle;
 }
 
-const NS_PER_SECOND = 1_000_000_000n;
-const NS_PER_DAY = 86400n * NS_PER_SECOND;
 const UNIT_NS: Record<RelativeTimeUnit, bigint> = {
     second: NS_PER_SECOND,
     minute: 60n * NS_PER_SECOND,
     hour: 3600n * NS_PER_SECOND,
-    day: NS_PER_DAY,
-    week: 7n * NS_PER_DAY,
-    month: 30n * NS_PER_DAY,
-    quarter: 91n * NS_PER_DAY,
-    year: 365n * NS_PER_DAY,
+    day: DAY_NS,
+    week: 7n * DAY_NS,
+    month: 30n * DAY_NS,
+    quarter: 91n * DAY_NS,
+    year: 365n * DAY_NS,
 };
 
 const VALID_RELATIVE_STYLES = new Set<string>(["long", "short", "narrow"]);
@@ -137,17 +137,7 @@ const VALID_DURATION_STYLES = new Set<string>([
 
 const relativeFormatCache = new Map<string, Intl.RelativeTimeFormat>();
 
-interface DurationFormatterLike {
-    format(duration: Temporal.Duration): string;
-}
-
-type DurationFormatConstructor = new (
-    locale: string,
-    options: {
-        style: DurationFormatStyle;
-        secondsDisplay?: "always" | "auto";
-    }
-) => DurationFormatterLike;
+type DurationFormatterLike = Pick<Intl.DurationFormat, "format">;
 
 const durationFormatCache = new Map<string, DurationFormatterLike>();
 
@@ -265,61 +255,22 @@ function computeDeltaNanoseconds(
     target: RelativeTimeTarget,
     now: RelativeTimeTarget | undefined
 ): bigint {
-    if (isInstant(target) || isZonedDateTime(target)) {
-        let ref: Temporal.Instant | Temporal.ZonedDateTime;
-        if (now === undefined) {
-            ref = Temporal.Now.instant();
-        } else if (isInstant(now) || isZonedDateTime(now)) {
-            ref = now;
-        } else {
-            throw new TypeError(
-                "Expected options.now to be a Temporal.Instant or Temporal.ZonedDateTime when target is an Instant or ZonedDateTime."
-            );
-        }
-        return target.epochNanoseconds - ref.epochNanoseconds;
+    const pair = pairWithNow(target, now, "target");
+    if (pair.kind === "exact") {
+        return pair.value.epochNanoseconds - pair.now.epochNanoseconds;
     }
-
-    if (isPlainDate(target)) {
-        let ref: Temporal.PlainDate;
-        if (now === undefined) {
-            ref = Temporal.Now.plainDateISO();
-        } else if (isPlainDate(now)) {
-            ref = now;
-        } else {
-            throw new TypeError(
-                "Expected options.now to be a Temporal.PlainDate when target is a Temporal.PlainDate."
-            );
-        }
-        const days = ref
+    if (pair.kind === "date") {
+        const days = pair.now
             .withCalendar("iso8601")
-            .until(target.withCalendar("iso8601")).days;
-        return BigInt(days) * NS_PER_DAY;
+            .until(pair.value.withCalendar("iso8601")).days;
+        return BigInt(days) * DAY_NS;
     }
-
-    if (isPlainDateTime(target)) {
-        let ref: Temporal.PlainDateTime;
-        if (now === undefined) {
-            ref = Temporal.Now.plainDateTimeISO();
-        } else if (isPlainDateTime(now)) {
-            ref = now;
-        } else {
-            throw new TypeError(
-                "Expected options.now to be a Temporal.PlainDateTime when target is a Temporal.PlainDateTime."
-            );
-        }
-        const diff = ref
+    return timeNanoseconds(
+        pair.now
             .withCalendar("iso8601")
-            .until(target.withCalendar("iso8601"), { largestUnit: "second" });
-        return (
-            BigInt(diff.seconds) * NS_PER_SECOND +
-            BigInt(diff.milliseconds) * 1_000_000n +
-            BigInt(diff.microseconds) * 1_000n +
-            BigInt(diff.nanoseconds)
-        );
-    }
-
-    throw new TypeError(
-        "Expected target to be a Temporal.Instant, Temporal.ZonedDateTime, Temporal.PlainDate, or Temporal.PlainDateTime."
+            .until(pair.value.withCalendar("iso8601"), {
+                largestUnit: "second",
+            })
     );
 }
 
@@ -564,9 +515,9 @@ export function formatDuration(
         );
     }
 
-    const DurationFormatCtor = (
-        Intl as unknown as { DurationFormat?: DurationFormatConstructor }
-    ).DurationFormat;
+    // Node 22 lacks Intl.DurationFormat, so check at runtime.
+    const DurationFormatCtor: typeof Intl.DurationFormat | undefined =
+        Intl.DurationFormat;
     const hasNative = typeof DurationFormatCtor === "function";
     const alwaysShowZeroSeconds = duration.blank && style !== "digital";
     const cacheKey = `${hasNative ? (alwaysShowZeroSeconds ? "native-zero" : "native") : "fallback"}|${locale}|${style}`;
