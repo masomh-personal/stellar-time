@@ -15,7 +15,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Review `release/2.1.0` (uncommitted), then merge; merging publishes to npm (added 2026-12-24)
+- [ ] [P2] Refresh the benchmarks page with 2.1.0 figures; it still shows 2.0.0 pre-release numbers (added 2026-12-24)
+- [ ] [P3] Greek `format` writes `Μαρτίου 2026` instead of `Μάρτιος 2026` when the pattern has no day, as in 2.0.2 (added 2026-12-24)
 
 ## Waiting / Blocked
 
@@ -27,6 +28,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] Released v2.1.0: merged PR #6, published to npm; post-release npm, docs and browser checks passed (done 2026-12-24)
 - [x] [P1] Implement 2.1.0 on `release/2.1.0`: fixes, performance, cleanup, general-purpose features, migration guides (done 2026-12-24)
 - [x] [P1] Released v2.0.2; verified npm README, tarball and live API docs. [Post-release checks](https://github.com/masomh-personal/stellar-time/actions/runs/49327985856) passed on retry after a transient tarball 404 (done 2026-12-14)
 
