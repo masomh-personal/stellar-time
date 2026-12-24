@@ -1,6 +1,13 @@
 import {
+    MAX_DAY,
+    MAX_DAYS_IN_MONTH,
+    NS_PER_SECOND,
+} from "./internal/limits.js";
+import {
     assertBoolean,
+    assertDisambiguation,
     assertInstantOrZoned,
+    assertOnOrBefore,
     assertOptionsObject,
     assertString,
     assertValidTimeZone,
@@ -80,13 +87,6 @@ interface CronInternal {
 
 const cronInternals = new WeakMap<CronExpression, CronInternal>();
 
-const VALID_DISAMBIGUATIONS = new Set<string>([
-    "compatible",
-    "earlier",
-    "later",
-    "reject",
-]);
-
 const PRESETS: Record<string, string> = {
     "@yearly": "0 0 1 1 *",
     "@annually": "0 0 1 1 *",
@@ -122,11 +122,9 @@ const DOW_NAMES: Record<string, number> = {
     SAT: 6,
 };
 
-const MAX_DAYS_IN_MONTH = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const SECONDS_PER_DAY = 86_400;
 const SEARCH_SECONDS = 146_097 * SECONDS_PER_DAY; // One Gregorian 400-year cycle.
-const MAX_SECOND = 100_000_000 * SECONDS_PER_DAY;
-const NS_PER_SECOND = 1_000_000_000n;
+const MAX_SECOND = Number(MAX_DAY) * SECONDS_PER_DAY;
 
 function assertCronExpression(
     cron: unknown,
@@ -362,12 +360,7 @@ export function parseCron(
     const { timeZone = "UTC", disambiguation = "compatible" } = options ?? {};
     assertValidTimeZone(timeZone, "options.timeZone");
 
-    assertString(disambiguation, "options.disambiguation");
-    if (!VALID_DISAMBIGUATIONS.has(disambiguation)) {
-        throw new RangeError(
-            `Invalid disambiguation "${disambiguation}". Expected "compatible", "earlier", "later", or "reject".`
-        );
-    }
+    assertDisambiguation(disambiguation);
 
     const trimmed = expression.trim();
     if (trimmed.length === 0) {
@@ -450,7 +443,7 @@ export function parseCron(
     const cron: CronExpression = Object.freeze({
         expression: trimmed,
         timeZone,
-        disambiguation: disambiguation as CronDisambiguation,
+        disambiguation,
         hasSeconds,
         seconds: secParsed.values,
         minutes: minParsed.values,
@@ -615,12 +608,48 @@ function offsetChange(transition: Temporal.ZonedDateTime | null): number {
     );
 }
 
+// The constant-offset segment `[begin, finish)` and the offset changes at its ends.
+interface Segment {
+    readonly begin: number;
+    readonly finish: number;
+    readonly before: number;
+    readonly after: number;
+}
+
+// Keeps the last segment, so consecutive runs query each transition once.
+function segmentLookup(cron: CronExpression): (second: number) => Segment {
+    let last: Segment | undefined;
+    return (second) => {
+        if (last && second >= last.begin && second < last.finish) return last;
+        // Transition queries are strict. Include a transition at `second`
+        // in the preceding lookup so its new offset owns that second.
+        const prev = zonedSecond(
+            Math.min(second + 1, MAX_SECOND),
+            cron.timeZone
+        ).getTimeZoneTransition("previous");
+        const next = zonedSecond(second, cron.timeZone).getTimeZoneTransition(
+            "next"
+        );
+        last = {
+            begin: prev ? prev.epochMilliseconds / 1000 : -MAX_SECOND,
+            finish: next ? next.epochMilliseconds / 1000 : MAX_SECOND + 1,
+            before: offsetChange(prev),
+            // Compatible projections use the first fold pass and forward gaps,
+            // so only the transition at the start can affect this segment.
+            after:
+                cron.disambiguation === "compatible" ? 0 : offsetChange(next),
+        };
+        return last;
+    };
+}
+
 function searchRuns(
     cron: CronExpression,
     boundary: bigint,
     inclusive: boolean,
     direction: Direction,
-    end = MAX_SECOND
+    end = MAX_SECOND,
+    segmentAt = segmentLookup(cron)
 ): Temporal.ZonedDateTime | null {
     // Whole epoch seconds are exact throughout Temporal's range. Round toward
     // the search direction, including before 1970 where bigint truncates up.
@@ -642,23 +671,9 @@ function searchRuns(
     const { timeZone, disambiguation } = cron;
     const reject = disambiguation === "reject";
     while (forward ? cursor <= limit : cursor >= limit) {
-        // Transition queries are strict. Include a transition at the cursor
-        // in the preceding lookup so its new offset owns that second.
-        const prev = zonedSecond(
-            Math.min(cursor + 1, MAX_SECOND),
-            timeZone
-        ).getTimeZoneTransition("previous");
-        const next = zonedSecond(cursor, timeZone).getTimeZoneTransition(
-            "next"
-        );
-        const begin = prev ? prev.epochMilliseconds / 1000 : -MAX_SECOND;
-        const finish = next ? next.epochMilliseconds / 1000 : MAX_SECOND + 1;
+        const { begin, finish, before, after } = segmentAt(cursor);
         const low = forward ? cursor : Math.max(begin, limit);
         const high = forward ? Math.min(finish - 1, limit) : cursor;
-        const before = offsetChange(prev);
-        // Compatible projections use the first fold pass and forward gaps,
-        // so only the transition at the start can affect this segment.
-        const after = disambiguation === "compatible" ? 0 : offsetChange(next);
         // A negative change repeats the end of one segment at the start
         // of the next. Clip the unselected pass in one jump.
         const secondPassEnd = begin - Math.min(before, 0);
@@ -823,9 +838,7 @@ export function cronRunsBetween(
     assertCronExpression(cron);
     assertInstantOrZoned(start, "start");
     assertInstantOrZoned(end, "end");
-    if (start.epochNanoseconds > end.epochNanoseconds) {
-        throw new RangeError("Expected start to be on or before end.");
-    }
+    assertOnOrBefore(start.epochNanoseconds > end.epochNanoseconds);
 
     const endSecond = Math.floor(end.epochMilliseconds / 1000);
     return (function* iterateCronRuns(): Generator<
@@ -833,10 +846,13 @@ export function cronRunsBetween(
         void,
         undefined
     > {
-        let next = searchRuns(cron, start.epochNanoseconds, true, 1, endSecond);
+        const segmentAt = segmentLookup(cron);
+        const search = (from: bigint, inclusive: boolean) =>
+            searchRuns(cron, from, inclusive, 1, endSecond, segmentAt);
+        let next = search(start.epochNanoseconds, true);
         while (next !== null) {
             yield next;
-            next = searchRuns(cron, next.epochNanoseconds, false, 1, endSecond);
+            next = search(next.epochNanoseconds, false);
         }
     })();
 }

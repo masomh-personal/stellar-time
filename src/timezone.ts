@@ -1,4 +1,5 @@
-import { getOrCreateCached } from "./internal/cache.js";
+import { MAX_NS } from "./internal/limits.js";
+import { type FormatterCache, zoneName } from "./internal/names.js";
 import {
     assertInstant,
     assertInstantOrZoned,
@@ -56,14 +57,14 @@ export interface FormatTimeZoneNameOptions {
     readonly style?: TimeZoneNameStyle;
 }
 
+const tzNameFormatCache: FormatterCache = new Map();
+
 const VALID_TZ_STYLES = new Set<string>([
     "short",
     "long",
     "shortOffset",
     "longOffset",
 ]);
-
-const tzNameFormatCache = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * Returns `true` if `id` is a valid IANA time zone identifier or offset string
@@ -181,9 +182,7 @@ export function isDST(zdt: Temporal.ZonedDateTime): boolean {
     if (id === "UTC" || id[0] === "+" || id[0] === "-") return false;
     // The new offset applies at the transition itself; "previous" is strict.
     const inclusive =
-        zdt.epochNanoseconds === 8_640_000_000_000_000_000_000n
-            ? zdt
-            : zdt.add({ nanoseconds: 1 });
+        zdt.epochNanoseconds === MAX_NS ? zdt : zdt.add({ nanoseconds: 1 });
     const prev = inclusive.getTimeZoneTransition("previous");
     const next = zdt.getTimeZoneTransition("next");
     const zdtNs = zdt.epochNanoseconds;
@@ -337,20 +336,7 @@ export function formatTimeZoneName(
         );
     }
 
-    const cacheKey = `${locale}|${zdt.timeZoneId}|${style}`;
-    const formatter = getOrCreateCached(
-        tzNameFormatCache,
-        cacheKey,
-        () =>
-            new Intl.DateTimeFormat(locale, {
-                timeZone: zdt.timeZoneId,
-                timeZoneName: style,
-            })
-    );
-
-    const parts = formatter.formatToParts(new Date(zdt.epochMilliseconds));
-    const tzPart = parts.find((part) => part.type === "timeZoneName");
-    return tzPart?.value ?? zdt.offset;
+    return zoneName(tzNameFormatCache, zdt, locale, style as TimeZoneNameStyle);
 }
 
 /**

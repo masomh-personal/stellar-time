@@ -48,7 +48,7 @@ Every engine runs the same consumer fixture covering:
 As a result:
 
 - **Verified by this harness:** Chromium (`160.x`), Firefox (`162.x`), and Playwright WebKit (`27.2`) across native, forced-polyfill, missing-`Temporal`, and Node SSR parity paths.
-- **Not yet verified by this harness:** Shipping **Safari on macOS** (`<= 27.2` with `temporal-polyfill/global`, and `27.3` Beta native `Temporal`) and **iOS Safari / WKWebView** (`<= 27.2` with `temporal-polyfill/global`, and `27.3` Beta native). Until tested on real Apple OS builds, treat shipping Safari `<= 27.2` as requiring `temporal-polyfill/global` per [Compatibility & Polyfill Setup](https://stellar-time.hamadeh.dev/guides/compatibility-and-setup/).
+- **Not yet verified by this harness:** Shipping **Safari on macOS** (`<= 27.2` with `temporal-polyfill/global`, and `27.3` native `Temporal`, released 2026-12-14) and **iOS Safari / WKWebView** (`<= 27.2` with `temporal-polyfill/global`, and `27.3` native). Until tested on real Apple OS builds, treat shipping Safari `<= 27.2` as requiring `temporal-polyfill/global` per [Compatibility & Polyfill Setup](https://stellar-time.hamadeh.dev/guides/compatibility-and-setup/).
 
 ## Reproducing Locally
 

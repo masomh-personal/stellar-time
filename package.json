@@ -1,19 +1,24 @@
 {
     "name": "stellar-time",
-    "version": "2.0.2",
-    "description": "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal",
+    "version": "2.1.0",
+    "description": "The date and time toolkit for Temporal: formatting, parsing, relative time, calendars, business time, recurrence and cron. Zero dependencies.",
     "keywords": [
         "business-days",
         "calendar",
         "cron",
         "date",
+        "date-fns",
+        "date-library",
         "datetime",
+        "dayjs",
         "dst",
         "duration",
         "esm",
         "format",
         "iana",
         "interval",
+        "luxon",
+        "moment",
         "parse",
         "recurrence",
         "relative-time",
@@ -44,55 +49,68 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": "./dist/index.js"
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
         },
         "./probe": {
             "types": "./dist/probe.d.ts",
-            "import": "./dist/probe.js"
+            "import": "./dist/probe.js",
+            "default": "./dist/probe.js"
         },
         "./compare": {
             "types": "./dist/compare.d.ts",
-            "import": "./dist/compare.js"
+            "import": "./dist/compare.js",
+            "default": "./dist/compare.js"
         },
         "./calendar": {
             "types": "./dist/calendar.d.ts",
-            "import": "./dist/calendar.js"
+            "import": "./dist/calendar.js",
+            "default": "./dist/calendar.js"
         },
         "./timezone": {
             "types": "./dist/timezone.d.ts",
-            "import": "./dist/timezone.js"
+            "import": "./dist/timezone.js",
+            "default": "./dist/timezone.js"
         },
         "./format": {
             "types": "./dist/format.d.ts",
-            "import": "./dist/format.js"
+            "import": "./dist/format.js",
+            "default": "./dist/format.js"
         },
         "./parse": {
             "types": "./dist/parse.d.ts",
-            "import": "./dist/parse.js"
+            "import": "./dist/parse.js",
+            "default": "./dist/parse.js"
         },
         "./relative": {
             "types": "./dist/relative.d.ts",
-            "import": "./dist/relative.js"
+            "import": "./dist/relative.js",
+            "default": "./dist/relative.js"
         },
         "./interop": {
             "types": "./dist/interop.d.ts",
-            "import": "./dist/interop.js"
+            "import": "./dist/interop.js",
+            "default": "./dist/interop.js"
         },
         "./interval": {
             "types": "./dist/interval.d.ts",
-            "import": "./dist/interval.js"
+            "import": "./dist/interval.js",
+            "default": "./dist/interval.js"
         },
         "./business": {
             "types": "./dist/business.d.ts",
-            "import": "./dist/business.js"
+            "import": "./dist/business.js",
+            "default": "./dist/business.js"
         },
         "./recurrence": {
             "types": "./dist/recurrence.d.ts",
-            "import": "./dist/recurrence.js"
+            "import": "./dist/recurrence.js",
+            "default": "./dist/recurrence.js"
         },
         "./cron": {
             "types": "./dist/cron.d.ts",
-            "import": "./dist/cron.js"
+            "import": "./dist/cron.js",
+            "default": "./dist/cron.js"
         }
     },
     "scripts": {

@@ -11,6 +11,9 @@
         "skipLibCheck": true,
         "noEmit": true
     },
-    "files": ["./node_modules/temporal-polyfill/types/global.d.ts"],
+    "files": [
+        "./node_modules/temporal-polyfill/types/global.d.ts",
+        "./types/intl.d.ts"
+    ],
     "include": ["../src/**/*.ts"]
 }

@@ -1,9 +1,9 @@
 ---
-title: Temporal date and time utilities for TypeScript
-description: Parse and format dates, handle time zones and build business calendars, recurring events and cron schedules with stellar-time.
+title: The date and time toolkit for Temporal
+description: Format, parse and compare Temporal dates, handle time zones and build business calendars, recurring events and cron schedules.
 template: splash
 hero:
-    tagline: TypeScript utilities for dates, time zones and scheduling. Work directly with Temporal values, from parsing a date to finding the next cron run.
+    tagline: The date and time toolkit for Temporal. Everyday formatting, parsing, relative time and calendar helpers, plus business time, recurrence and cron.
     actions:
         - text: Getting Started
           link: /guides/getting-started/
@@ -28,8 +28,8 @@ import FeatureCard from "../../components/FeatureCard.astro";
         <span class="stellar-metric-value">12</span>
         <span class="stellar-metric-title">Focused Modules</span>
         <span class="stellar-metric-label">
-            Formatting, strict parsing, DST time zones, intervals, SLAs, and
-            RRULE recurrence and cron.
+            Formatting, parsing, relative time, calendars, time zones,
+            intervals, SLAs, recurrence and cron.
         </span>
         <span class="stellar-metric-cta">Explore catalog →</span>
     </a>
@@ -174,7 +174,7 @@ const rule = parseRRule("FREQ=MONTHLY;BYDAY=3TU;COUNT=3", ny);
 `stellar-time` operates directly on the standard `globalThis.Temporal` API with **zero bundled polyfill**.
 
 - **Works natively today (0 kB polyfill):** Chrome 144+, Edge 144+, Firefox 139+, Node.js 26+, Bun 1.4+, Deno 2.7+, and Cloudflare Workers (`compatibility_date >= 2026-12-01`).
-- **Needs `temporal-polyfill` (`v1.x`) at app startup:** **Safari / iOS ≤ 27.2** (Safari 27.3 is in beta), **Node.js 22 / 24 LTS**, and **React Native (Hermes)**.
+- **Needs `temporal-polyfill` (`v1.x`) at app startup:** **Safari / iOS ≤ 27.2** (Safari 27.3, released December 2026, is native), **Node.js 22 / 24 LTS**, and **React Native (Hermes)**.
 
 For public websites targeting Safari today, conditionally load `temporal-polyfill/global` only when needed so Chrome and Firefox users pay **0 kB**:
 
@@ -185,6 +185,8 @@ if (!hasTemporalSupport()) {
     await import("temporal-polyfill/global");
 }
 ```
+
+Coming from another library? Read the guides for [date-fns](/guides/migrating-from-date-fns/), [Moment](/guides/migrating-from-moment/), [Luxon](/guides/migrating-from-luxon/) or [Day.js](/guides/migrating-from-dayjs/).
 
 Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-and-setup/) for copy-paste SPA, SSR, and Node LTS recipes.
 
@@ -209,7 +211,7 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         title="compare"
         subpath="stellar-time/compare"
         badge="7 Temporal types"
-        description="Type-safe comparisons, range checks with explicit inclusivity, clamping, min/max, and non-mutating sorting."
+        description="Comparisons, isToday/isPast/isFuture, range checks, clamping, min/max and non-mutating sorting."
         href="/examples/compare/"
         accent="sky"
     />
@@ -235,7 +237,7 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         title="format"
         subpath="stellar-time/format"
         badge="Bounded cache"
-        description="Zero-dependency token formatter with escaped literals and a 64-entry bounded Intl.DateTimeFormat cache."
+        description="Token formatter with localized month and weekday names, escaped literals and PlainYearMonth headers."
         href="/examples/format/"
         accent="emerald"
     />
@@ -243,7 +245,7 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         title="parse"
         subpath="stellar-time/parse"
         badge="No rollover"
-        description="Strict anchored pattern parsers rejecting impossible calendar dates, plus RFC 9557 ZonedDateTime and Instant helpers."
+        description="Strict pattern parsing with localized month names, plus ISO, RFC 3339 and RFC 9557 helpers."
         href="/examples/parse/"
         accent="emerald"
     />
@@ -269,7 +271,7 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         title="calendar"
         subpath="stellar-time/calendar"
         badge="DST-safe"
-        description="Type-preserving week, month, quarter, and year boundaries, lazy day generators, and fixed 6-week picker grids."
+        description="Period boundaries, same-week and same-quarter checks, weekday stepping, lazy days and month grids."
         href="/examples/calendar/"
         accent="violet"
     />
@@ -311,7 +313,7 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         title="recurrence"
         subpath="stellar-time/recurrence"
         badge="RFC 5545 RRULE"
-        description="DST-safe daily/weekly/monthly/yearly recurrence engine with exdates, lazy queries, and RRULE round-tripping."
+        description="DST-safe lazy recurrence with BYSETPOS positions, exdates and RRULE round-tripping."
         href="/examples/recurrence/"
         accent="amber"
     />

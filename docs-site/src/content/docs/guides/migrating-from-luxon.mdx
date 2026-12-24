@@ -1,0 +1,59 @@
+---
+title: "Migrating from Luxon"
+description: Map common Luxon calls to native Temporal and stellar-time.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+<Aside type="danger" title="Change your format strings">
+    `format(date, "yyyy-MM-dd")` does not throw. For 15 June 2026 it returns
+    `yyyy-06-M`: `stellar-time` passes unknown letters through, and `dd` is the
+    narrow weekday name. Use `YYYY-MM-DD`.
+</Aside>
+
+Luxon's `DateTime` is closest to `Temporal.ZonedDateTime`. Convert with `Temporal.Instant.fromEpochMilliseconds(dt.toMillis()).toZonedDateTimeISO(dt.zoneName)`. This works for IANA zones and `"UTC"`. Fixed-offset zones have names such as `UTC+5:30`, which `Temporal` rejects: pass the offset, `dt.toFormat("ZZ")` (`"+05:30"`), instead. See the [Luxon documentation](https://moment.github.io/luxon/#/) for the calls on the left.
+
+`Temporal` values are immutable and separate date-only, wall-clock, zoned and exact-time types, so pick the type first: `Temporal.PlainDate` for a birthday, `Temporal.ZonedDateTime` for a meeting, `Temporal.Instant` for a log timestamp. On Node 22/24, Safari 27.2 and earlier, and Hermes, load [`temporal-polyfill`](/guides/compatibility-and-setup/) first.
+
+## Common calls
+
+| Luxon                                        | Temporal or `stellar-time`                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `DateTime.now()`                             | `Temporal.Now.zonedDateTimeISO()`                                                    |
+| `DateTime.fromISO(s)`                        | `Temporal.PlainDate.from(s)`, `Temporal.ZonedDateTime.from(s)` (needs `[Zone/Name]`) |
+| `DateTime.fromFormat(s, "dd MMMM yyyy")`     | `parsePlainDate(s, "DD MMMM YYYY")`                                                  |
+| `dt.toFormat("yyyy-LL-dd")`                  | `format(date, "YYYY-MM-DD")`                                                         |
+| `dt.toFormat("cccc d MMMM")`                 | `format(date, "dddd D MMMM")`                                                        |
+| `dt.toLocaleString(DateTime.DATE_FULL)`      | `date.toLocaleString("en-US", { dateStyle: "long" })`                                |
+| `dt.plus({ days: 3 })`, `dt.minus(...)`      | `value.add({ days: 3 })`, `value.subtract(...)`                                      |
+| `a.diff(b, "days")`                          | `b.until(a, { largestUnit: "day" })`                                                 |
+| `dt.startOf("quarter")`                      | `startOfQuarter(value)`                                                              |
+| `a.hasSame(b, "week")`                       | `isSameWeek(a, b)`                                                                   |
+| `dt.toRelative()`, `dt.toRelativeCalendar()` | `formatRelative(value)`, `formatCalendarRelative(value, { now, unit })`              |
+| `dt.setZone(zone)`                           | `inTimeZone(value, zone)`                                                            |
+| `dt.isInDST`                                 | `isDST(zoned)`                                                                       |
+| `Interval`                                   | `stellar-time/interval`                                                              |
+
+A timestamp with only an offset or `Z`, such as `2026-06-15T09:00:00+05:30`, has no zone, and `Temporal.ZonedDateTime.from` throws. Use `Temporal.Instant.from(s).toZonedDateTimeISO(zone)` with the zone you want.
+
+## Example
+
+```ts
+import { isToday } from "stellar-time/compare";
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { formatRelative } from "stellar-time/relative";
+
+const date = parsePlainDate("15 June 2026", "D MMMM YYYY");
+format(date, "YYYY-MM-DD"); // "2026-06-15"
+format(date.add({ days: 10 }), "MMM D, YYYY"); // "Jun 25, 2026"
+date.until(date.add({ months: 1 }), { largestUnit: "day" }).days; // 30
+isToday(date, { now: date }); // true
+formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
+```
+
+## No direct equivalent
+
+- Invalid `DateTime` objects. `Temporal` and `stellar-time` throw `TypeError` or `RangeError`.
+- Macro tokens (`DDD`, `ff`) and ordinal or week-number tokens. Use `toLocaleString` or native fields (`date.dayOfYear`, `date.weekOfYear`).
+- Default locale and zone in `Settings`. Pass them per call.

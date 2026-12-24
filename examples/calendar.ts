@@ -1,6 +1,8 @@
 import {
     endOfQuarter,
     isLeapYear,
+    isSameWeek,
+    nextWeekday,
     localeWeekSettings,
     monthGrid,
     quarterOfYear,
@@ -37,4 +39,8 @@ console.log(
 );
 console.log(
     `en-US week start: ${startOfWeek(target, { weekStartsOn: us.firstDay }).toString()}`
+);
+console.log(`Next Friday: ${nextWeekday(target, 5).toString()}`);
+console.log(
+    `Same week as Sunday: ${isSameWeek(target, target.add({ days: 6 }))}`
 );

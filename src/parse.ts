@@ -1,10 +1,16 @@
 import { getOrCreateCached } from "./internal/cache.js";
+import { type FormatterCache, monthName } from "./internal/names.js";
 import {
+    hasToken,
+    TOKEN_PATTERN,
+    validateBrackets,
+} from "./internal/pattern.js";
+import {
+    assertDisambiguation,
     assertFiniteNumber,
     assertOptionsObject,
     assertString,
 } from "./internal/validation.js";
-import { validateBrackets } from "./internal/pattern.js";
 
 /**
  * Options for strict date parsing ({@link parsePlainDate} and {@link parsePlainDateTime}).
@@ -14,6 +20,10 @@ export interface ParseDateOptions {
      * Safe integer added to two-digit `YY` tokens. Defaults to `2000` (`"26"` → `2026`).
      */
     readonly twoDigitYearBase?: number;
+    /**
+     * BCP 47 locale of `MMMM` and `MMM` month names. Defaults to `"en-US"`.
+     */
+    readonly locale?: string;
 }
 
 /**
@@ -35,6 +45,8 @@ export interface ParseZonedDateTimeOptions {
 type ParseToken =
     | "YYYY"
     | "YY"
+    | "MMMM"
+    | "MMM"
     | "MM"
     | "M"
     | "DD"
@@ -53,9 +65,21 @@ type ParseToken =
     | "A"
     | "a";
 
+type MonthNameToken = "MMMM" | "MMM";
+
+interface MonthNames {
+    /** Case-folded name to month number. */
+    readonly byName: ReadonlyMap<string, number>;
+    /** Longest input text that can fold to one of the names. */
+    readonly maxLength: number;
+}
+
 interface CompiledPattern {
-    readonly regex: RegExp;
+    /** The matcher for `input`; only month names make it depend on the input. */
+    readonly regexFor: (input: string) => RegExp;
     readonly tokens: readonly ParseToken[];
+    readonly locale: string;
+    readonly months: ReadonlyMap<MonthNameToken, MonthNames>;
 }
 
 interface ParsedFields {
@@ -72,12 +96,10 @@ interface ParsedFields {
     meridiem?: "AM" | "PM";
 }
 
-const PARSE_TOKEN_REGEX =
-    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|dd|DD|D|HH|H|hh|h|mm|m|ss|s|SSSSSSSSS|SSSSSS|SSS|A|a|ZZ|Z|zzz/g;
-
+const nameFormatCache: FormatterCache = new Map();
 const compiledPatternCache = new Map<string, CompiledPattern>();
 
-const TOKEN_CAPTURE: Record<ParseToken, string> = {
+const TOKEN_CAPTURE: Record<Exclude<ParseToken, MonthNameToken>, string> = {
     YYYY: "(-?\\d{4})",
     YY: "(\\d{2})",
     MM: "(\\d{2})",
@@ -102,6 +124,8 @@ const TOKEN_CAPTURE: Record<ParseToken, string> = {
 const DATE_PARSE_TOKENS = new Set<ParseToken>([
     "YYYY",
     "YY",
+    "MMMM",
+    "MMM",
     "MM",
     "M",
     "DD",
@@ -125,37 +149,127 @@ const TIME_PARSE_TOKENS = new Set<ParseToken>([
 ]);
 
 const VALID_OFFSET_POLICIES = new Set(["ignore", "use", "prefer", "reject"]);
-const VALID_DISAMBIGUATION = new Set([
-    "compatible",
-    "earlier",
-    "later",
-    "reject",
-]);
-
 function escapeRegexLiteral(literal: string): string {
     return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Uppercase text may drop differences such as Greek accents. Lowercasing,
+// uppercasing and lowercasing again removes them from either case of input.
+function foldCase(text: string, locale: string): string {
+    return text
+        .toLocaleLowerCase(locale)
+        .toLocaleUpperCase(locale)
+        .toLocaleLowerCase(locale)
+        .normalize("NFC");
+}
+
+// Month names in the standalone, next-to-a-day and next-to-a-year forms, so
+// that `format` output parses back. Some locales (Greek) only give the
+// nominative next to a year.
+function monthNames(token: MonthNameToken, locale: string): MonthNames {
+    const style = token === "MMMM" ? "long" : "short";
+    const byName = new Map<string, number>();
+    let maxLength = 0;
+    for (let month = 1; month <= 12; month++) {
+        for (const beside of [undefined, "day", "year"] as const) {
+            const name = foldCase(
+                monthName(nameFormatCache, month, locale, style, beside),
+                locale
+            );
+            if ((byName.get(name) ?? month) !== month) {
+                throw new RangeError(
+                    `Token "${token}" is ambiguous in locale "${locale}": two months are named "${name}".`
+                );
+            }
+            byName.set(name, month);
+            // Decomposed input is longer, and may carry accents that folding
+            // removed from the name.
+            maxLength = Math.max(maxLength, name.normalize("NFD").length * 2);
+        }
+    }
+    return { byName, maxLength };
+}
+
+// A regex cannot compare by locale, so list the parts of `input` that are
+// month names. Longest first; literals around them stay case-sensitive.
+function namesSource(
+    input: string,
+    { byName, maxLength }: MonthNames,
+    locale: string
+): string {
+    const found = new Set<string>();
+    for (let start = 0; start < input.length; start++) {
+        const last = Math.min(start + maxLength, input.length);
+        for (let end = start + 1; end <= last; end++) {
+            const text = input.slice(start, end);
+            if (byName.has(foldCase(text, locale))) found.add(text);
+        }
+    }
+    const alternatives = Array.from(found, escapeRegexLiteral).sort(
+        (a, b) => b.length - a.length
+    );
+    // `(?!)` never matches.
+    return `(${alternatives.join("|") || "(?!)"})`;
+}
+
+function buildMatcher(
+    parts: readonly (string | MonthNameToken)[],
+    months: CompiledPattern["months"],
+    locale: string
+): CompiledPattern["regexFor"] {
+    if (months.size === 0) {
+        const regex = new RegExp(parts.join(""));
+        return () => regex;
+    }
+    return (input) => {
+        const sources = new Map(
+            Array.from(months, ([token, names]) => [
+                token,
+                namesSource(input, names, locale),
+            ])
+        );
+        return new RegExp(
+            parts
+                .map((part) => sources.get(part as MonthNameToken) ?? part)
+                .join("")
+        );
+    };
 }
 
 function compilePattern(
     pattern: string,
     allowedTokens: Set<ParseToken>,
-    context: string
+    context: string,
+    locale = "en-US"
 ): CompiledPattern {
-    const cacheKey = `${context}\0${pattern}`;
+    const localized =
+        allowedTokens.has("MMMM") && hasToken(pattern, ["MMMM", "MMM"]);
+    const cacheKey = `${context}\0${localized ? locale : ""}\0${pattern}`;
     return getOrCreateCached(compiledPatternCache, cacheKey, () => {
         validateBrackets(pattern, "parse");
         const tokens: ParseToken[] = [];
-        let regexSource = "^";
+        const months = new Map<MonthNameToken, MonthNames>();
+        // Regex sources, with name tokens left to fill in per input.
+        const parts: string[] = ["^"];
         let lastIndex = 0;
         let variableToken: ParseToken | undefined;
 
         function appendLiteral(literal: string): void {
             // Empty escapes, digits and fixed-width fields cannot delimit two variable fields.
             if (/\D/.test(literal)) variableToken = undefined;
-            regexSource += escapeRegexLiteral(literal);
+            parts.push(escapeRegexLiteral(literal));
         }
 
-        for (const match of pattern.matchAll(PARSE_TOKEN_REGEX)) {
+        function setVariable(token: ParseToken): void {
+            if (variableToken !== undefined) {
+                throw new RangeError(
+                    `Ambiguous numeric fields "${variableToken}" and "${token}" in ${context}. Use a non-digit separator or fixed-width tokens.`
+                );
+            }
+            variableToken = token;
+        }
+
+        for (const match of pattern.matchAll(TOKEN_PATTERN)) {
             const matchIndex = match.index;
             if (matchIndex > lastIndex) {
                 appendLiteral(pattern.slice(lastIndex, matchIndex));
@@ -170,28 +284,39 @@ function compilePattern(
                         `Token "${token}" is not supported in ${context}.`
                     );
                 }
-                if (token === "A" || token === "a") {
-                    variableToken = undefined;
-                } else if (token.length === 1) {
-                    if (variableToken !== undefined) {
-                        throw new RangeError(
-                            `Ambiguous numeric fields "${variableToken}" and "${token}" in ${context}. Use a non-digit separator or fixed-width tokens.`
-                        );
+                if (token === "MMMM" || token === "MMM") {
+                    const names =
+                        months.get(token) ?? monthNames(token, locale);
+                    // Names such as "6月" behave like variable-width numbers.
+                    if (
+                        [...names.byName.keys()].some((n) => /\p{Nd}/u.test(n))
+                    ) {
+                        setVariable(token);
+                    } else {
+                        variableToken = undefined;
                     }
-                    variableToken = token;
+                    months.set(token, names);
+                    parts.push(token);
+                } else {
+                    if (token === "A" || token === "a") {
+                        variableToken = undefined;
+                    } else if (token.length === 1) {
+                        setVariable(token);
+                    }
+                    parts.push(TOKEN_CAPTURE[token]);
                 }
                 tokens.push(token);
-                regexSource += TOKEN_CAPTURE[token];
             }
             lastIndex = matchIndex + match[0].length;
         }
 
         if (lastIndex < pattern.length) {
-            regexSource += escapeRegexLiteral(pattern.slice(lastIndex));
+            parts.push(escapeRegexLiteral(pattern.slice(lastIndex)));
         }
-        regexSource += "$";
+        parts.push("$");
 
-        return { regex: new RegExp(regexSource), tokens };
+        const regexFor = buildMatcher(parts, months, locale);
+        return { regexFor, tokens, locale, months };
     });
 }
 
@@ -214,7 +339,7 @@ function extractFields(
     compiled: CompiledPattern,
     twoDigitYearBase: number
 ): ParsedFields {
-    const match = compiled.regex.exec(input);
+    const match = compiled.regexFor(input).exec(input);
     if (match === null) {
         throw new RangeError(
             `Input "${input}" does not match pattern "${pattern}".`
@@ -235,6 +360,17 @@ function extractFields(
                     fields,
                     "year",
                     twoDigitYearBase + Number.parseInt(raw, 10)
+                );
+                break;
+            case "MMMM":
+            case "MMM":
+                assignField(
+                    fields,
+                    "month",
+                    // The regex only matches listed names.
+                    compiled.months
+                        .get(token)!
+                        .byName.get(foldCase(raw, compiled.locale))!
                 );
                 break;
             case "MM":
@@ -286,16 +422,36 @@ function extractFields(
     return fields;
 }
 
-function resolveTwoDigitYearBase(options?: ParseDateOptions): number {
+function resolveDateOptions(options?: ParseDateOptions): {
+    readonly yearBase: number;
+    readonly locale: string;
+} {
     assertOptionsObject(options);
-    const { twoDigitYearBase: base = 2000 } = options ?? {};
-    assertFiniteNumber(base, "options.twoDigitYearBase");
-    if (!Number.isSafeInteger(base)) {
+    const { twoDigitYearBase: yearBase = 2000, locale = "en-US" } =
+        options ?? {};
+    assertFiniteNumber(yearBase, "options.twoDigitYearBase");
+    if (!Number.isSafeInteger(yearBase)) {
         throw new RangeError(
             "Expected options.twoDigitYearBase to be a safe integer."
         );
     }
-    return base;
+    assertString(locale, "options.locale");
+    if (locale !== "en-US") {
+        Intl.getCanonicalLocales(locale);
+    }
+    return { yearBase, locale };
+}
+
+function requireDate(
+    { year, month, day }: ParsedFields,
+    context: string
+): { year: number; month: number; day: number } {
+    if (year === undefined || month === undefined || day === undefined) {
+        throw new RangeError(
+            `${context} pattern must include year, month, and day tokens.`
+        );
+    }
+    return { year, month, day };
 }
 
 function resolveHour(fields: ParsedFields): number {
@@ -345,20 +501,22 @@ function resolveHour(fields: ParsedFields): number {
  * Strictly parses a date string into a `Temporal.PlainDate` using `pattern`.
  *
  * Rejects invalid calendar dates (such as `"2026-02-30"`) with `RangeError`
- * rather than silently rolling over. Each numeric run may contain at most
+ * rather than silently rolling over. `MMMM` and `MMM` match Gregorian month
+ * names of `options.locale`, ignoring case. Each numeric run may contain at most
  * one variable-width field: use `YYYYMMDD` or `YYYY-M-D` instead of `YYYYMD`.
  *
  * @param input - Input string to parse.
- * @param pattern - Pattern composed of `YYYY`, `YY`, `MM`, `M`, `DD`, `D`, and `[...]` literals.
- * @param options - Optional `twoDigitYearBase` (default `2000`).
+ * @param pattern - Pattern composed of `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`, and `[...]` literals.
+ * @param options - Optional `twoDigitYearBase` (default `2000`) and `locale` (default `"en-US"`).
  * @returns The parsed `Temporal.PlainDate`.
  * @throws {TypeError} If `input` or `pattern` is not a string or option types are invalid.
- * @throws {RangeError} If the pattern is invalid or ambiguous, the input does not match, the date is invalid, or the year base is not a safe integer.
+ * @throws {RangeError} If the pattern is invalid or ambiguous, the input does not match, the date is invalid, the year base is not a safe integer, or `options.locale` is invalid or names two months alike.
  * @example
  * ```ts
  * import { parsePlainDate } from "stellar-time/parse";
  *
  * parsePlainDate("2026-06-15", "YYYY-MM-DD");
+ * parsePlainDate("15 juin 2026", "D MMMM YYYY", { locale: "fr-FR" });
  * ```
  */
 export function parsePlainDate(
@@ -368,28 +526,18 @@ export function parsePlainDate(
 ): Temporal.PlainDate {
     assertString(input, "input");
     assertString(pattern, "pattern");
-    const yearBase = resolveTwoDigitYearBase(options);
+    const { yearBase, locale } = resolveDateOptions(options);
     const compiled = compilePattern(
         pattern,
         DATE_PARSE_TOKENS,
-        "parsePlainDate"
+        "parsePlainDate",
+        locale
     );
     const fields = extractFields(input, pattern, compiled, yearBase);
 
-    if (
-        fields.year === undefined ||
-        fields.month === undefined ||
-        fields.day === undefined
-    ) {
-        throw new RangeError(
-            "parsePlainDate pattern must include year, month, and day tokens."
-        );
-    }
-
-    return Temporal.PlainDate.from(
-        { year: fields.year, month: fields.month, day: fields.day },
-        { overflow: "reject" }
-    );
+    return Temporal.PlainDate.from(requireDate(fields, "parsePlainDate"), {
+        overflow: "reject",
+    });
 }
 
 /**
@@ -455,10 +603,10 @@ const DATETIME_PARSE_TOKENS = new Set<ParseToken>([
  *
  * @param input - Input string to parse.
  * @param pattern - Pattern composed of date, time, and `[...]` literal tokens.
- * @param options - Optional `twoDigitYearBase` (default `2000`).
+ * @param options - Optional `twoDigitYearBase` (default `2000`) and `locale` (default `"en-US"`).
  * @returns The parsed `Temporal.PlainDateTime`.
  * @throws {TypeError} If `input` or `pattern` is not a string or option types are invalid.
- * @throws {RangeError} If the pattern is invalid or ambiguous, the input does not match, date/time fields are invalid, or the year base is not a safe integer.
+ * @throws {RangeError} If the pattern is invalid or ambiguous, the input does not match, date/time fields are invalid, the year base is not a safe integer, or `options.locale` is invalid or names two months alike.
  * @example
  * ```ts
  * import { parsePlainDateTime } from "stellar-time/parse";
@@ -474,30 +622,21 @@ export function parsePlainDateTime(
 ): Temporal.PlainDateTime {
     assertString(input, "input");
     assertString(pattern, "pattern");
-    const yearBase = resolveTwoDigitYearBase(options);
+    const { yearBase, locale } = resolveDateOptions(options);
     const compiled = compilePattern(
         pattern,
         DATETIME_PARSE_TOKENS,
-        "parsePlainDateTime"
+        "parsePlainDateTime",
+        locale
     );
     const fields = extractFields(input, pattern, compiled, yearBase);
 
-    if (
-        fields.year === undefined ||
-        fields.month === undefined ||
-        fields.day === undefined
-    ) {
-        throw new RangeError(
-            "parsePlainDateTime pattern must include year, month, and day tokens."
-        );
-    }
+    const date = requireDate(fields, "parsePlainDateTime");
     const hour = resolveHour(fields);
 
     return Temporal.PlainDateTime.from(
         {
-            year: fields.year,
-            month: fields.month,
-            day: fields.day,
+            ...date,
             hour,
             minute: fields.minute ?? 0,
             second: fields.second ?? 0,
@@ -538,12 +677,7 @@ export function parseZonedDateTime(
             `Invalid offset option "${String(offset)}". Expected "ignore", "use", "prefer", or "reject".`
         );
     }
-    assertString(disambiguation, "options.disambiguation");
-    if (!VALID_DISAMBIGUATION.has(disambiguation)) {
-        throw new RangeError(
-            `Invalid disambiguation option "${String(disambiguation)}". Expected "compatible", "earlier", "later", or "reject".`
-        );
-    }
+    assertDisambiguation(disambiguation, "disambiguation option");
     return Temporal.ZonedDateTime.from(input, { offset, disambiguation });
 }
 

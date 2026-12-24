@@ -257,6 +257,13 @@ export const standaloneRows = [
     },
 ];
 
+<Aside type="note" title="Measured before 2.0.0">
+    The tables on this page were measured on a `stellar-time` 2.0.0 pre-release
+    and have not been rerun for 2.1.0. See the [2.1.0
+    timings](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#210)
+    for the paths that release made faster.
+</Aside>
+
 Benchmarks live in `scripts/bench.mjs` and run directly against the compiled pure-ESM `dist/` output on both **Node.js v26.15.0 (V8)** and **Bun v1.4.5 (JSC)** (AMD Ryzen 7 9800X3D, native Temporal, ICU 79.1, tzdata 2026e; warmup + auto-calibrated batched samples). Times are medians (p50) of batch averages; rates are their reciprocals. Results vary between runs, especially on Node, so compare reruns on the same machine.
 
 ```bash title="Terminal"
@@ -328,9 +335,9 @@ Median per-operation latency and throughput across all runtime subpaths:
     script="scripts/bench.mjs"
 />
 
-## v1 vs v2
+## v1.0.1 vs 2.0.0 pre-release
 
-Same host and runtimes, `scripts/bench.mjs` run against v1.0.1 and v2. Median µs per operation, lower of two runs.
+Same host and runtimes, `scripts/bench.mjs` run against v1.0.1 and the 2.0.0 pre-release. Median µs per operation, lower of two runs.
 
 | Case                                     | Node v1 | Node v2 | Bun v1 | Bun v2 |
 | ---------------------------------------- | ------: | ------: | -----: | -----: |

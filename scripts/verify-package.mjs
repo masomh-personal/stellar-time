@@ -138,6 +138,7 @@ function checkMetadata({ pkg, dir }) {
         expected[name === "index" ? "." : `./${name}`] = {
             types: `./dist/${name}.d.ts`,
             import: `./dist/${name}.js`,
+            default: `./dist/${name}.js`,
         };
     }
     assert.deepEqual(pkg.exports, expected);
@@ -151,6 +152,9 @@ function checkFiles({ files, dir }) {
         ...modules,
         "internal/cache",
         "internal/dates",
+        "internal/limits",
+        "internal/names",
+        "internal/now",
         "internal/pattern",
         "internal/validation",
     ]) {
@@ -280,8 +284,19 @@ if (major !== "bun") {
 }
 `;
 
+// The package is ESM only, but Node 22.12+ can `require` it.
+const commonjs = `
+const assert = require("node:assert/strict");
+assert.ok(globalThis.Temporal);
+const api = require("stellar-time");
+const calendar = require("stellar-time/calendar");
+assert.equal(api.isLeapYear, calendar.isLeapYear);
+assert.equal(calendar.isLeapYear(2028), true);
+`;
+
 function checkRuntimes(cwd) {
     writeFileSync(join(cwd, "consumer.mjs"), runtime);
+    writeFileSync(join(cwd, "consumer.cjs"), commonjs);
     for (const version of nodes) {
         const major = version.split(".")[0];
         const node = join(cwd, `node_modules/node${major}/bin/node`);
@@ -291,6 +306,11 @@ function checkRuntimes(cwd) {
             console.log(`Node ${version}: ${mode}`);
             run(cwd, node, ["consumer.mjs", major, mode]);
         }
+        console.log(`Node ${version}: require()`);
+        run(cwd, node, [
+            ...(major === "26" ? [] : ["--import", "temporal-polyfill/global"]),
+            "consumer.cjs",
+        ]);
     }
     console.log("Bun: native");
     run(cwd, "bun", ["consumer.mjs", "bun", "native"]);

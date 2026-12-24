@@ -1,0 +1,62 @@
+---
+title: "Migrating from date-fns"
+description: Map common date-fns calls to native Temporal and stellar-time.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+<Aside type="danger" title="Change your format strings">
+    `format(date, "yyyy-MM-dd")` does not throw. For 15 June 2026 it returns
+    `yyyy-06-M`: `stellar-time` passes unknown letters through, and `dd` is the
+    narrow weekday name. Use `YYYY-MM-DD`.
+</Aside>
+
+date-fns works on `Date`. Convert existing values once with `fromDate` from `stellar-time/interop`, then stay in `Temporal`. See the [date-fns documentation](https://date-fns.org/docs/Getting-Started) for the calls on the left.
+
+`Temporal` values are immutable and separate date-only, wall-clock, zoned and exact-time types, so pick the type first: `Temporal.PlainDate` for a birthday, `Temporal.ZonedDateTime` for a meeting, `Temporal.Instant` for a log timestamp. On Node 22/24, Safari 27.2 and earlier, and Hermes, load [`temporal-polyfill`](/guides/compatibility-and-setup/) first.
+
+## Common calls
+
+| date-fns                                      | Temporal or `stellar-time`                                            |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| `format(d, "yyyy-MM-dd")`                     | `format(date, "YYYY-MM-DD")`                                          |
+| `format(d, "EEEE, d MMMM")`                   | `format(date, "dddd, D MMMM")`                                        |
+| `parse(s, "dd/MM/yyyy", new Date())`          | `parsePlainDate(s, "DD/MM/YYYY")`                                     |
+| `parseISO(s)`                                 | `Temporal.PlainDate.from(s)`, `Temporal.Instant.from(s)`              |
+| `addDays(d, 3)`, `subMonths(d, 1)`            | `date.add({ days: 3 })`, `date.subtract({ months: 1 })`               |
+| `differenceInCalendarDays(a, b)`              | `b.toPlainDate().until(a.toPlainDate(), { largestUnit: "day" }).days` |
+| `isBefore`, `isAfter`, `isWithinInterval`     | `isBefore`, `isAfter`, `isBetween`                                    |
+| `min`, `max`, `clamp`, `compareAsc`           | `min`, `max`, `clamp`, `compareTemporal`                              |
+| `isToday`, `isPast`, `isFuture`               | `isToday`, `isPast`, `isFuture` (inject `now` in tests)               |
+| `isSameDay`, `isSameWeek`, `isSameQuarter`    | `isSameDay`, `isSameWeek(a, b, { weekStartsOn: 7 })`, `isSameQuarter` |
+| `nextMonday(d)`, `previousFriday(d)`          | `nextWeekday(date, 1)`, `previousWeekday(date, 5)`                    |
+| `startOfWeek`, `endOfMonth`                   | `startOfWeek(date, { weekStartsOn: 7 })`, `endOfMonth(date)`          |
+| `eachDayOfInterval({ start, end })`           | `eachDayOfInterval(start, end)` (lazy)                                |
+| `addBusinessDays(d, 5)`                       | `addBusinessDays(date, 5, calendar)`, with holidays                   |
+| `formatDistanceToNow(d, { addSuffix: true })` | `formatRelative(date)` (rounding and wording differ)                  |
+| `formatDuration(duration)`                    | `formatDuration(Temporal.Duration.from(duration))`                    |
+| `new TZDate(...)` from `@date-fns/tz`         | `Temporal.ZonedDateTime`, `inTimeZone`                                |
+
+`differenceInCalendarDays` ignores times, so convert zoned and date-time values to `PlainDate` first; `PlainDate` values need no `toPlainDate()`. date-fns weeks start on Sunday by default, while `stellar-time` weeks start on Monday: pass `weekStartsOn: 7` to keep the date-fns behavior.
+
+## Example
+
+```ts
+import { isToday } from "stellar-time/compare";
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { formatRelative } from "stellar-time/relative";
+
+const date = parsePlainDate("15 June 2026", "D MMMM YYYY");
+format(date, "YYYY-MM-DD"); // "2026-06-15"
+format(date.add({ days: 10 }), "MMM D, YYYY"); // "Jun 25, 2026"
+date.until(date.add({ months: 1 }), { largestUnit: "day" }).days; // 30
+isToday(date, { now: date }); // true
+formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
+```
+
+## No direct equivalent
+
+- Ordinal and other tokens (`do`, `Q`, `w`) and localized presets (`PPP`). Use `toLocaleString` for localized presets.
+- `formatDistance` phrases such as "about 1 month". `formatRelative` uses `Intl.RelativeTimeFormat`.
+- Importing a locale object. Pass a BCP 47 string as `locale`.

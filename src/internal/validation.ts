@@ -1,4 +1,4 @@
-export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+import type { DayOfWeek } from "../calendar.js";
 
 const hasGlobalTemporal = (): boolean =>
     typeof globalThis.Temporal === "object" && globalThis.Temporal !== null;
@@ -223,5 +223,82 @@ export function assertIterable<T>(
         typeof (value as Iterable<T>)[Symbol.iterator] !== "function"
     ) {
         throw new TypeError(`Expected ${name} to be an iterable.`);
+    }
+}
+
+export function assertIntegerInRange(
+    value: unknown,
+    min: number,
+    max: number,
+    name: string
+): asserts value is number {
+    assertNumber(value, name);
+    if (!Number.isInteger(value) || value < min || value > max) {
+        throw new RangeError(
+            `Expected ${name} to be an integer between ${min} and ${max}, received ${String(value)}.`
+        );
+    }
+}
+
+const VALID_DISAMBIGUATIONS = new Set([
+    "compatible",
+    "earlier",
+    "later",
+    "reject",
+]);
+
+export function assertDisambiguation(
+    value: unknown,
+    label = "disambiguation"
+): asserts value is "compatible" | "earlier" | "later" | "reject" {
+    assertString(value, "options.disambiguation");
+    if (!VALID_DISAMBIGUATIONS.has(value)) {
+        throw new RangeError(
+            `Invalid ${label} "${value}". Expected "compatible", "earlier", "later", or "reject".`
+        );
+    }
+}
+
+export function assertOnOrBefore(reversed: boolean): void {
+    if (reversed) {
+        throw new RangeError("Expected start to be on or before end.");
+    }
+}
+
+export function assertNotAfter(reversed: boolean): void {
+    if (reversed) {
+        throw new RangeError("Expected start to be less than or equal to end.");
+    }
+}
+
+function dateKind(value: unknown, yearMonth: boolean): string | null {
+    if (isPlainDate(value)) return "PlainDate";
+    if (isPlainDateTime(value)) return "PlainDateTime";
+    if (isZonedDateTime(value)) return "ZonedDateTime";
+    return yearMonth && isPlainYearMonth(value) ? "PlainYearMonth" : null;
+}
+
+/**
+ * Requires two date-bearing values (or `PlainYearMonth` when `yearMonth` is
+ * true) of the same Temporal class.
+ */
+export function assertSameDateKind(
+    a: unknown,
+    b: unknown,
+    yearMonth = false
+): void {
+    const kindA = dateKind(a, yearMonth);
+    const kindB = dateKind(b, yearMonth);
+    if (kindA === null || kindB === null) {
+        throw new TypeError(
+            yearMonth
+                ? "Expected PlainDate, PlainDateTime, ZonedDateTime, or PlainYearMonth values."
+                : "Expected PlainDate, PlainDateTime, or ZonedDateTime values."
+        );
+    }
+    if (kindA !== kindB) {
+        throw new TypeError(
+            `Cannot compare Temporal.${kindA} with Temporal.${kindB}.`
+        );
     }
 }

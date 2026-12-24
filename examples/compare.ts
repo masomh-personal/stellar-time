@@ -1,4 +1,11 @@
-import { clamp, isBetween, max, min, sortAsc } from "stellar-time/compare";
+import {
+    clamp,
+    isBetween,
+    isPast,
+    max,
+    min,
+    sortAsc,
+} from "stellar-time/compare";
 
 const windowStart = Temporal.PlainDate.from("2026-06-01");
 const windowEnd = Temporal.PlainDate.from("2026-06-30");
@@ -24,3 +31,6 @@ console.log(
         "[)"
     )}`
 );
+
+// Inject `now` for deterministic results; it defaults to the system clock.
+console.log(`Window has started: ${isPast(windowStart, { now: windowEnd })}`);

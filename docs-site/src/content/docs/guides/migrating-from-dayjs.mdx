@@ -1,0 +1,49 @@
+---
+title: "Migrating from Day.js"
+description: Map common Day.js calls to native Temporal and stellar-time.
+---
+
+Many `format` tokens match, and the plugins Day.js needs for time zones, parsing and relative time are not needed here. See the [Day.js documentation](https://day.js.org/docs/en/installation/installation) for the calls on the left.
+
+`Temporal` values are immutable and separate date-only, wall-clock, zoned and exact-time types, so pick the type first: `Temporal.PlainDate` for a birthday, `Temporal.ZonedDateTime` for a meeting, `Temporal.Instant` for a log timestamp. On Node 22/24, Safari 27.2 and earlier, and Hermes, load [`temporal-polyfill`](/guides/compatibility-and-setup/) first.
+
+## Common calls
+
+| Day.js                                             | Temporal or `stellar-time`                              |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `dayjs()`                                          | `Temporal.Now.plainDateTimeISO()`                       |
+| `dayjs(s, "DD/MM/YYYY", true)` (CustomParseFormat) | `parsePlainDate(s, "DD/MM/YYYY")`                       |
+| `d.format("YYYY-MM-DD")`                           | `format(date, "YYYY-MM-DD")`                            |
+| `d.add(3, "day")`, `d.subtract(1, "month")`        | `date.add({ days: 3 })`, `date.subtract({ months: 1 })` |
+| `a.diff(b, "day")`                                 | `b.until(a, { largestUnit: "day" }).days`               |
+| `d.startOf("month")`                               | `startOfMonth(date)`                                    |
+| `d.isToday()` (IsToday)                            | `isToday(date)`                                         |
+| `d.isSame(x, "day")`, `d.isBefore(x)`              | `isSameDay(date, x)`, `isBefore(date, x)`               |
+| `d.isBetween(a, b)` (IsBetween)                    | `isBetween(date, a, b, "()")`                           |
+| `dayjs.min(...)`, `dayjs.max(...)` (MinMax)        | `min([...])`, `max([...])`                              |
+| `d.fromNow()` (RelativeTime)                       | `formatRelative(value)` (wording differs)               |
+| `dayjs.duration(...)` (Duration)                   | `Temporal.Duration.from(...)`, `formatDuration`         |
+| `d.tz(zone)` (Timezone)                            | `inTimeZone(instant, zone)`                             |
+| `d.quarter()` (QuarterOfYear)                      | `quarterOfYear(date)`                                   |
+
+## Example
+
+```ts
+import { isToday } from "stellar-time/compare";
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { formatRelative } from "stellar-time/relative";
+
+const date = parsePlainDate("15 June 2026", "D MMMM YYYY");
+format(date, "YYYY-MM-DD"); // "2026-06-15"
+format(date.add({ days: 10 }), "MMM D, YYYY"); // "Jun 25, 2026"
+date.until(date.add({ months: 1 }), { largestUnit: "day" }).days; // 30
+isToday(date, { now: date }); // true
+formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
+```
+
+## No direct equivalent
+
+- AdvancedFormat tokens (`Q`, `Do`, `k`, `X`, `x`) and LocalizedFormat (`L`, `LL`). Use native fields or `toLocaleString`.
+- `d` (weekday number). Use `date.dayOfWeek` (`1` = Monday, not `0` = Sunday).
+- Plugin registration and global locale state.

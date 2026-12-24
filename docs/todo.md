@@ -15,6 +15,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
+- [ ] [P1] Review `release/2.1.0` (uncommitted), then merge; merging publishes to npm (added 2026-12-24)
+
 ## Waiting / Blocked
 
 - [ ] [P2] Recheck two moderate docs-only `minimatch` advisories when TypeDoc updates its `^10.2.5` range. Overriding to 11.0.13 breaks TypeDoc 0.28.20 (`mini.matchOne is not a function`). Remove the `css-what` override once SVGO and `css-select` accept ≥8.1.0 (added 2026-12-12)
@@ -25,6 +27,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] Implement 2.1.0 on `release/2.1.0`: fixes, performance, cleanup, general-purpose features, migration guides (done 2026-12-24)
 - [x] [P1] Released v2.0.2; verified npm README, tarball and live API docs. [Post-release checks](https://github.com/masomh-personal/stellar-time/actions/runs/49327985856) passed on retry after a transient tarball 404 (done 2026-12-14)
 
 - [x] [P2] Group typed exceptions on 114 API pages, including `eachHour` overloads; verified 210 distinct per-page entries and no duplicate Throws headings (done 2026-12-14)

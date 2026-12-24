@@ -211,7 +211,7 @@ formatCalendarRelative(Temporal.PlainDate.from("2026-02-28"), {
 
 ## Performance and size
 
-Benchmarks were measured on the same host with Node 26.15.0 and Bun 1.4.5, v1.0.1 against v2. Values are median microseconds per operation. The full tables are in [v2 baseline measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md).
+Benchmarks were measured on the same host with Node 26.15.0 and Bun 1.4.5, v1.0.1 against a 2.0.0 pre-release. Values are median microseconds per operation. The full tables are in [v2 baseline measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md).
 
 | Case                                       | v1 (Node) | v2 (Node) |
 | ------------------------------------------ | --------: | --------: |
@@ -224,4 +224,4 @@ Benchmarks were measured on the same host with Node 26.15.0 and Bun 1.4.5, v1.0.
 
 Zoned boundaries now inspect the offset changes around the boundary, which costs about 1.5 µs. Other cases are within noise or faster.
 
-The minified, gzipped browser bundle of the whole root namespace grew from 20,301 to 22,823 bytes (+12%). Most of the growth is in `business` (+975 B), `parse` (+814 B) and `calendar` (+647 B); `interval` shrank by 248 B. Importing single subpaths or functions keeps tree-shaking: a root import of one function bundles the same code as its subpath import.
+In 2.0.0, the minified, gzipped browser bundle of the whole root namespace grew from 20,301 to 22,823 bytes (+12%). Most of the growth is in `business` (+975 B), `parse` (+814 B) and `calendar` (+647 B); `interval` shrank by 248 B. Importing single subpaths or functions keeps tree-shaking: a root import of one function bundles the same code as its subpath import.

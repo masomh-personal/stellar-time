@@ -1,9 +1,14 @@
+import { epochDay } from "./internal/dates.js";
+import { DAY_NS, MAX_NS } from "./internal/limits.js";
 import {
     assertBoolean,
     assertDayOfWeek,
+    assertIntegerInRange,
+    assertOnOrBefore,
     assertOptionsObject,
     assertPlainDate,
     assertPlainYearMonth,
+    assertSameDateKind,
     assertString,
     isPlainDate,
     isPlainDateTime,
@@ -96,9 +101,6 @@ type Boundary<T extends CalendarDateInput> = T extends Temporal.PlainDate
       ? Temporal.PlainDateTime
       : Temporal.ZonedDateTime;
 
-const DAY_NS = 86_400_000_000_000n;
-const INSTANT_LIMIT = 100_000_000n * DAY_NS;
-
 // Every legal offset has magnitude < 24 hours. Inspect each constant-offset
 // segment around the wall boundary: the next midnight can precede a second
 // visit to the date (Goose Bay), or a whole boundary date can be skipped.
@@ -116,15 +118,15 @@ function zonedBoundary(
             original.timeZoneId,
             original.calendarId
         );
-    if (low >= INSTANT_LIMIT) return at(INSTANT_LIMIT);
-    if (high <= -INSTANT_LIMIT) return at(-INSTANT_LIMIT);
+    if (low >= MAX_NS) return at(MAX_NS);
+    if (high <= -MAX_NS) return at(-MAX_NS);
 
-    let cursor = at(low < -INSTANT_LIMIT ? -INSTANT_LIMIT : low);
+    let cursor = at(low < -MAX_NS ? -MAX_NS : low);
     let latest: bigint | undefined;
     while (true) {
         const first = cursor.epochNanoseconds;
         const next = cursor.getTimeZoneTransition("next");
-        const last = next ? next.epochNanoseconds - 1n : INSTANT_LIMIT;
+        const last = next ? next.epochNanoseconds - 1n : MAX_NS;
         const candidate = wall - BigInt(cursor.offsetNanoseconds);
         if (end) {
             if (candidate >= first)
@@ -148,10 +150,11 @@ function boundary<T extends CalendarDateInput>(
     end: boolean
 ): Boundary<T> {
     if (isZonedDateTime(original)) {
-        const epochDay = new Temporal.PlainDate(1970, 1, 1).until(
-            date.withCalendar("iso8601")
-        ).days;
-        return zonedBoundary(original, epochDay + days, end) as Boundary<T>;
+        return zonedBoundary(
+            original,
+            epochDay(date) + days,
+            end
+        ) as Boundary<T>;
     }
     const target = days === 0 ? date : date.add({ days });
     if (isPlainDate(original)) return target as Boundary<T>;
@@ -176,11 +179,11 @@ function monthBoundary<T extends CalendarDateInput>(
     end: boolean
 ): Boundary<T> {
     if (months !== 0 && isZonedDateTime(original)) {
-        const limit = end ? INSTANT_LIMIT : -INSTANT_LIMIT;
+        const limit = end ? MAX_NS : -MAX_NS;
         // A twelve-month period fits within 400 days, including offset
         // changes. Check the edge month before attempting a date outside it.
         const remaining =
-            INSTANT_LIMIT -
+            MAX_NS -
             (end ? original.epochNanoseconds : -original.epochNanoseconds);
         if (remaining < 400n * DAY_NS) {
             const edge = new Temporal.ZonedDateTime(
@@ -218,11 +221,7 @@ function resolveFiscalStartMonth(options?: FiscalOptions): number {
             "Expected options.startMonth to be a number between 1 and 12."
         );
     }
-    if (!Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12) {
-        throw new RangeError(
-            `Expected options.startMonth to be an integer between 1 and 12, received ${String(startMonth)}.`
-        );
-    }
+    assertIntegerInRange(startMonth, 1, 12, "options.startMonth");
     return startMonth;
 }
 
@@ -738,11 +737,6 @@ export interface LocaleWeekSettings {
     readonly weekend: readonly DayOfWeek[];
 }
 
-interface WeekInfoLocale {
-    getWeekInfo?: () => unknown;
-    weekInfo?: unknown;
-}
-
 /**
  * Reads a locale's first day of week and weekend days from the runtime's
  * CLDR data. ECMA-402 does not expose minimum days in the first week, so
@@ -764,7 +758,10 @@ interface WeekInfoLocale {
  */
 export function localeWeekSettings(locale: string): LocaleWeekSettings {
     assertString(locale, "locale");
-    const tag = new Intl.Locale(locale) as Intl.Locale & WeekInfoLocale;
+    // Older engines expose the `weekInfo` getter instead of `getWeekInfo()`.
+    const tag: Intl.Locale & { readonly weekInfo?: unknown } = new Intl.Locale(
+        locale
+    );
     const info =
         typeof tag.getWeekInfo === "function"
             ? tag.getWeekInfo()
@@ -866,9 +863,7 @@ export function eachDayOfInterval(
             "Expected start and end to use the same calendar."
         );
     }
-    if (Temporal.PlainDate.compare(start, end) > 0) {
-        throw new RangeError("Expected start to be on or before end.");
-    }
+    assertOnOrBefore(Temporal.PlainDate.compare(start, end) > 0);
     return (function* iterateDays(): Generator<
         Temporal.PlainDate,
         void,
@@ -958,4 +953,133 @@ export function monthGrid(
         rows.push(week);
     }
     return rows;
+}
+
+/**
+ * Returns `true` if `a` and `b` fall in the same week. Values in different
+ * calendars are never the same week. Zoned values use their own local dates.
+ *
+ * @param a - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
+ * @param b - A value of the same class as `a`.
+ * @param options - Optional `weekStartsOn` (default `1` = Monday).
+ * @returns Whether both dates share a week.
+ * @throws {TypeError} For unsupported or mismatched classes, or invalid options.
+ * @throws {RangeError} If `weekStartsOn` is outside `1..7`.
+ * @example
+ * ```ts
+ * import { isSameWeek } from "stellar-time/calendar";
+ *
+ * const monday = Temporal.PlainDate.from("2026-06-15");
+ * isSameWeek(monday, monday.add({ days: 6 })); // true
+ * ```
+ */
+export function isSameWeek<T extends CalendarDateInput>(
+    a: T,
+    b: NoInfer<T>,
+    options?: WeekOptions
+): boolean {
+    assertSameDateKind(a, b);
+    const weekStartsOn = resolveWeekStartsOn(options);
+    // Day numbers avoid building a week start outside Temporal's range.
+    const weekStart = (value: CalendarDateInput): number => {
+        const date = extractPlainDate(value);
+        return epochDay(date) - ((date.dayOfWeek - weekStartsOn + 7) % 7);
+    };
+    return a.calendarId === b.calendarId && weekStart(a) === weekStart(b);
+}
+
+/**
+ * Returns `true` if `a` and `b` fall in the same quarter of the same year.
+ * Values in different calendars are never the same quarter.
+ *
+ * @param a - A `PlainDate`, `PlainDateTime`, `ZonedDateTime` or `PlainYearMonth`.
+ * @param b - A value of the same class as `a`.
+ * @returns Whether both share a year and quarter.
+ * @throws {TypeError} For unsupported or mismatched classes.
+ * @throws {RangeError} If either year does not have 12 months.
+ * @example
+ * ```ts
+ * import { isSameQuarter } from "stellar-time/calendar";
+ *
+ * isSameQuarter(
+ *     Temporal.PlainDate.from("2026-04-01"),
+ *     Temporal.PlainDate.from("2026-06-30")
+ * ); // true
+ * ```
+ */
+export function isSameQuarter<T extends CalendarMonthInput>(
+    a: T,
+    b: NoInfer<T>
+): boolean {
+    assertSameDateKind(a, b, true);
+    const sameQuarter = quarterOfYear(a) === quarterOfYear(b);
+    return sameQuarter && a.calendarId === b.calendarId && a.year === b.year;
+}
+
+function shiftToWeekday<T extends CalendarDateInput>(
+    value: T,
+    weekday: DayOfWeek,
+    direction: 1 | -1
+): Boundary<T> {
+    const date = extractPlainDate(value);
+    assertDayOfWeek(weekday, "weekday");
+    const days = (direction * (weekday - date.dayOfWeek) + 7) % 7 || 7;
+    const result = value.add({ days: direction * days }) as Boundary<T>;
+    // A skipped civil date resolves forward, which can land back on `value`.
+    if (
+        direction === -1 &&
+        Temporal.PlainDate.compare(extractPlainDate(result), date) >= 0
+    ) {
+        return value.add({ days: -days - 7 }) as Boundary<T>;
+    }
+    return result;
+}
+
+/**
+ * Returns the first `weekday` strictly after `value`, keeping its class, wall
+ * time and calendar. A zoned result on a civil date the zone skipped resolves
+ * forward, as `ZonedDateTime.add` does.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
+ * @param weekday - ISO day of week, `1` = Monday through `7` = Sunday.
+ * @returns The next such day.
+ * @throws {TypeError} For an unsupported value or a non-number weekday.
+ * @throws {RangeError} If `weekday` is outside `1..7` or the result is out of range.
+ * @example
+ * ```ts
+ * import { nextWeekday } from "stellar-time/calendar";
+ *
+ * nextWeekday(Temporal.PlainDate.from("2026-06-15"), 5); // 2026-06-19
+ * ```
+ */
+export function nextWeekday<T extends CalendarDateInput>(
+    value: T,
+    weekday: DayOfWeek
+): Boundary<T> {
+    return shiftToWeekday(value, weekday, 1);
+}
+
+/**
+ * Returns the last `weekday` strictly before `value`, keeping its class, wall
+ * time and calendar. A zoned result on a civil date the zone skipped resolves
+ * forward, as `ZonedDateTime.add` does; if that would not be earlier than
+ * `value`, the week before is used.
+ *
+ * @param value - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
+ * @param weekday - ISO day of week, `1` = Monday through `7` = Sunday.
+ * @returns The previous such day.
+ * @throws {TypeError} For an unsupported value or a non-number weekday.
+ * @throws {RangeError} If `weekday` is outside `1..7` or the result is out of range.
+ * @example
+ * ```ts
+ * import { previousWeekday } from "stellar-time/calendar";
+ *
+ * previousWeekday(Temporal.PlainDate.from("2026-06-15"), 5); // 2026-06-12
+ * ```
+ */
+export function previousWeekday<T extends CalendarDateInput>(
+    value: T,
+    weekday: DayOfWeek
+): Boundary<T> {
+    return shiftToWeekday(value, weekday, -1);
 }

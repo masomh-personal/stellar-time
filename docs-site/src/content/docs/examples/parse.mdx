@@ -29,10 +29,12 @@ RFC 3339: 2026-06-15T18:45:00.123456789Z
 RFC 9557 (second 01:30): 2026-11-01T06:30:00Z
 Microseconds: 456
 Ambiguous pattern rejected: RangeError
+Month name: 2026-06-15
 ```
 
 ## Walkthrough & Tradeoffs
 
+- **Month names:** `parsePlainDate` and `parsePlainDateTime` read `MMMM` and `MMM` as Gregorian month names of `options.locale` (default `en-US`), ignoring case; literals stay case-sensitive. Weekday names are not parsed.
 - **Zero silent rollover:** `parsePlainDate("2026-02-30", "YYYY-MM-DD")` throws `RangeError` rather than shifting into March.
 - **Ambiguity protection:** Using 12-hour `hh` without `A`/`a`, or combining `HH` and `hh` in the same pattern, throws `RangeError`.
 - **No guessing between adjacent numbers:** A run of digits may contain at most one variable-width field. `YYYYMD` throws because `2026111` could be January 11 or November 1; use `YYYYMMDD` or `YYYY-M-D`.

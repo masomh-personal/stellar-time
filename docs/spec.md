@@ -26,6 +26,17 @@ These decisions supersede any conflicting v1 descriptions below.
 
 ---
 
+### v2.1 additions
+
+- `format` accepts `PlainYearMonth` for year, month and literal tokens; other tokens throw `RangeError`. A pattern with `D`/`DD` uses the month name that `Intl` puts next to a day, unless that form contains a digit or whitespace.
+- `parsePlainDate` and `parsePlainDateTime` accept `MMMM` and `MMM` with `options.locale` (default `"en-US"`): Gregorian standalone, next-to-a-day or next-to-a-year names, compared as whole names after locale case folding (so accents that uppercase text drops are ignored); literals stay case-sensitive. Names shared by two months throw `RangeError`; names containing digits count as variable-width numbers.
+- `isToday` (not `Instant`), `isPast` and `isFuture` take an optional `now` paired as for `formatRelative`, compare ISO dates for plain values, and are strict.
+- `isSameWeek` and `isSameQuarter` require one class; different calendars are never equal. `nextWeekday`/`previousWeekday` are strict and keep class, time and calendar.
+- `bySetPosition` / `BYSETPOS`: nonempty integers in `-366..-1` or `1..366`, requiring another BY selector. Positions select from each period's complete date set before DTSTART, query, `until`, COUNT and EXDATE.
+- Every export also has a `default` condition, so Node 22.12+ can `require()` the ES modules.
+
+---
+
 ## 1. Architectural Invariants
 
 1. **Zero Runtime Dependencies:** `"dependencies": {}` and `"peerDependencies": {}`.
@@ -143,8 +154,8 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 
 - `fromDate(date: Date): Temporal.Instant` — Validates `date instanceof Date` and `Number.isFinite(date.getTime())`. Uses `Temporal.Instant.fromEpochMilliseconds(date.getTime())` (zero reliance on `Date.prototype.toTemporalInstant`).
 - `toDate(value: Temporal.Instant | Temporal.ZonedDateTime): Date` — Returns `new Date(value.epochMilliseconds)`.
-- `fromUnixSeconds(seconds: number): Temporal.Instant` — Validates finite number; converts via `Math.trunc(seconds * 1000)` or BigInt nanoseconds (`BigInt(Math.round(seconds * 1e9))` for sub-second precision, or exact `fromEpochNanoseconds` when integer seconds). Using exact `BigInt` for integers and nanosecond rounding for fractional seconds preserves precision cleanly.
-- `toUnixSeconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds / 1000`.
+- `fromUnixSeconds(seconds: number): Temporal.Instant` — Validates a finite number. Integers convert exactly; fractions use the number's decimal representation rounded to nanoseconds, ties away from zero.
+- `toUnixSeconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns epoch seconds including the fraction, to the nearest representable number.
 - `fromUnixMilliseconds(ms: number): Temporal.Instant` — Validates finite integer (or finite number truncated/validated — specifically validates `Number.isFinite(ms)` and `Number.isInteger(ms)` or delegates to `Temporal.Instant.fromEpochMilliseconds`).
 - `toUnixMilliseconds(value: Temporal.Instant | Temporal.ZonedDateTime): number` — Returns `value.epochMilliseconds`.
 

@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-24
+
+### Added
+
+- `MMMM` and `MMM` in `parsePlainDate` and `parsePlainDateTime`, with `options.locale`.
+- `format` accepts `Temporal.PlainYearMonth`.
+- `isToday`, `isPast`, `isFuture`, `isSameWeek`, `isSameQuarter`, `nextWeekday`, `previousWeekday`.
+- `bySetPosition` recurrence option and RRULE `BYSETPOS`.
+- A `default` export condition, so Node 22.12+ can `require()` the package.
+- Migration guides from date-fns, Moment, Luxon and Day.js.
+
+### Changed
+
+- **Localized month names change next to a day in some languages** (for example Russian, Polish, Czech, Ukrainian, Finnish, Croatian, Lithuanian): a pattern with `D` or `DD` now gives "15 июня" instead of "15 июнь". English output and patterns without a day are unchanged.
+- Repositioned as the date and time toolkit for Temporal.
+
+### Performance
+
+- Faster `countBusinessDays` and `addBusinessDays` with holidays, recurrence `exdates` lookups, monthly `BYDAY`, `cronRunsBetween` and working-time math.
+
+### Fixed
+
+- `require("stellar-time")` no longer throws `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+- `createBusinessCalendar` no longer needs the ES2025 `Set` methods.
+- The negative-duration error no longer names `addBusinessHours` when thrown by `subtractBusinessHours`.
+
 ## [2.0.2] - 2026-12-14
 
 ### Added

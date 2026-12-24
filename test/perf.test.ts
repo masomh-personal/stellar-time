@@ -390,4 +390,66 @@ describe("performance & algorithmic complexity guards", () => {
         expect(prev?.toPlainDate().toString()).toBe("2024-02-29");
         expect(additions.mock.calls.length).toBeLessThan(366);
     });
+
+    test("format: many month names scan the pattern once", () => {
+        const pattern = "MMMM ".repeat(20_000);
+        const date = Temporal.PlainDate.from("2026-06-15");
+        const expected = "June ".repeat(20_000);
+        const scans = spyOn(String.prototype, "matchAll");
+        try {
+            const result = format(date, pattern);
+            expect(result).toBe(expected);
+            expect(scans.mock.calls.length).toBe(1);
+        } finally {
+            scans.mockRestore();
+        }
+    });
+
+    test("business: holiday counting and shifts do not walk every day", () => {
+        const cal = createBusinessCalendar({
+            holidays: [{ kind: "fixed", month: 7, day: 4 }],
+        });
+        const start = Temporal.PlainDate.from("2000-01-01");
+
+        using additions = spyOn(Temporal.PlainDate.prototype, "add");
+        countBusinessDays(start, Temporal.PlainDate.from("2099-12-31"), cal);
+        addBusinessDays(start, 25_000, cal);
+
+        // About 96 years: a few steps each, not one per day.
+        expect(additions.mock.calls.length).toBeLessThan(2000);
+    });
+
+    test("cron: consecutive runs share one segment's transitions", () => {
+        const cron = parseCron("* * * * *", { timeZone: "America/New_York" });
+        const start = Temporal.Instant.from("2026-06-01T00:00Z");
+        using transitions = spyOn(
+            Temporal.ZonedDateTime.prototype,
+            "getTimeZoneTransition"
+        );
+        const result = Array.from(
+            cronRunsBetween(cron, start, start.add({ minutes: 1439 }))
+        );
+        expect(result).toHaveLength(1440);
+        expect(transitions.mock.calls.length).toBeLessThan(8);
+    });
+
+    test("business: working time queries each transition once", () => {
+        const cal = createBusinessCalendar({
+            workingHours: {
+                start: Temporal.PlainTime.from("09:00"),
+                end: Temporal.PlainTime.from("17:00"),
+                timeZone: "America/New_York",
+            },
+        });
+        using transitions = spyOn(
+            Temporal.ZonedDateTime.prototype,
+            "getTimeZoneTransition"
+        );
+        businessHoursBetween(
+            Temporal.Instant.from("2026-01-01T00:00Z"),
+            Temporal.Instant.from("2027-01-01T00:00Z"),
+            cal
+        );
+        expect(transitions.mock.calls.length).toBeLessThan(8);
+    });
 });

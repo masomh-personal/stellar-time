@@ -38,6 +38,106 @@ Working span: 09:00:00–11:00:00 on 2026-07-06
 - **Backwards deadlines (`subtractBusinessHours`):** Work back from a due time to the latest moment work can begin.
 - **Spans (`eachWorkingInterval`):** Lazily yields the contiguous half-open working intervals between two instants, clipped to the query, for timelines and utilization reports.
 
+## Compared with plain Temporal
+
+Suppose a support ticket opens Thursday `2026-03-05` at `15:00` in `America/New_York` with a **4-hour SLA**, `09:00–17:00` Mon–Fri working hours, and a company holiday on Friday `2026-03-06` (observed for Saturday `2026-03-07`). Sunday `2026-03-08` is the 23-hour US spring-forward day where `02:30` does not exist.
+
+**With `stellar-time`:**
+
+```ts
+import {
+    addBusinessHours,
+    businessHoursBetween,
+    createBusinessCalendar,
+} from "stellar-time/business";
+import { classifyWallTime } from "stellar-time/timezone";
+
+const cal = createBusinessCalendar({
+    workingHours: {
+        start: Temporal.PlainTime.from("09:00"),
+        end: Temporal.PlainTime.from("17:00"),
+        timeZone: "America/New_York",
+    },
+    holidays: [
+        { kind: "fixed", month: 3, day: 7, observance: "nearestWeekday" },
+    ],
+});
+const opened = Temporal.ZonedDateTime.from(
+    "2026-03-05T15:00[America/New_York]"
+);
+
+const due = addBusinessHours(opened, { hours: 4 }, cal); // 2026-03-09T11:00:00-04:00[America/New_York]
+businessHoursBetween(opened, due, cal).total("hours"); // 4
+classifyWallTime(
+    Temporal.PlainDateTime.from("2026-03-08T02:30:00"),
+    "America/New_York"
+).status; // "skipped"
+```
+
+**Shortest correct native `Temporal` equivalent:**
+
+```ts
+const zone = "America/New_York";
+const workStart = Temporal.PlainTime.from("09:00");
+const workEnd = Temporal.PlainTime.from("17:00");
+// Caller computes observance shifts (Sat 2026-03-07 -> Fri 2026-03-06)
+const holidays = new Set(["2026-03-06"]);
+
+function addSlaHours(start: Temporal.ZonedDateTime, hours: number) {
+    let remainingNs = BigInt(hours) * 3_600_000_000_000n;
+    let day = start.toPlainDate();
+    while (remainingNs > 0n) {
+        const isWorkingDay =
+            day.dayOfWeek <= 5 && !holidays.has(day.toString());
+        if (isWorkingDay) {
+            const winStart = day.toZonedDateTime({
+                timeZone: zone,
+                plainTime: workStart,
+            });
+            const winEnd = day.toZonedDateTime({
+                timeZone: zone,
+                plainTime: workEnd,
+            });
+            const fromNs =
+                start.epochNanoseconds > winStart.epochNanoseconds
+                    ? start.epochNanoseconds
+                    : winStart.epochNanoseconds;
+            if (fromNs < winEnd.epochNanoseconds) {
+                const availNs = winEnd.epochNanoseconds - fromNs;
+                if (remainingNs <= availNs) {
+                    return new Temporal.ZonedDateTime(
+                        fromNs + remainingNs,
+                        zone
+                    );
+                }
+                remainingNs -= availNs;
+            }
+        }
+        day = day.add({ days: 1 });
+    }
+    return start;
+}
+
+const opened = Temporal.ZonedDateTime.from(
+    "2026-03-05T15:00[America/New_York]"
+);
+const due = addSlaHours(opened, 4); // 2026-03-09T11:00:00-04:00[America/New_York]
+
+// Wall-time classification requires probing both disambiguations
+const wall = Temporal.PlainDateTime.from("2026-03-08T02:30:00");
+const earlier = wall.toZonedDateTime(zone, { disambiguation: "earlier" });
+const later = wall.toZonedDateTime(zone, { disambiguation: "later" });
+const wallStatus =
+    Temporal.PlainDateTime.compare(earlier.toPlainDateTime(), wall) !== 0
+        ? "skipped"
+        : earlier.epochNanoseconds !== later.epochNanoseconds
+          ? "ambiguous"
+          : "unique";
+if (wallStatus !== "skipped") throw new Error("Expected skipped wall time");
+```
+
+Even that native snippet omits fall-back fold accounting, `businessHoursBetween`, backwards deadlines (`subtractBusinessHours`), and lazy working-span iteration.
+
 <Aside type="tip" title="Lazy Business-Day Streams">
     Use `eachBusinessDay(start, end, calendar)` to stream working dates lazily
     across multi-year horizons.
