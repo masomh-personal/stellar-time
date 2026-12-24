@@ -187,6 +187,8 @@ The `splitBy`/`eachInterval` "step must advance" error was **reachable**: a zone
 
 ## Phase 10 consumer bundles
 
+Historical: measured for 2.0.0. Current figures are under [2.1.0](#210).
+
 `bun scripts/verify-bundles.mjs` (also in `bun run check` and CI) packs a fresh tarball and installs it into a temporary consumer outside the checkout. It then bundles each case with Bun 1.4.5 (`target: "browser"`, minified). The script also checks that:
 
 - Every source in the bundle's source map is package `dist/` code reachable from the imported subpaths, so no unused module or polyfill is included.
@@ -250,3 +252,26 @@ Verified locally at the final commit:
 - docs-site `astro check` (0 errors), `env bun run docs:build` (193 pages; links, fragments, titles, descriptions, canonical URLs, sitemap), Lighthouse and the viewport sweep in phase 12.
 
 CI-only until pushed: the `ci.yml` jobs mirror the local commands above. `extended.yml` (weekly bench and Lighthouse) and `post-release.yml` have not run on GitHub yet; `verify-package.mjs --published` was exercised locally against 1.0.1 for registry integrity, signatures and provenance. Post-release only: the published 2.0.0 tarball, its provenance, and the deployed site routes.
+
+## 2.1.0
+
+Same host, Node 26, 2.0.2 build against 2.1.0 build, mean per call. `addBusinessDays` is a single run.
+
+| Case                                            | 2.0.2    | 2.1.0    |
+| ----------------------------------------------- | -------- | -------- |
+| `countBusinessDays`, 10 years, 10 holiday rules | 6.2 ms   | 0.14 ms  |
+| `addBusinessDays`, 2,000,000 days, holidays     | 3.2 s    | 0.29 s   |
+| `nextOccurrence`, daily, 1,000 exdates          | 0.078 ms | 0.011 ms |
+| `cronRunsBetween`, 1,440 runs, New York         | 6.4 ms   | 2.9 ms   |
+| `businessHoursBetween`, 1 year, New York        | 0.73 ms  | 0.45 ms  |
+
+Consumer bundles that needed new budgets (Bun 1.4.5, minified gzip, bytes):
+
+| Case                                   | 2.0.2 budget | 2.1.0 | 2.1.0 budget |
+| -------------------------------------- | -----------: | ----: | -----------: |
+| app: parse, business, format, interval |        6,272 | 6,978 |        7,552 |
+| `./compare`                            |        1,664 | 1,827 |        2,048 |
+| `./calendar`                           |        2,816 | 2,886 |        3,200 |
+| `./parse`                              |        3,328 | 3,867 |        4,096 |
+
+Current figures on the same setup (minified gzip): root `format` 2,034 B, root `compareTemporal` 503 B, root `isLeapYear` 391 B, subpaths 502 to 5,693 B, root namespace 24,509 B.

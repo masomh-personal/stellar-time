@@ -24,10 +24,13 @@ Monthly 3rd-Tuesday standup (EST -> EDT):
   2026-04-21T09:00:00-04:00[America/New_York]
 RFC 5545 RRULE: FREQ=MONTHLY;BYDAY=3TU;COUNT=4
 Round-tripped count: 4
+Payday: 2026-01-30
+Payday: 2026-02-27
 ```
 
 ## Walkthrough & Tradeoffs
 
+- **Positions (`bySetPosition` / `BYSETPOS`):** Pick from each period's full set of dates, such as the last weekday of a month. Positions are `1..366` or `-366..-1`, need another `BY` selector, and are chosen before `dtstart`, `until`, `count` and `exdates` apply.
 - **Wall-clock preservation across DST:** Notice January and February resolve to `-05:00` (EST) while March and April automatically resolve to `-04:00` (EDT), all at `09:00:00` local time.
 - **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` when a recurring wall-clock time lands inside a spring-forward gap or fall-back fold.
 - **Lazy query API:** `occurrences`, `occurrencesBetween`, `nextOccurrence`, and `previousOccurrence` never materialize unbounded infinite series.

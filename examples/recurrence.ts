@@ -27,3 +27,12 @@ console.log(`RFC 5545 RRULE: ${serialized}`);
 
 const roundTripped = parseRRule(serialized, dtstart);
 console.log(`Round-tripped count: ${[...occurrences(roundTripped)].length}`);
+
+// BYSETPOS picks positions from each period: the last weekday of the month.
+const payday = parseRRule(
+    "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=2",
+    dtstart
+);
+for (const occ of occurrences(payday)) {
+    console.log(`Payday: ${occ.toPlainDate().toString()}`);
+}

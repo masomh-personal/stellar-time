@@ -1,5 +1,11 @@
 # `stellar-time` Roadmap
 
+## `v2.1.0` — General-purpose toolkit
+
+Positioned as the date and time toolkit for Temporal: month names in parsing, `PlainYearMonth` formatting, `isToday`/`isPast`/`isFuture`, week, quarter and weekday helpers, `BYSETPOS`, `require()` support, faster business-day, recurrence and cron paths, and migration guides from date-fns, Moment, Luxon and Day.js.
+
+Possible for v3: strict rejection of unknown `format` tokens.
+
 ## `v2.0.0` — Correctness & Hardening (Shipped)
 
 One coordinated major release, built in [implementation phases](v2-implementation-plan.md) and measured in the [baseline](v2-baseline.md). See the [CHANGELOG](../CHANGELOG.md#200---2026-12-12) and the [migration guide](https://stellar-time.hamadeh.dev/guides/migrating-to-v2/).

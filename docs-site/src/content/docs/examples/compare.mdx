@@ -22,10 +22,12 @@ Earliest: 2026-05-20
 Latest: 2026-07-04
 Clamped to June: 2026-06-01, 2026-06-15, 2026-06-30
 2026-06-15 in [June 1, June 30): true
+Window has started: true
 ```
 
 ## Walkthrough & Tradeoffs
 
+- **Now-relative checks (`isToday`, `isPast`, `isFuture`):** Accept an injected `now`, so tests never depend on the clock. Past and future are strict, and `isToday` rejects an `Instant`, which has no calendar date.
 - **Non-mutating sort (`sortAsc` / `sortDesc`):** Returns a fresh array ordered in O(n log n) time without mutating the caller's input.
 - **Boundary validation (`clamp` / `isBetween`):** Throws `RangeError` if `min > max` or `start > end`, and throws `TypeError` if operands belong to different `Temporal` classes.
 - **Explicit inclusivity (`"[)"`, `"[]"`, `"(]"`, `"()"`):** Eliminates off-by-one ambiguity on date and timestamp windows.

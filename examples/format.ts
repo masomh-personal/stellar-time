@@ -22,3 +22,4 @@ console.log(format(precise, "HH:mm:ss.SSSSSS"));
 console.log(format(precise, "HH:mm:ss.SSSSSSSSS"));
 // ISO 8601 week dates: the week year can differ from the calendar year.
 console.log(formatIsoWeekDate(Temporal.PlainDate.from("2027-01-01")));
+console.log(format(Temporal.PlainYearMonth.from("2026-06"), "MMMM YYYY"));

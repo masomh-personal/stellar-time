@@ -56,7 +56,7 @@ const fromDriver = fromDate(new Date("2026-06-15T16:30:00.000Z"));
     </h3>
 
 ```ts
-import { clamp, sortAsc } from "stellar-time/compare";
+import { clamp, isPast, sortAsc } from "stellar-time/compare";
 
 const start = Temporal.PlainDate.from("2026-06-01");
 const end = Temporal.PlainDate.from("2026-06-30");
@@ -64,6 +64,7 @@ const picked = Temporal.PlainDate.from("2026-07-04");
 
 const safeDate = clamp(picked, start, end); // 2026-06-30
 const ordered = sortAsc([end, start, safeDate]);
+const overdue = isPast(start, { now: picked }); // true
 ```
 
 </CookbookRecipe>
@@ -94,6 +95,10 @@ import { parsePlainDate } from "stellar-time/parse";
 const date = parsePlainDate("2026-06-15", "YYYY-MM-DD");
 const label = format(date, "dddd, MMMM D, YYYY", { locale: "en-US" });
 // "Monday, June 15, 2026"
+const typed = parsePlainDate("15 juin 2026", "D MMMM YYYY", {
+    locale: "fr-FR",
+});
+const header = format(date.toPlainYearMonth(), "MMMM YYYY"); // "June 2026"
 ```
 
 </CookbookRecipe>
@@ -225,6 +230,11 @@ const rule = parseRRule(
     Temporal.ZonedDateTime.from("2026-01-01T09:00[America/New_York]")
 );
 const dates = [...occurrences(rule)];
+
+const lastWorkday = parseRRule(
+    "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3",
+    Temporal.ZonedDateTime.from("2026-01-01T17:00[America/New_York]")
+);
 ```
 
 </CookbookRecipe>

@@ -47,3 +47,8 @@ try {
 } catch (error) {
     console.log(`Ambiguous pattern rejected: ${(error as Error).name}`);
 }
+
+const named = parsePlainDate("15 juin 2026", "D MMMM YYYY", {
+    locale: "fr-FR",
+});
+console.log(`Month name: ${named.toString()}`);

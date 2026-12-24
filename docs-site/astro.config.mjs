@@ -62,7 +62,7 @@ export default defineConfig({
         starlight({
             title: "stellar-time",
             description:
-                "Zero-dependency, pure-ESM, TypeScript-native date and time utilities built on Temporal.",
+                "The date and time toolkit for Temporal: formatting, parsing, calendars, business time, recurrence and cron.",
             pagination: false,
             favicon: "/favicon.svg",
             head: [
@@ -152,6 +152,27 @@ export default defineConfig({
                         {
                             label: "Benchmarks",
                             slug: "guides/benchmarks",
+                        },
+                    ],
+                },
+                {
+                    label: "Coming from another library",
+                    items: [
+                        {
+                            label: "date-fns",
+                            slug: "guides/migrating-from-date-fns",
+                        },
+                        {
+                            label: "Moment",
+                            slug: "guides/migrating-from-moment",
+                        },
+                        {
+                            label: "Luxon",
+                            slug: "guides/migrating-from-luxon",
+                        },
+                        {
+                            label: "Day.js",
+                            slug: "guides/migrating-from-dayjs",
                         },
                     ],
                 },

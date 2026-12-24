@@ -1,0 +1,50 @@
+---
+title: "Migrating from Moment"
+description: Map common Moment calls to native Temporal and stellar-time.
+---
+
+Moment is in maintenance mode and its objects are mutable. `Temporal` returns a new value from every change. Convert with `fromDate(moment.toDate())`, then choose a zone with `inTimeZone`. See the [Moment documentation](https://momentjs.com/docs/) for the calls on the left.
+
+`Temporal` values are immutable and separate date-only, wall-clock, zoned and exact-time types, so pick the type first: `Temporal.PlainDate` for a birthday, `Temporal.ZonedDateTime` for a meeting, `Temporal.Instant` for a log timestamp. On Node 22/24, Safari 27.2 and earlier, and Hermes, load [`temporal-polyfill`](/guides/compatibility-and-setup/) first.
+
+## Common calls
+
+| Moment                                  | Temporal or `stellar-time`                                       |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| `moment()`                              | `Temporal.Now.plainDateISO()`, `Temporal.Now.zonedDateTimeISO()` |
+| `moment(s, "DD MMMM YYYY", true)`       | `parsePlainDate(s, "DD MMMM YYYY")` (always strict)              |
+| `m.format("YYYY-MM-DD")`                | `format(date, "YYYY-MM-DD")`                                     |
+| `m.add(3, "days")` (mutates)            | `date = date.add({ days: 3 })`                                   |
+| `a.diff(b, "days")`                     | `b.until(a, { largestUnit: "day" }).days`                        |
+| `m.startOf("month")`, `m.endOf("week")` | `startOfMonth(date)`, `endOfWeek(date, { weekStartsOn: 7 })`     |
+| `m.isSame(other, "day")`                | `isSameDay(date, other)`                                         |
+| `m.isBetween(a, b)`                     | `isBetween(date, a, b, "()")`                                    |
+| `m.day("Friday")` style jumps           | `nextWeekday(date, 5)`, `previousWeekday(date, 5)`               |
+| `m.fromNow()`                           | `formatRelative(value)` (wording differs)                        |
+| `moment.duration(...).humanize()`       | `formatDuration(duration)`                                       |
+| `m.tz("Europe/London")`                 | `inTimeZone(instant, "Europe/London")`                           |
+| `m.isDST()`, `m.isLeapYear()`           | `isDST(zoned)`, `isLeapYear(date)`                               |
+
+Moment's default `en` weeks start on Sunday, while `stellar-time` weeks start on Monday: pass `weekStartsOn: 7` to keep Moment's default.
+
+## Example
+
+```ts
+import { isToday } from "stellar-time/compare";
+import { format } from "stellar-time/format";
+import { parsePlainDate } from "stellar-time/parse";
+import { formatRelative } from "stellar-time/relative";
+
+const date = parsePlainDate("15 June 2026", "D MMMM YYYY");
+format(date, "YYYY-MM-DD"); // "2026-06-15"
+format(date.add({ days: 10 }), "MMM D, YYYY"); // "Jun 25, 2026"
+date.until(date.add({ months: 1 }), { largestUnit: "day" }).days; // 30
+isToday(date, { now: date }); // true
+formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
+```
+
+## No direct equivalent
+
+- The `Do`, `Q`, `X`, `x` and `LT`/`LL` tokens. Use native fields (`date.day`, `instant.epochMilliseconds`) or `toLocaleString`.
+- Lenient and multi-format parsing, and guessing with `moment(string)`.
+- Global locale, custom month names and custom relative-time thresholds.

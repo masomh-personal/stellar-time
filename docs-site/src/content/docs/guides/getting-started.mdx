@@ -5,6 +5,8 @@ description: Install stellar-time, configure TypeScript ESNext.Temporal types, a
 
 import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
 
+`stellar-time` is the date and time toolkit for `Temporal`: formatting, parsing, relative time and calendar helpers first, then business time, recurrence and cron.
+
 ## Installation
 
 <Tabs syncKey="pkg">
@@ -58,6 +60,8 @@ For **Node.js 22 / 24 LTS**, **Safari ≤ 27.2**, or **React Native (Hermes)**, 
 npm install temporal-polyfill@1
 node --import temporal-polyfill/global ./app.mjs
 ```
+
+`require("stellar-time")` also works on Node.js 22.12+, with the same polyfill on 22 and 24.
 
 For browsers and server rendering, [choose a startup strategy](/guides/compatibility-and-setup/).
 
