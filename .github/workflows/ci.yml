@@ -2,31 +2,34 @@ name: CI
 
 on:
     push:
-        branches: [main]
+        branches-ignore: ["dependabot/**"]
     pull_request:
 
 jobs:
     verify:
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version-file: .node-version
 
             - name: Install dependencies
               run: bun install --frozen-lockfile
 
-            # Same gate as local `bun run check`: format, lint, typecheck, build,
+            - name: Audit dependencies
+              run: bun audit
+
+            # Same gate as local `bun run verify`: format, lint, typecheck, build,
             # tests, native + forced-polyfill smoke, size and consumer bundle
             # budgets, and documentation examples.
             - name: Full verification suite
-              run: bun run check
+              run: bun run verify
 
             - name: Validate package exports (publint)
               run: npx --yes publint
@@ -37,13 +40,13 @@ jobs:
     coverage:
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version-file: .node-version
 
@@ -58,13 +61,13 @@ jobs:
     docs:
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version-file: .node-version
 
@@ -82,13 +85,13 @@ jobs:
     package:
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version-file: .node-version
 
@@ -107,13 +110,13 @@ jobs:
             matrix:
                 node-version: [22, 24, 26]
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: ${{ matrix.node-version }}
 

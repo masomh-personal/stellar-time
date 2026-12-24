@@ -345,7 +345,7 @@ Zoned `startOfWeek` is slower because v2 inspects the offset changes around the 
 
 ## CI Complexity Guards
 
-To prevent silent algorithmic regressions without flaking on noisy shared runners, `test/perf.test.ts` runs 12 deterministic guards (about 60 ms) on every `bun run check`. They assert operation counts and laziness, not wall-clock time:
+To prevent silent algorithmic regressions without flaking on noisy shared runners, `test/perf.test.ts` runs 12 deterministic guards (about 60 ms) on every `bun run verify`. They assert operation counts and laziness, not wall-clock time:
 
 - `sortAsc` / `sortDesc` over 5,000 instants (single-dispatch comparator)
 - `merge` + bounded `gaps`, `subtractAll` and `intersectAll` over 5,000 intervals

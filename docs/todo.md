@@ -11,8 +11,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
-- [ ] [P1] Release v2.0.2 and verify the updated npm README and live API documentation (added 2026-12-14)
-
 <!-- Add active items sorted by priority (P0 -> P3):
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
@@ -26,6 +24,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 -->
 
 ## Completed
+
+- [x] [P1] Released v2.0.2; verified npm README, tarball and live API docs. [Post-release checks](https://github.com/masomh-personal/stellar-time/actions/runs/49327985856) passed on retry after a transient tarball 404 (done 2026-12-14)
 
 - [x] [P2] Group typed exceptions on 114 API pages, including `eachHour` overloads; verified 210 distinct per-page entries and no duplicate Throws headings (done 2026-12-14)
 - [x] [P2] Add `env bun run check:ci` using official Bun 1.4.5 (ICU 78.3) without replacing Linuxbrew (done 2026-12-14)

@@ -21,37 +21,33 @@ const { accent, subpaths, apiLinks, useCases } = Astro.props;
                 <slot name="heading" />
             </div>
             <div class="stellar-recipe-subpaths not-content">
-                {
-                    subpaths.map((subpath) => (
-                        <span class="stellar-recipe-subpath">{subpath}</span>
-                    ))
-                }
+                {subpaths.map((subpath) => (
+                    <span class="stellar-recipe-subpath">{subpath}</span>
+                ))}
             </div>
         </div>
         <div class="stellar-recipe-actions not-content">
-            {
-                apiLinks.map((link) => (
-                    <a href={link.href} class="stellar-decision-link">
-                        <span>{link.label}</span>
-                        <svg
-                            class="stellar-decision-arrow"
-                            width="13"
-                            height="13"
-                            viewBox="0 0 16 16"
-                            fill="none"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
-                                stroke="currentColor"
-                                stroke-width="1.75"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                            />
-                        </svg>
-                    </a>
-                ))
-            }
+            {apiLinks.map((link) => (
+                <a href={link.href} class="stellar-decision-link">
+                    <span>{link.label}</span>
+                    <svg
+                        class="stellar-decision-arrow"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                            stroke="currentColor"
+                            stroke-width="1.75"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </a>
+            ))}
         </div>
     </header>
     <div class="stellar-recipe-body">
@@ -61,11 +57,9 @@ const { accent, subpaths, apiLinks, useCases } = Astro.props;
         <div class="stellar-recipe-uses not-content">
             <span class="stellar-recipe-uses-label">Best for</span>
             <ul class="stellar-recipe-tags">
-                {
-                    useCases.map((useCase) => (
-                        <li class="stellar-recipe-tag">{useCase}</li>
-                    ))
-                }
+                {useCases.map((useCase) => (
+                    <li class="stellar-recipe-tag">{useCase}</li>
+                ))}
             </ul>
         </div>
         <div class="stellar-recipe-code">

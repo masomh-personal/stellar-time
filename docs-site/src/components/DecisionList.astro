@@ -27,43 +27,41 @@ const { accent, items } = Astro.props;
         `stellar-accent--${accent}`,
     ]}
 >
-    {
-        items.map((item) => (
-            <div class="stellar-decision-row">
-                <div class="stellar-decision-copy">
-                    <span class="stellar-decision-need">
-                        <BigOText text={item.need} />
-                    </span>
-                    <span class="stellar-decision-detail">
-                        <BigOText text={item.detail} />
-                    </span>
-                </div>
-                <div class="stellar-decision-targets">
-                    {item.targets.map((target) => (
-                        <a href={target.href} class="stellar-decision-link">
-                            <span>{target.label}</span>
-                            <svg
-                                class="stellar-decision-arrow"
-                                width="13"
-                                height="13"
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
-                                    stroke="currentColor"
-                                    stroke-width="1.75"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </a>
-                    ))}
-                </div>
+    {items.map((item) => (
+        <div class="stellar-decision-row">
+            <div class="stellar-decision-copy">
+                <span class="stellar-decision-need">
+                    <BigOText text={item.need} />
+                </span>
+                <span class="stellar-decision-detail">
+                    <BigOText text={item.detail} />
+                </span>
             </div>
-        ))
-    }
+            <div class="stellar-decision-targets">
+                {item.targets.map((target) => (
+                    <a href={target.href} class="stellar-decision-link">
+                        <span>{target.label}</span>
+                        <svg
+                            class="stellar-decision-arrow"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            />
+                        </svg>
+                    </a>
+                ))}
+            </div>
+        </div>
+    ))}
 </div>
 
 <style>

@@ -355,7 +355,7 @@ v2 keeps every v1 export and import path. It corrects results around DST transit
 
 ## Local verification
 
-Run `env bun run check` with your installed Bun. To match GitHub Actions, run `env bun run check:ci`. It uses `bunx` to fetch and cache the official Bun version pinned in `.bun-version` without changing your global installation. Distribution builds can use different ICU data even at the same Bun version, affecting localized date formatting.
+Run `bun run verify` with your installed Bun. To match GitHub Actions, run `bun run verify:ci`. It uses `bunx` to fetch and cache the official Bun version pinned in `.bun-version` without changing your global installation. Distribution builds can use different ICU data even at the same Bun version, affecting localized date formatting.
 
 ## License
 

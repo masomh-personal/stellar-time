@@ -6,280 +6,67 @@ const { toc } = Astro.locals.starlightRoute;
 const version = `v${rootPkg.version}`;
 ---
 
-{
-    toc && (
-        <stellar-toc>
-            <nav
-                aria-labelledby="starlight__on-this-page"
-                class="stellar-toc-nav"
-            >
-                <h2 id="starlight__on-this-page" class="stellar-toc-eyebrow">
-                    {Astro.locals.t("tableOfContents.onThisPage")}
+{toc && (
+    <stellar-toc>
+        <nav aria-labelledby="starlight__on-this-page" class="stellar-toc-nav">
+            <h2 id="starlight__on-this-page" class="stellar-toc-eyebrow">
+                {Astro.locals.t("tableOfContents.onThisPage")}
+            </h2>
+            <TableOfContentsList toc={toc.items} />
+        </nav>
+        <div class="stellar-toc-footer">
+            <div class="stellar-rail-install">
+                <div class="stellar-rail-install-head">
+                    <span class="stellar-toc-eyebrow stellar-rail-eyebrow">
+                        Quick Install
+                    </span>
+                    <span class="stellar-rail-version">{version}</span>
+                </div>
+                <div class="stellar-rail-cmd">
+                    <code>bun add stellar-time</code>
+                    <button
+                        type="button"
+                        class="stellar-rail-copy"
+                        data-copy-cmd="bun add stellar-time"
+                        aria-label="Copy install command"
+                    >
+                        Copy
+                    </button>
+                </div>
+            </div>
+
+            <div class="stellar-rail-resources">
+                <h2 class="stellar-toc-eyebrow stellar-rail-eyebrow stellar-rail-eyebrow--emerald">
+                    Resources
                 </h2>
-                <TableOfContentsList toc={toc.items} />
-            </nav>
-            <div class="stellar-toc-footer">
-                <div class="stellar-rail-install">
-                    <div class="stellar-rail-install-head">
-                        <span class="stellar-toc-eyebrow stellar-rail-eyebrow">
-                            Quick Install
-                        </span>
-                        <span class="stellar-rail-version">{version}</span>
-                    </div>
-                    <div class="stellar-rail-cmd">
-                        <code>bun add stellar-time</code>
-                        <button
-                            type="button"
-                            class="stellar-rail-copy"
-                            data-copy-cmd="bun add stellar-time"
-                            aria-label="Copy install command"
-                        >
-                            Copy
-                        </button>
-                    </div>
-                </div>
-
-                <div class="stellar-rail-resources">
-                    <h2 class="stellar-toc-eyebrow stellar-rail-eyebrow stellar-rail-eyebrow--emerald">
-                        Resources
-                    </h2>
-                    <ul class="stellar-rail-res-list">
-                        <li>
-                            <a
-                                href="https://github.com/masomh-personal/stellar-time"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="stellar-rail-res-link"
-                            >
-                                <svg
-                                    class="stellar-rail-res-icon"
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                                <span>Star on GitHub</span>
-                                <svg
-                                    class="stellar-rail-res-arrow"
-                                    width="11"
-                                    height="11"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
-                                        stroke="currentColor"
-                                        stroke-width="1.6"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                            </a>
-                        </li>
-                        <li>
-                            <a
-                                href="https://www.npmjs.com/package/stellar-time"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="stellar-rail-res-link"
-                            >
-                                <svg
-                                    class="stellar-rail-res-icon"
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                                <span>View on npm</span>
-                                <svg
-                                    class="stellar-rail-res-arrow"
-                                    width="11"
-                                    height="11"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
-                                        stroke="currentColor"
-                                        stroke-width="1.6"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                            </a>
-                        </li>
-                        <li>
-                            <a
-                                href="https://github.com/masomh-personal/stellar-time/issues"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="stellar-rail-res-link"
-                            >
-                                <svg
-                                    class="stellar-rail-res-icon"
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <circle
-                                        cx="12"
-                                        cy="12"
-                                        r="10"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                    />
-                                    <path
-                                        d="M12 8v4M12 16h.01"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linecap="round"
-                                    />
-                                </svg>
-                                <span>Report an Issue</span>
-                                <svg
-                                    class="stellar-rail-res-arrow"
-                                    width="11"
-                                    height="11"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
-                                        stroke="currentColor"
-                                        stroke-width="1.6"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                            </a>
-                        </li>
-                        <li>
-                            <a
-                                href="https://github.com/masomh-personal/stellar-time/releases"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="stellar-rail-res-link"
-                            >
-                                <svg
-                                    class="stellar-rail-res-icon"
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                                <span>Release Notes</span>
-                                <svg
-                                    class="stellar-rail-res-arrow"
-                                    width="11"
-                                    height="11"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
-                                        stroke="currentColor"
-                                        stroke-width="1.6"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="stellar-portfolio-card">
-                    <div class="stellar-portfolio-banner">
+                <ul class="stellar-rail-res-list">
+                    <li>
                         <a
-                            href="https://hamadeh.dev"
+                            href="https://github.com/masomh-personal/stellar-time"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="stellar-portfolio-brand"
-                            aria-label="hamadeh.dev"
+                            class="stellar-rail-res-link"
                         >
                             <svg
-                                class="stellar-portfolio-icon"
-                                width="22"
-                                height="22"
+                                class="stellar-rail-res-icon"
+                                width="13"
+                                height="13"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 aria-hidden="true"
                             >
                                 <path
-                                    d="M2 12C2 7.29 2 4.93 3.46 3.46C4.93 2 7.29 2 12 2C16.71 2 19.07 2 20.54 3.46C22 4.93 22 7.29 22 12C22 16.71 22 19.07 20.54 20.54C19.07 22 16.71 22 12 22C7.29 22 4.93 22 3.46 20.54C2 19.07 2 16.71 2 12Z"
+                                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
                                     stroke="currentColor"
-                                    stroke-width="2.2"
-                                />
-                                <path
-                                    d="M17 15H12"
-                                    stroke="currentColor"
-                                    stroke-width="2.2"
-                                    stroke-linecap="round"
-                                />
-                                <path
-                                    d="M7 10L7.23 10.2C8.52 11.26 9.16 11.8 9.16 12.5C9.16 13.2 8.52 13.74 7.23 14.8L7 15"
-                                    stroke="currentColor"
-                                    stroke-width="2.2"
-                                    stroke-linecap="round"
+                                    stroke-width="2"
+                                    stroke-linejoin="round"
                                 />
                             </svg>
-                            <span class="stellar-portfolio-wordmark">
-                                <span class="stellar-portfolio-name"
-                                    >hamadeh</span
-                                ><span class="stellar-portfolio-tld">.dev</span>
-                            </span>
-                        </a>
-                        <span class="stellar-portfolio-sub"
-                            >TypeScript &amp; Systems</span
-                        >
-                    </div>
-                    <div class="stellar-portfolio-body">
-                        <p class="stellar-portfolio-desc">
-                            Zero-dependency TypeScript libraries, deep-dive
-                            engineering articles, and interactive web tools.
-                        </p>
-                        <a
-                            href="https://hamadeh.dev"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="stellar-portfolio-cta"
-                        >
-                            <span>Visit Portfolio</span>
+                            <span>Star on GitHub</span>
                             <svg
-                                class="stellar-portfolio-arrow"
-                                width="13"
-                                height="13"
+                                class="stellar-rail-res-arrow"
+                                width="11"
+                                height="11"
                                 viewBox="0 0 16 16"
                                 fill="none"
                                 aria-hidden="true"
@@ -287,18 +74,225 @@ const version = `v${rootPkg.version}`;
                                 <path
                                     d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
                                     stroke="currentColor"
-                                    stroke-width="1.75"
+                                    stroke-width="1.6"
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
                                 />
                             </svg>
                         </a>
-                    </div>
+                    </li>
+                    <li>
+                        <a
+                            href="https://www.npmjs.com/package/stellar-time"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="stellar-rail-res-link"
+                        >
+                            <svg
+                                class="stellar-rail-res-icon"
+                                width="13"
+                                height="13"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                            <span>View on npm</span>
+                            <svg
+                                class="stellar-rail-res-arrow"
+                                width="11"
+                                height="11"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                    stroke="currentColor"
+                                    stroke-width="1.6"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            href="https://github.com/masomh-personal/stellar-time/issues"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="stellar-rail-res-link"
+                        >
+                            <svg
+                                class="stellar-rail-res-icon"
+                                width="13"
+                                height="13"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                />
+                                <path
+                                    d="M12 8v4M12 16h.01"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                />
+                            </svg>
+                            <span>Report an Issue</span>
+                            <svg
+                                class="stellar-rail-res-arrow"
+                                width="11"
+                                height="11"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                    stroke="currentColor"
+                                    stroke-width="1.6"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            href="https://github.com/masomh-personal/stellar-time/releases"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="stellar-rail-res-link"
+                        >
+                            <svg
+                                class="stellar-rail-res-icon"
+                                width="13"
+                                height="13"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                            <span>Release Notes</span>
+                            <svg
+                                class="stellar-rail-res-arrow"
+                                width="11"
+                                height="11"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                    stroke="currentColor"
+                                    stroke-width="1.6"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="stellar-portfolio-card">
+                <div class="stellar-portfolio-banner">
+                    <a
+                        href="https://hamadeh.dev"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="stellar-portfolio-brand"
+                        aria-label="hamadeh.dev"
+                    >
+                        <svg
+                            class="stellar-portfolio-icon"
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M2 12C2 7.29 2 4.93 3.46 3.46C4.93 2 7.29 2 12 2C16.71 2 19.07 2 20.54 3.46C22 4.93 22 7.29 22 12C22 16.71 22 19.07 20.54 20.54C19.07 22 16.71 22 12 22C7.29 22 4.93 22 3.46 20.54C2 19.07 2 16.71 2 12Z"
+                                stroke="currentColor"
+                                stroke-width="2.2"
+                            />
+                            <path
+                                d="M17 15H12"
+                                stroke="currentColor"
+                                stroke-width="2.2"
+                                stroke-linecap="round"
+                            />
+                            <path
+                                d="M7 10L7.23 10.2C8.52 11.26 9.16 11.8 9.16 12.5C9.16 13.2 8.52 13.74 7.23 14.8L7 15"
+                                stroke="currentColor"
+                                stroke-width="2.2"
+                                stroke-linecap="round"
+                            />
+                        </svg>
+                        <span class="stellar-portfolio-wordmark">
+                            <span class="stellar-portfolio-name">hamadeh</span>
+                            <span class="stellar-portfolio-tld">.dev</span>
+                        </span>
+                    </a>
+                    <span class="stellar-portfolio-sub">
+                        TypeScript &amp; Systems
+                    </span>
+                </div>
+                <div class="stellar-portfolio-body">
+                    <p class="stellar-portfolio-desc">
+                        Zero-dependency TypeScript libraries, deep-dive
+                        engineering articles, and interactive web tools.
+                    </p>
+                    <a
+                        href="https://hamadeh.dev"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="stellar-portfolio-cta"
+                    >
+                        <span>Visit Portfolio</span>
+                        <svg
+                            class="stellar-portfolio-arrow"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            />
+                        </svg>
+                    </a>
                 </div>
             </div>
-        </stellar-toc>
-    )
-}
+        </div>
+    </stellar-toc>
+)}
 
 <script>
     class StellarTOC extends HTMLElement {
@@ -345,9 +339,8 @@ const version = `v${rootPkg.version}`;
                 passive: true,
             });
 
-            const copyBtn = this.querySelector<HTMLButtonElement>(
-                "[data-copy-cmd]"
-            );
+            const copyBtn =
+                this.querySelector<HTMLButtonElement>("[data-copy-cmd]");
             if (copyBtn) {
                 let copyTimer: number | undefined;
                 copyBtn.addEventListener("click", () => {
@@ -716,7 +709,11 @@ const version = `v${rootPkg.version}`;
         background-image:
             radial-gradient(
                 ellipse 90% 80% at 85% 0%,
-                color-mix(in srgb, var(--stellar-brand-accent) 18%, transparent),
+                color-mix(
+                    in srgb,
+                    var(--stellar-brand-accent) 18%,
+                    transparent
+                ),
                 transparent 70%
             ),
             radial-gradient(

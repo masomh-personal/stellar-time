@@ -11,9 +11,11 @@ let description = entry.data.description;
 
 // TypeDoc places the public TSDoc summary immediately after the source link.
 if (id === "api") {
-    description = "Browse stellar-time functions, interfaces and type aliases with signatures, examples and links to source.";
+    description =
+        "Browse stellar-time functions, interfaces and type aliases with signatures, examples and links to source.";
 } else if (id.startsWith("api/")) {
-    const summary = entry.body?.match(/^Defined in: .+\n\n([^\n#]+)/m)?.[1]
+    const summary = entry.body
+        ?.match(/^Defined in: .+\n\n([^\n#]+)/m)?.[1]
         ?.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
         .replace(/[`*\\]/g, "")
         .trim();
@@ -23,7 +25,10 @@ if (id === "api") {
 for (const { tag, attrs } of head) {
     if (tag !== "meta" || !attrs) continue;
     if (home && attrs.property === "og:type") attrs.content = "website";
-    if (description && (attrs.name === "description" || attrs.property === "og:description")) {
+    if (
+        description &&
+        (attrs.name === "description" || attrs.property === "og:description")
+    ) {
         attrs.content = description;
     }
 }
@@ -37,10 +42,22 @@ const schema = {
 };
 ---
 
-<Default><slot /></Default>
+<Default>
+    <slot />
+</Default>
 <link rel="preload" as="font" type="font/woff2" href={bodyFont} crossorigin />
 <meta property="og:image" content={image} />
-<meta property="og:image:alt" content="stellar-time — Temporal utilities for TypeScript" />
+<meta
+    property="og:image:alt"
+    content="stellar-time — Temporal utilities for TypeScript"
+/>
 <meta name="twitter:image" content={image} />
-{id === "404" ? <meta name="robots" content="noindex" /> :
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll("<", "\\u003c")} />}
+{id === "404" ? (
+    <meta name="robots" content="noindex" />
+) : (
+    <script
+        type="application/ld+json"
+        is:inline
+        set:html={JSON.stringify(schema).replaceAll("<", "\\u003c")}
+    />
+)}

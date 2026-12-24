@@ -24,48 +24,46 @@ const eyebrow = getEyebrow(id);
 <div class="stellar-page-title-group">
     {eyebrow && <p class="stellar-page-eyebrow">{eyebrow}</p>}
     <h1 id="_top">{title}</h1>
-    {
-        apiMeta && (
-            <div
-                class:list={[
-                    "stellar-api-meta",
-                    "not-content",
-                    `stellar-accent--${apiMeta.accent}`,
-                ]}
-            >
-                <span class="stellar-api-category">{apiMeta.category}</span>
-                <span class="stellar-recipe-subpath">{apiMeta.subpath}</span>
-                {apiMeta.links.length > 0 && (
-                    <div class="stellar-api-actions">
-                        {apiMeta.links.map((link) => (
-                            <a
-                                href={link.href}
-                                class="stellar-decision-link stellar-api-cookbook-link"
+    {apiMeta && (
+        <div
+            class:list={[
+                "stellar-api-meta",
+                "not-content",
+                `stellar-accent--${apiMeta.accent}`,
+            ]}
+        >
+            <span class="stellar-api-category">{apiMeta.category}</span>
+            <span class="stellar-recipe-subpath">{apiMeta.subpath}</span>
+            {apiMeta.links.length > 0 && (
+                <div class="stellar-api-actions">
+                    {apiMeta.links.map((link) => (
+                        <a
+                            href={link.href}
+                            class="stellar-decision-link stellar-api-cookbook-link"
+                        >
+                            <span>{link.label}</span>
+                            <svg
+                                class="stellar-decision-arrow"
+                                width="13"
+                                height="13"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
                             >
-                                <span>{link.label}</span>
-                                <svg
-                                    class="stellar-decision-arrow"
-                                    width="13"
-                                    height="13"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
-                                        stroke="currentColor"
-                                        stroke-width="1.75"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                    />
-                                </svg>
-                            </a>
-                        ))}
-                    </div>
-                )}
-            </div>
-        )
-    }
+                                <path
+                                    d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </a>
+                    ))}
+                </div>
+            )}
+        </div>
+    )}
 </div>
 
 <style>

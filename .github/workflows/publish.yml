@@ -1,52 +1,81 @@
 name: Publish
 
+# Every push to main with a new version publishes to npm and creates the GitHub release, after CI passes.
 on:
-    release:
-        types: [published]
+    push:
+        branches: [main]
+    workflow_dispatch:
 
 permissions:
     contents: read
-    id-token: write
+
+concurrency:
+    group: publish
+    cancel-in-progress: false
 
 jobs:
     publish:
         runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        permissions:
+            contents: write
+            actions: write
+            id-token: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+        outputs:
+            version: ${{ steps.plan.outputs.version }}
+            published: ${{ steps.plan.outputs.publish }}
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - uses: oven-sh/setup-bun@v2
+            - name: Decide what is new
+              id: plan
+              run: |
+                  name=$(node -p "require('./package.json').name")
+                  version=$(node -p "require('./package.json').version")
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  if npm view "$name@$version" version >/dev/null 2>&1; then publish=false; else publish=true; fi
+                  if gh release view "v$version" >/dev/null 2>&1; then release=false; else release=true; fi
+                  echo "publish=$publish" >> "$GITHUB_OUTPUT"
+                  echo "release=$release" >> "$GITHUB_OUTPUT"
+
+            - name: Wait for CI
+              if: steps.plan.outputs.publish == 'true' || steps.plan.outputs.release == 'true'
+              run: |
+                  for attempt in $(seq 1 30); do
+                      id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId')
+                      if [ -n "$id" ]; then break; fi
+                      sleep 10
+                  done
+                  gh run watch "$id" --exit-status
+
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+              if: steps.plan.outputs.publish == 'true'
               with:
-                  bun-version-file: .bun-version
+                  bun-version-file: package.json
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              if: steps.plan.outputs.publish == 'true'
               with:
                   node-version-file: .node-version
+                  registry-url: https://registry.npmjs.org
 
-            - name: Verify release tag matches package.json version
-              env:
-                  RELEASE_TAG: ${{ github.event.release.tag_name }}
+            - name: Publish to npm (OIDC trusted publishing)
+              if: steps.plan.outputs.publish == 'true'
               run: |
-                  PKG_VERSION="v$(node -p "require('./package.json').version")"
-                  if [ "$RELEASE_TAG" != "$PKG_VERSION" ]; then
-                    echo "Release tag ($RELEASE_TAG) does not match package.json version ($PKG_VERSION)"
-                    exit 1
-                  fi
-
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
-
-            - name: Run full verification suite
-              run: bun run check
-
-            - name: Validate package exports (publint)
-              run: npx --yes publint
-
-            - name: Publish to npm (OIDC Trusted Publishing)
-              run: |
-                  PKG_NAME="$(node -p "require('./package.json').name")"
-                  PKG_VERSION="$(node -p "require('./package.json').version")"
-                  if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
-                    echo "${PKG_NAME}@${PKG_VERSION} is already published on npm; skipping."
-                    exit 0
-                  fi
+                  bun install --frozen-lockfile
+                  bun run build
+                  npx --yes publint
                   npm publish --provenance --access public
+
+            - name: Create the GitHub release
+              if: steps.plan.outputs.release == 'true'
+              run: |
+                  version="${{ steps.plan.outputs.version }}"
+                  gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --generate-notes --latest
+
+            # Its own workflow so it can also be run by hand for any version.
+            - name: Verify what was published
+              if: steps.plan.outputs.publish == 'true'
+              run: gh workflow run post-release.yml -f version="${{ steps.plan.outputs.version }}"

@@ -12,13 +12,11 @@ const enhanced = isApiPage ? enhanceApiHtml(withBigO) : withBigO;
 ---
 
 <Default>
-    {
-        isApiPage ? (
-            <div class="stellar-api-page">
-                <Fragment set:html={enhanced} />
-            </div>
-        ) : (
+    {isApiPage ? (
+        <div class="stellar-api-page">
             <Fragment set:html={enhanced} />
-        )
-    }
+        </div>
+    ) : (
+        <Fragment set:html={enhanced} />
+    )}
 </Default>

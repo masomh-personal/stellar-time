@@ -20,7 +20,10 @@ const {
 } = Astro.props;
 ---
 
-<a href={href} class:list={["stellar-catalog-card", `stellar-accent--${accent}`]}>
+<a
+    href={href}
+    class:list={["stellar-catalog-card", `stellar-accent--${accent}`]}
+>
     <div class="stellar-catalog-top">
         <span class="stellar-catalog-title">{title}</span>
         <svg
@@ -40,15 +43,15 @@ const {
             />
         </svg>
     </div>
-    <p class="stellar-catalog-desc"><BigOText text={description} /></p>
-    {
-        (subpath || badge) && (
-            <div class="stellar-catalog-meta">
-                {subpath && <span class="stellar-catalog-subpath">{subpath}</span>}
-                {badge && <span class="stellar-catalog-badge">{badge}</span>}
-            </div>
-        )
-    }
+    <p class="stellar-catalog-desc">
+        <BigOText text={description} />
+    </p>
+    {(subpath || badge) && (
+        <div class="stellar-catalog-meta">
+            {subpath && <span class="stellar-catalog-subpath">{subpath}</span>}
+            {badge && <span class="stellar-catalog-badge">{badge}</span>}
+        </div>
+    )}
 </a>
 
 <style>
