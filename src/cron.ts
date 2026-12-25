@@ -1,4 +1,9 @@
 import {
+    assertCronExpression,
+    cronInternals,
+    type CronInternal,
+} from "./internal/cron-state.js";
+import {
     MAX_DAY,
     MAX_DAYS_IN_MONTH,
     NS_PER_SECOND,
@@ -72,20 +77,18 @@ export interface CronExpression {
     readonly months: readonly number[];
     /** Sorted matching days of week (`0` = Sunday through `6` = Saturday). */
     readonly daysOfWeek: readonly number[];
+    /** Present when the day-of-month field includes `L`. */
+    readonly lastDayOfMonth?: true;
+    /** Present when the day-of-week field includes `#` or `L` items. */
+    readonly nthDaysOfWeek?: readonly CronNthWeekday[];
 }
 
-interface CronInternal {
-    readonly secondSet: ReadonlySet<number>;
-    readonly minuteSet: ReadonlySet<number>;
-    readonly hourSet: ReadonlySet<number>;
-    readonly domSet: ReadonlySet<number>;
-    readonly monthSet: ReadonlySet<number>;
-    readonly dowSet: ReadonlySet<number>;
-    readonly domWildcard: boolean;
-    readonly dowWildcard: boolean;
+/** A weekday qualified by its position in the month; `-1` is the last one. */
+export interface CronNthWeekday {
+    /** `0` = Sunday through `6` = Saturday. */
+    readonly weekday: number;
+    readonly nth: 1 | 2 | 3 | 4 | 5 | -1;
 }
-
-const cronInternals = new WeakMap<CronExpression, CronInternal>();
 
 const PRESETS: Record<string, string> = {
     "@yearly": "0 0 1 1 *",
@@ -126,21 +129,6 @@ const SECONDS_PER_DAY = 86_400;
 const SEARCH_SECONDS = 146_097 * SECONDS_PER_DAY; // One Gregorian 400-year cycle.
 const MAX_SECOND = Number(MAX_DAY) * SECONDS_PER_DAY;
 
-function assertCronExpression(
-    cron: unknown,
-    name = "cron"
-): asserts cron is CronExpression {
-    if (
-        typeof cron !== "object" ||
-        cron === null ||
-        !cronInternals.has(cron as CronExpression)
-    ) {
-        throw new TypeError(
-            `Expected ${name} to be a CronExpression created by parseCron.`
-        );
-    }
-}
-
 function parseFieldAtom(
     raw: string,
     min: number,
@@ -166,6 +154,63 @@ function parseFieldAtom(
     return num;
 }
 
+interface ParsedField {
+    readonly values: readonly number[];
+    readonly set: ReadonlySet<number>;
+    readonly isWildcard: boolean;
+}
+
+// `L` in the day-of-month list. The other items keep the ordinary grammar.
+function parseDayOfMonth(field: string): ParsedField & { last: boolean } {
+    const items = field.split(",");
+    const rest = items.filter((item) => item.toUpperCase() !== "L");
+    const last = rest.length !== items.length;
+    const parsed: ParsedField =
+        rest.length === 0
+            ? { values: Object.freeze([]), set: new Set(), isWildcard: false }
+            : parseCronField(rest.join(","), 1, 31, null, "dayOfMonth");
+    return { ...parsed, isWildcard: field.startsWith("*"), last };
+}
+
+// `MON#1` and `5L` in the day-of-week list.
+function parseDayOfWeek(
+    field: string
+): ParsedField & { nth: readonly CronNthWeekday[] } {
+    const nth = new Map<string, CronNthWeekday>();
+    const rest = field.split(",").filter((item) => {
+        const match = /^([0-7]|[A-Za-z]{3})(?:#([1-5])|[Ll])$/.exec(item);
+        if (!match) return true;
+        const weekday =
+            parseFieldAtom(match[1]!, 0, 7, DOW_NAMES, "dayOfWeek") % 7;
+        const position = (
+            match[2] === undefined ? -1 : Number(match[2])
+        ) as CronNthWeekday["nth"];
+        nth.set(
+            `${weekday}#${position}`,
+            Object.freeze({ weekday, nth: position })
+        );
+        return false;
+    });
+    const parsed: ParsedField =
+        rest.length === 0
+            ? { values: Object.freeze([]), set: new Set(), isWildcard: false }
+            : parseCronField(
+                  rest.join(","),
+                  0,
+                  7,
+                  DOW_NAMES,
+                  "dayOfWeek",
+                  (v) => (v === 7 ? 0 : v)
+              );
+    return {
+        ...parsed,
+        isWildcard: field.startsWith("*"),
+        nth: [...nth.values()].sort(
+            (a, b) => a.weekday - b.weekday || a.nth - b.nth
+        ),
+    };
+}
+
 function parseCronField(
     field: string,
     min: number,
@@ -173,11 +218,7 @@ function parseCronField(
     names: Record<string, number> | null,
     fieldName: string,
     normalize?: (value: number) => number
-): {
-    values: readonly number[];
-    set: ReadonlySet<number>;
-    isWildcard: boolean;
-} {
+): ParsedField {
     const isWildcard = field.startsWith("*");
     const parts = field.split(",");
     const set = new Set<number>();
@@ -281,10 +322,20 @@ function daysInIsoMonth(year: number, month: number): number {
 function dayMatches(
     day: number,
     weekday: number,
+    daysInMonth: number,
     internal: CronInternal
 ): boolean {
-    const domHit = internal.domSet.has(day);
-    const dowHit = internal.dowSet.has(weekday % 7);
+    const domHit =
+        internal.domSet.has(day) || (internal.lastDom && day === daysInMonth);
+    const dowHit =
+        internal.dowSet.has(weekday % 7) ||
+        internal.nthDow.some(
+            (rule) =>
+                rule.weekday === weekday % 7 &&
+                (rule.nth === -1
+                    ? day + 7 > daysInMonth
+                    : Math.ceil(day / 7) === rule.nth)
+        );
     if (!internal.domWildcard && !internal.dowWildcard) {
         return domHit || dowHit;
     }
@@ -331,6 +382,10 @@ function resolveBoundaryInclusive(options?: CronBoundaryOptions): boolean {
  * (`sec min hour dom month dow`) cron expression (including `@yearly`,
  * `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, `@hourly`) into
  * an immutable, DST-safe {@link CronExpression}.
+ *
+ * The day-of-month field also accepts `L` (last day of the month). The
+ * day-of-week field accepts `5L` or `FRIL` (last Friday) and `MON#1` (first
+ * Monday, `#1`–`#5`). `?` means `*` in either day field. `W` is not supported.
  *
  * Vixie day matching requires both fields when either starts with `*`
  * (including stepped wildcards), otherwise either field suffices. Steps must be positive
@@ -395,13 +450,10 @@ export function parseCron(
           };
     const minParsed = parseCronField(fields[offset]!, 0, 59, null, "minute");
     const hourParsed = parseCronField(fields[offset + 1]!, 0, 23, null, "hour");
-    const domParsed = parseCronField(
-        fields[offset + 2]!,
-        1,
-        31,
-        null,
-        "dayOfMonth"
-    );
+    // `?` is accepted only as a whole day field, meaning `*`.
+    const dayField = (index: number): string =>
+        fields[offset + index] === "?" ? "*" : fields[offset + index]!;
+    const domParsed = parseDayOfMonth(dayField(2));
     const monthParsed = parseCronField(
         fields[offset + 3]!,
         1,
@@ -409,18 +461,11 @@ export function parseCron(
         MONTH_NAMES,
         "month"
     );
-    const dowParsed = parseCronField(
-        fields[offset + 4]!,
-        0,
-        7,
-        DOW_NAMES,
-        "dayOfWeek",
-        (v) => (v === 7 ? 0 : v)
-    );
+    const dowParsed = parseDayOfWeek(dayField(4));
 
     // With AND semantics the selected month must contain a selected day.
     if (dowParsed.isWildcard || domParsed.isWildcard) {
-        let possible = false;
+        let possible = domParsed.last;
         for (const m of monthParsed.values) {
             const maxDay = MAX_DAYS_IN_MONTH[m]!;
             for (const d of domParsed.values) {
@@ -451,6 +496,10 @@ export function parseCron(
         daysOfMonth: domParsed.values,
         months: monthParsed.values,
         daysOfWeek: dowParsed.values,
+        ...(domParsed.last ? { lastDayOfMonth: true as const } : {}),
+        ...(dowParsed.nth.length > 0
+            ? { nthDaysOfWeek: Object.freeze(dowParsed.nth) }
+            : {}),
     });
 
     cronInternals.set(cron, {
@@ -462,6 +511,8 @@ export function parseCron(
         dowSet: dowParsed.set,
         domWildcard: domParsed.isWildcard,
         dowWildcard: dowParsed.isWildcard,
+        lastDom: domParsed.last,
+        nthDow: dowParsed.nth,
     });
 
     return cron;
@@ -511,7 +562,7 @@ export function matchesCron(
     ) {
         return false;
     }
-    return dayMatches(zdt.day, zdt.dayOfWeek, internal);
+    return dayMatches(zdt.day, zdt.dayOfWeek, zdt.daysInMonth, internal);
 }
 
 type Direction = 1 | -1;
@@ -569,14 +620,14 @@ function segmentMatch(
     let midnight = start - from;
     while (midnight <= high && midnight + SECONDS_PER_DAY > low) {
         const selected = internal.monthSet.has(month);
-        if (selected && dayMatches(day, dayOfWeek, internal)) {
+        const length = daysInIsoMonth(year, month);
+        if (selected && dayMatches(day, dayOfWeek, length, internal)) {
             const clock = clockMatch(cron, from, direction);
             if (clock !== null) {
                 const result = midnight + clock;
                 return result >= low && result <= high ? result : null;
             }
         }
-        const length = daysInIsoMonth(year, month);
         const jump = selected ? 1 : direction === 1 ? length - day + 1 : day;
         day += direction * jump;
         dayOfWeek = (dayOfWeek + 7 + direction * (jump % 7)) % 7;

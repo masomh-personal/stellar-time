@@ -116,6 +116,11 @@
             "types": "./dist/cron.d.ts",
             "import": "./dist/cron.js",
             "default": "./dist/cron.js"
+        },
+        "./cron-description": {
+            "types": "./dist/cron-description.d.ts",
+            "import": "./dist/cron-description.js",
+            "default": "./dist/cron-description.js"
         }
     },
     "scripts": {

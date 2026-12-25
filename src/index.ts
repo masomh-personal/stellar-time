@@ -204,5 +204,7 @@ export {
     type CronBoundaryOptions,
     type CronDisambiguation,
     type CronExpression,
+    type CronNthWeekday,
     type ParseCronOptions,
 } from "./cron.js";
+export { describeCron } from "./cron-description.js";
