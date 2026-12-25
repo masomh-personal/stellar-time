@@ -168,7 +168,14 @@ export {
     type HolidayRule,
     type NthWeekday,
     type WorkingHours,
+    type WorkingOverride,
+    type WorkingOverrideInput,
+    type WorkingSchedule,
+    type WorkingScheduleInput,
+    type WorkingWindow,
+    type WorkingWindowInput,
 } from "./business.js";
+export { eachAvailableSlot, type AvailabilityOptions } from "./availability.js";
 export {
     createRecurrenceRule,
     nextOccurrence,

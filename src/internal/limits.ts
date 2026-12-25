@@ -4,6 +4,9 @@ export const DAY_NS: bigint = 86_400n * NS_PER_SECOND;
 /** Days on either side of the epoch that `Temporal.Instant` can represent. */
 export const MAX_DAY = 100_000_000n;
 export const MAX_NS: bigint = MAX_DAY * DAY_NS;
+/** The first and last days a `PlainDate` can hold, counted from the epoch. */
+export const FIRST_DAY: number = -Number(MAX_DAY) - 1;
+export const LAST_DAY: number = Number(MAX_DAY);
 
 export const MIN_YEAR = -271821;
 export const MAX_YEAR = 275760;

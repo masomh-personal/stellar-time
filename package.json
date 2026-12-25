@@ -102,6 +102,11 @@
             "import": "./dist/business.js",
             "default": "./dist/business.js"
         },
+        "./availability": {
+            "types": "./dist/availability.d.ts",
+            "import": "./dist/availability.js",
+            "default": "./dist/availability.js"
+        },
         "./recurrence": {
             "types": "./dist/recurrence.d.ts",
             "import": "./dist/recurrence.js",
