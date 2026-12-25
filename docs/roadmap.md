@@ -1,8 +1,8 @@
 # `stellar-time` Roadmap
 
-## `v2.3.0` — Everyday dates (planned, after review of 2.2.0)
+## `v2.3.0` — Everyday dates and remaining backlog (next)
 
-Several ordinal weekdays in recurrence, `RDATE` and full recurrence sets, `formatRange`, `easterSunday` with Easter-relative and US federal holiday presets, and `listTimeZones`.
+Several ordinal weekdays in recurrence, `RDATE` and full recurrence sets, `formatRange`, `easterSunday` with Easter-relative and US federal holiday presets, and `listTimeZones`. Also an opt-in for cron interval jobs to run both passes of a repeated hour, and the Greek month form in `format`.
 
 Not planned: natural-language parsing, a cron job runner, wrapper classes, a bundled polyfill. `.ics` export is deferred: correct `VTIMEZONE` output needs transition rules that `Temporal` does not expose.
 
