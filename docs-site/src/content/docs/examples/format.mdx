@@ -30,6 +30,7 @@ lundi, 15 juin 2026
 14:05:09.123456789
 2026-W53-5
 June 2026
+June 15 – 18, 2026
 ```
 
 ## Walkthrough & Tradeoffs
@@ -39,6 +40,7 @@ June 2026
 - **Escaped literals (`[at]`):** Text inside square brackets is emitted verbatim; unclosed `[` brackets throw `RangeError`.
 - **Calendar first:** Numeric fields and month/weekday names follow the value's own calendar, even if the locale requests another (`-u-ca-`). Plain values never depend on the host time zone.
 - **Fractional seconds and week dates:** `SSSSSS` / `SSSSSSSSS` print micro- and nanoseconds, truncated rather than rounded. `formatIsoWeekDate` writes `YYYY-Www-D`, whose week year can differ from the calendar year near January 1.
+- **Ranges:** `formatRange` shares the common parts of two values, and refuses a reversed range. When the UTC offset differs between the ends and a time is shown, each end gets its own zone name.
 - **Bounded memory:** Localized month, weekday, and zone-name formatters are cached up to 64 entries so long-running servers never leak memory across arbitrary locales.
 
 <Aside type="tip" title="Strict Reverse Parsing">

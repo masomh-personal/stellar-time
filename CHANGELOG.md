@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-25
+
+Scheduling for more than one person and more than one rule: times when everyone is free, recurring series with extra and cancelled dates, holidays and date ranges.
+
+### Added
+
+- **Find a time everyone is free:** `eachAvailableSlot({ calendars })`, across time zones and holidays.
+- **Recurring series:** `createRecurrenceSet`, `parseRecurrenceSet` and `formatRecurrenceSet` for several rules with `RDATE` and `EXDATE`.
+- **Several ordinal weekdays:** `nthWeekdays`, such as the 1st and 3rd Tuesday (`BYDAY=1TU,3TU`).
+- **Recurring busy time:** `eachOccurrenceInterval`.
+- **Explain a recurrence:** `describeRecurrence` in the new `stellar-time/recurrence-description`.
+- **Holidays:** `easterSunday` (western and Orthodox), `easterHoliday` and `US_FEDERAL_HOLIDAYS` in the new `stellar-time/holidays`.
+- **Date ranges:** `formatRange`.
+- **Time zone picker:** `listTimeZones`, with current IANA names.
+- **Cron:** `repeatedTimes: "intervals"` runs interval jobs in both passes of a repeated hour.
+- **Guide:** [Migrating from rrule](https://stellar-time.hamadeh.dev/guides/migrating-from-rrule/).
+
+### Changed
+
+- **Check before upgrading:** in Greek, `format` now writes a month without a day in the nominative (`Μάρτιος 2026`, before `Μαρτίου 2026`). Update tests or snapshots that compare it. `parse` accepts both.
+
+### Fixed
+
+- Parsing month names with the Scottish Gaelic (`gd`) locale no longer crashes Node 26.
+
 ## [2.2.0] - 2026-12-25
 
 Scheduling and everyday dates: lunch breaks and overnight shifts, bookable appointment slots, typed durations like "1h 30m" and more cron syntax.

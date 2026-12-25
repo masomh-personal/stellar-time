@@ -50,3 +50,7 @@ formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
 - The `Do`, `Q`, `X`, `x` and `LT`/`LL` tokens. Use native fields (`date.day`, `instant.epochMilliseconds`) or `toLocaleString`.
 - Lenient and multi-format parsing, and guessing with `moment(string)`.
 - Global locale, custom month names and custom relative-time thresholds.
+
+## Ranges and time zone lists
+
+For `moment.tz.names()`, use [`listTimeZones`](/api/functions/listtimezones/). Date ranges are [`formatRange`](/api/functions/formatrange/), and holiday plugins for Easter and US federal dates are [`stellar-time/holidays`](/examples/holidays/).

@@ -239,6 +239,60 @@ const lastWorkday = parseRRule(
 
 </CookbookRecipe>
 
+## Meetings Everyone Can Make
+
+<CookbookRecipe
+    accent="amber"
+    subpaths={["stellar-time/availability", "stellar-time/recurrence"]}
+    apiLinks={[
+        {
+            label: "eachAvailableSlot() API",
+            href: "/api/functions/eachavailableslot/",
+        },
+        { label: "recurrence Example", href: "/examples/recurrence/" },
+    ]}
+    useCases={[
+        "Cross-office meetings",
+        "Panel interviews",
+        "Recurring meetings blocked",
+    ]}
+>
+    <h3 slot="heading" id="find-a-time-when-everyone-is-free">
+        Find a Time When Everyone Is Free
+    </h3>
+
+```ts
+import { eachAvailableSlot } from "stellar-time/availability";
+import { createBusinessCalendar } from "stellar-time/business";
+import { eachOccurrenceInterval, parseRRule } from "stellar-time/recurrence";
+
+const hours = [{ start: "09:00", end: "17:00" }];
+const office = (timeZone: string) =>
+    createBusinessCalendar({
+        workingSchedule: {
+            timeZone,
+            weekly: { 1: hours, 2: hours, 3: hours, 4: hours, 5: hours },
+        },
+    });
+
+const from = Temporal.ZonedDateTime.from("2026-06-15T00:00[America/New_York]");
+const to = from.add({ days: 1 });
+// A daily stand-up that must not be booked over.
+const standUp = parseRRule(
+    "FREQ=DAILY",
+    Temporal.ZonedDateTime.from("2026-06-01T09:00[America/New_York]")
+);
+
+const [slot] = eachAvailableSlot(from, to, {
+    calendars: [office("America/New_York"), office("Europe/London")],
+    duration: { minutes: 30 },
+    busy: eachOccurrenceInterval(standUp, from, to, { minutes: 30 }),
+});
+String(slot?.start); // "2026-06-15T09:30:00-04:00[America/New_York]"
+```
+
+</CookbookRecipe>
+
 ## Scheduling Questions
 
 <CookbookRecipe

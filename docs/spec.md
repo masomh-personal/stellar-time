@@ -49,6 +49,12 @@ These decisions supersede any conflicting v1 descriptions below.
 
 ---
 
+### v2.3 additions
+
+- `timezone.listTimeZones`, `format.formatRange`, `holidays`, `recurrence-description` and recurrence sets; `eachOccurrenceInterval`; `nthWeekdays`; `availability` `calendars`; cron `repeatedTimes`.
+- Output change: Greek month names without a day are nominative.
+- Contracts are in 3.4, 3.5, 3.10a, 3.10b, 3.11 and 3.12.
+
 ## 1. Architectural Invariants
 
 1. **Zero Runtime Dependencies:** `"dependencies": {}` and `"peerDependencies": {}`.
@@ -119,6 +125,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `formatTimeZoneName(zdt: ZonedDateTime, options?: { locale?: string; style?: "short" | "long" | "shortOffset" | "longOffset" }): string` — Formats the time zone name via a bounded `Intl.DateTimeFormat` cache (`formatToParts`, extracting `timeZoneName`).
 - `compareTimeZones(tzA: string, tzB: string, at?: Instant): number` — Returns `offsetSeconds(tzA) - offsetSeconds(tzB)` (positive when `tzA` is ahead of `tzB`) at `at` (defaults to `Temporal.Now.instant()`).
 - `classifyWallTime(plainDateTime: PlainDateTime, timeZone: string): WallTimeClassification` — Classifies a local wall-clock time in `timeZone` as `"unique"`, `"ambiguous"` (fall-back fold), or `"skipped"` (spring-forward gap) and returns both `"earlier"` and `"later"` `ZonedDateTime` resolutions.
+- `listTimeZones()`: a new sorted array of current IANA names with `UTC` and without `Etc/*`. A name the runtime does not accept keeps its former spelling.
 
 ### 3.5 `stellar-time/format`
 
@@ -139,6 +146,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - Meridiem: `A` (`AM`/`PM`), `a` (`am`/`pm`)
     - Offset / Zone: `Z` (`+05:30` / `-05:00`), `ZZ` (`+0530` / `-0500`), `zzz` (localized short zone name via `Intl.DateTimeFormat`)
 - **Caching Constraint:** `Intl.DateTimeFormat` instances are stored in a bounded FIFO/LRU map (max 64 entries) to prevent unbounded memory growth.
+- `formatRange(start, end, options?)`: two values of one class and calendar; `start > end` is a `RangeError`. `Instant` values, and zoned values in different zones, need `timeZone`. ISO values use Gregorian names. When a time is shown and the offset differs between the ends, both are written in full, each with its zone name. Options that do not fit the value type throw. Formatters are cached (bounded).
 
 ### 3.6 `stellar-time/parse`
 
@@ -191,14 +199,28 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 
 See the v2.2 additions above.
 
+- `eachAvailableSlot` takes exactly one of `calendar`, `calendars` or `open`. With `calendars`, slots fit where all are open and use the first one's zone; each common span's grid starts at the latest contributing window opening, so `calendars: [c]` equals `calendar: c`.
+
+### 3.10b `stellar-time/holidays` and `stellar-time/recurrence-description`
+
+- `easterSunday(year, { tradition })` returns an ISO date for 1583–9999. `easterHoliday(offsetDays, name?, options?)` is a `custom` rule that yields `null` outside those years; offsets are -366..366.
+- `US_FEDERAL_HOLIDAYS`: the eleven holidays of current law, applied to every year (accurate from 2021).
+- `describeRecurrence(ruleOrSet)`: English without a time zone. Wording is not stable, but no restriction is omitted.
+
 ### 3.11 `stellar-time/recurrence`
 
 - `createRecurrenceRule(options: RecurrenceRuleOptions): RecurrenceRule` — Frozen DST-safe rule with forgery-proof private `WeakSet` branding supporting `daily`, `weekly`, `monthly`, and `yearly` frequencies, `interval`, `count` / `until`, cross-frequency `byWeekday`, `byMonthDay` (positive & negative), `byMonth`, `nthWeekday` (`1..5 | -1`), `exdates`, `disambiguation` (`"compatible" | "earlier" | "later" | "reject"`), and `weekStartsOn`. Conflicting/unsupported selector combinations and statically impossible `byMonth` + `byMonthDay` pairs throw `RangeError`.
 - Per RFC 5545 §3.8.5.1, `count` bounds candidate rule occurrences generated before `exdates` filtering.
 - Lazy query API (with eager validation, `Generator<Temporal.ZonedDateTime, void, undefined>` return types, O(1) fast-forward for unbounded rules, and 400-year empty-period termination guard): `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
 - RFC 5545 `RRULE` interop: `parseRRule` (resolving date-only `UNTIL=YYYYMMDD` as local end-of-day in `dtstart.timeZoneId` and rejecting duplicate properties) and `toRRule`.
+- `nthWeekdays`: nonzero `nth`, -5..5 within a month or -53..53 for yearly without `byMonth`; not combined with `nthWeekday`, `byWeekday` or `byMonthDay`.
+- A `RecurrenceSet` shares one time zone, lists each instant once, and applies set `exdates` to rules and `rdates`. A rule's `exdates` and `count` stay its own. Queries accept a rule or a set.
+- `parseRecurrenceSet` supports `DTSTART`, `RRULE`, `RDATE` and `EXDATE`; local text times resolve the RFC 5545 (`compatible`) way. `formatRecurrenceSet` throws rather than lose meaning. It keeps instants and the time zone, not the calendar, and rejects rules with different `disambiguation`.
+- Set queries merge `n` results from `k` rules in O(n·k) and seek extra dates by binary search. A `reject` rejection is thrown only after the results that come before it in the direction of the search.
+- `eachOccurrenceInterval` yields every half-open `[occurrence, occurrence + duration)` overlapping `[start, end)`.
 
 ### 3.12 `stellar-time/cron`
 
 - `parseCron(expression: string, options?: ParseCronOptions): CronExpression` — Frozen DST-safe cron schedule with forgery-proof private `WeakMap` branding supporting standard 5-field (`min hour dom month dow`), 6-field (`sec min hour dom month dow`), and `@yearly`/`@annually`/`@monthly`/`@weekly`/`@daily`/`@midnight`/`@hourly` presets, month/weekday names, ranges, lists, steps, Vixie DOM/DOW OR semantics, and static impossible month/day rejection.
 - `matchesCron(cron, value)`, `nextCronRun(cron, after, options?)`, `previousCronRun(cron, before, options?)`, and lazy eager-validating `cronRunsBetween(cron, start, end)` — Field-level jumping (`month -> day -> hour -> minute -> second`) with 400-year search guard and DST transition lookback/lookahead protection.
+- `repeatedTimes: "intervals"` runs expressions whose seconds, minute or hour field starts with `*` in both passes of a repeated wall time. It cannot be combined with `disambiguation: "reject"`.

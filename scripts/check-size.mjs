@@ -12,23 +12,28 @@ import { gzipSync } from "node:zlib";
 // 2.2.0 raised format, parse, relative, business and cron for strict tokens,
 // parseDuration, duration balancing, weekly schedules and new cron syntax, and
 // added availability and cron-description (measured + ~10%).
+// 2.3.0 added holidays and recurrence-description, and raised timezone, format,
+// recurrence and others for listTimeZones, formatRange and recurrence sets
+// (measured + ~10%).
 // See docs/v2-baseline.md.
 const BUDGETS = [
     { file: "dist/probe.js", maxGzipBytes: 1024 },
     { file: "dist/interop.js", maxGzipBytes: 2048 },
     { file: "dist/compare.js", maxGzipBytes: 3712 },
     { file: "dist/calendar.js", maxGzipBytes: 6784 },
-    { file: "dist/timezone.js", maxGzipBytes: 3584 },
-    { file: "dist/format.js", maxGzipBytes: 4224 },
+    { file: "dist/timezone.js", maxGzipBytes: 4288 },
+    { file: "dist/format.js", maxGzipBytes: 6720 },
     { file: "dist/parse.js", maxGzipBytes: 8768 },
     { file: "dist/relative.js", maxGzipBytes: 5440 },
     { file: "dist/interval.js", maxGzipBytes: 8192 },
     { file: "dist/business.js", maxGzipBytes: 11904 },
-    { file: "dist/availability.js", maxGzipBytes: 3968 },
-    { file: "dist/recurrence.js", maxGzipBytes: 9856 },
+    { file: "dist/holidays.js", maxGzipBytes: 2240 },
+    { file: "dist/recurrence-description.js", maxGzipBytes: 2688 },
+    { file: "dist/availability.js", maxGzipBytes: 4352 },
+    { file: "dist/recurrence.js", maxGzipBytes: 16128 },
     { file: "dist/cron.js", maxGzipBytes: 7936 },
     { file: "dist/cron-description.js", maxGzipBytes: 2880 },
-    { file: "dist/index.js", maxGzipBytes: 1024 },
+    { file: "dist/index.js", maxGzipBytes: 1152 },
 ];
 
 // Every package export needs a budget, so new subpaths cannot skip the check.

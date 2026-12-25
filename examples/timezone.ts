@@ -5,6 +5,7 @@ import {
     inTimeZone,
     isDST,
     isValidTimeZone,
+    listTimeZones,
     nextDSTTransition,
 } from "stellar-time/timezone";
 
@@ -25,3 +26,6 @@ console.log(
     `Tokyo ahead of NY by: ${compareTimeZones("Asia/Tokyo", "America/New_York", meetingUtc) / 3600} hours`
 );
 console.log(`Next NY DST transition: ${nextDSTTransition(ny)?.toString()}`);
+console.log(
+    `Picker includes Asia/Kolkata: ${listTimeZones().includes("Asia/Kolkata")}`
+);

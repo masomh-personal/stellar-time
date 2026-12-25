@@ -3,9 +3,11 @@ import {
     businessHoursBetween,
     createBusinessCalendar,
 } from "stellar-time/business";
-import { format } from "stellar-time/format";
+import { format, formatRange } from "stellar-time/format";
+import { easterSunday } from "stellar-time/holidays";
+import { occurrences, parseRecurrenceSet } from "stellar-time/recurrence";
 import { assertTemporalSupport, hasTemporalSupport } from "stellar-time/probe";
-import { classifyWallTime } from "stellar-time/timezone";
+import { classifyWallTime, listTimeZones } from "stellar-time/timezone";
 
 function serializeWallTime(isoWall: string, timeZone: string) {
     const result = classifyWallTime(
@@ -94,7 +96,26 @@ export function runFixture() {
         }),
     };
 
+    const series = parseRecurrenceSet(
+        "DTSTART;TZID=America/New_York:20260303T090000\nRRULE:FREQ=MONTHLY;BYDAY=1TU,3TU;COUNT=3"
+    );
+    const additions = {
+        // ICU versions space range parts differently.
+        range: formatRange(
+            Temporal.PlainDate.from("2026-06-15"),
+            Temporal.PlainDate.from("2026-06-18"),
+            { dateStyle: "medium" }
+        ).replace(/\s/g, " "),
+        easter: easterSunday(2027).toString(),
+        series: Array.from(occurrences(series), String),
+        greekMonth: format(Temporal.PlainDate.from("2026-03-15"), "MMMM YYYY", {
+            locale: "el",
+        }),
+        hasModernZone: listTimeZones().includes("Asia/Kolkata"),
+    };
+
     return {
+        additions,
         probe: { hasSupport },
         timezone,
         business,

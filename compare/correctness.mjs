@@ -8,9 +8,11 @@ import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { DateTime } from "luxon";
+import rrule from "rrule";
 import { nextCronRun, parseCron } from "../dist/cron.js";
 import { format } from "../dist/format.js";
 import { parsePlainDate, parsePlainDateTime } from "../dist/parse.js";
+import { occurrences, parseRecurrenceSet } from "../dist/recurrence.js";
 
 dayjs.extend(customParseFormat);
 dayjs.extend(utc);
@@ -209,3 +211,57 @@ for (const now of ["2026-01-15T12:00:00Z", "2026-07-15T12:00:00Z"]) {
     }
 }
 globalThis.Date = RealDate;
+
+// Both libraries read the same RFC 5545 text. rrule returns `Date` values, and
+// is run under several host time zones because its TZID results depend on them.
+const recurrenceRunners = {
+    "stellar-time": (text) =>
+        Array.from(occurrences(parseRecurrenceSet(text)), (date) =>
+            iso(date.epochMilliseconds)
+        ),
+    rrule: (text) =>
+        rrule
+            .rrulestr(text)
+            .all()
+            .map((date) => iso(date.getTime())),
+};
+
+const recurrenceCases = [
+    [
+        "Weekly 09:00 New York",
+        "DTSTART;TZID=America/New_York:20260302T090000\nRRULE:FREQ=WEEKLY;COUNT=2",
+    ],
+    [
+        "Skipped 02:30 New York",
+        "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3",
+    ],
+    [
+        "1st and 3rd Tuesday, UTC",
+        "DTSTART:20260101T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=1TU,3TU;COUNT=4",
+    ],
+    [
+        "Day 31, UTC",
+        "DTSTART:20260101T090000Z\nRRULE:FREQ=MONTHLY;BYMONTHDAY=31;COUNT=3",
+    ],
+    [
+        "Last weekday, UTC",
+        "DTSTART:20260101T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3",
+    ],
+];
+
+console.log("\n## Recurrence");
+const hostZone = process.env.TZ;
+for (const host of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+    process.env.TZ = host;
+    console.log(`\nhost time zone ${host}`);
+    for (const [name, text] of recurrenceCases) {
+        console.log(`  ${name}`);
+        for (const [library, run] of Object.entries(recurrenceRunners)) {
+            console.log(
+                `    ${library.padEnd(13)} ${[attempt(() => run(text))].flat().join(" ")}`
+            );
+        }
+    }
+}
+if (hostZone === undefined) delete process.env.TZ;
+else process.env.TZ = hostZone;

@@ -25,6 +25,10 @@ const SPEED_TASKS = {
         title: "Find the next cron run",
         detail: "New York time zone",
     },
+    "expand 100 weekly dates": {
+        title: "Expand a recurrence",
+        detail: "100 weekly dates, New York",
+    },
     "parse a date": { title: "Parse a date", detail: "2026-06-15" },
     "format a date": { title: "Format a date", detail: "YYYY-MM-DD" },
 };
@@ -34,6 +38,12 @@ const SIZE_TASKS = [
         detail: "find the next run",
         task: "cron next run",
         libraries: [OURS, "croner", "cron-parser"],
+    },
+    {
+        title: "Recurrence",
+        detail: "read and expand an RRULE",
+        task: "expand an RRULE",
+        libraries: [OURS, "rrule"],
     },
     {
         title: "Parsing and formatting",

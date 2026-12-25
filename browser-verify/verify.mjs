@@ -109,6 +109,21 @@ function assertFixtureResult(result, label) {
         "Sunday, March 8, 2026 03:30 EDT",
         `${label}: parity.formatted`
     );
+    assert.deepEqual(
+        result.additions,
+        {
+            range: "Jun 15 – 18, 2026",
+            easter: "2027-03-28",
+            series: [
+                "2026-03-03T09:00:00-05:00[America/New_York]",
+                "2026-03-17T09:00:00-04:00[America/New_York]",
+                "2026-04-07T09:00:00-04:00[America/New_York]",
+            ],
+            greekMonth: "Μάρτιος 2026",
+            hasModernZone: true,
+        },
+        `${label}: 2.3.0 additions`
+    );
 }
 
 function htmlPage(scriptFile) {

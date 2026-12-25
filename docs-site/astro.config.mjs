@@ -174,6 +174,10 @@ export default defineConfig({
                             label: "Day.js",
                             slug: "guides/migrating-from-dayjs",
                         },
+                        {
+                            label: "rrule",
+                            slug: "guides/migrating-from-rrule",
+                        },
                     ],
                 },
                 {
@@ -237,6 +241,14 @@ export default defineConfig({
                                 {
                                     label: "cron-description",
                                     slug: "examples/cron-description",
+                                },
+                                {
+                                    label: "recurrence-description",
+                                    slug: "examples/recurrence-description",
+                                },
+                                {
+                                    label: "holidays",
+                                    slug: "examples/holidays",
                                 },
                             ],
                         },

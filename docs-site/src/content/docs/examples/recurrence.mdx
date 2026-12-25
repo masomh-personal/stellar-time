@@ -26,6 +26,11 @@ RFC 5545 RRULE: FREQ=MONTHLY;BYDAY=3TU;COUNT=4
 Round-tripped count: 4
 Payday: 2026-01-30
 Payday: 2026-02-27
+Review: 2026-01-06
+Review: 2026-01-22
+Review: 2026-02-03
+Review: 2026-02-17
+Busy until: 2026-01-06T10:00:00-05:00[America/New_York]
 ```
 
 ## Walkthrough & Tradeoffs
@@ -33,6 +38,9 @@ Payday: 2026-02-27
 - **Positions (`bySetPosition` / `BYSETPOS`):** Pick from each period's full set of dates, such as the last weekday of a month. Positions are `1..366` or `-366..-1`, need another `BY` selector, and are chosen before `dtstart`, `until`, `count` and `exdates` apply.
 - **Wall-clock preservation across DST:** Notice January and February resolve to `-05:00` (EST) while March and April automatically resolve to `-04:00` (EDT), all at `09:00:00` local time.
 - **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` when a recurring wall-clock time lands inside a spring-forward gap or fall-back fold.
+- **Several ordinals:** `nthWeekdays`, or `BYDAY=1TU,3TU`, selects the 1st and 3rd Tuesday.
+- **Sets:** `createRecurrenceSet` and `parseRecurrenceSet` combine rules, `RDATE` and `EXDATE`; `formatRecurrenceSet` writes them back, and throws rather than lose meaning.
+- **Busy time:** `eachOccurrenceInterval` turns occurrences into intervals, including one already running at the start.
 - **Lazy query API:** `occurrences`, `occurrencesBetween`, `nextOccurrence`, and `previousOccurrence` never materialize unbounded infinite series.
 
 <Aside type="note" title="Exception Dates">

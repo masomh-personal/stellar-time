@@ -1,13 +1,16 @@
 // Run after `bun run build` in the repository root, with node or bun.
+import assert from "node:assert/strict";
 import { Cron } from "croner";
 import { CronExpressionParser } from "cron-parser";
 import { format as fnsFormat, parse as fnsParse } from "date-fns";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import { DateTime } from "luxon";
+import rrule from "rrule";
 import { nextCronRun, parseCron } from "../dist/cron.js";
 import { format } from "../dist/format.js";
 import { parsePlainDate } from "../dist/parse.js";
+import { occurrences, parseRRule } from "../dist/recurrence.js";
 
 dayjs.extend(customParseFormat);
 
@@ -25,6 +28,23 @@ const date = new Date(2026, 5, 15);
 const luxon = DateTime.fromISO("2026-06-15");
 const day = dayjs("2026-06-15");
 
+const rule = parseRRule(
+    "FREQ=WEEKLY;BYDAY=MO,FR;COUNT=100",
+    Temporal.ZonedDateTime.from(`2026-06-15T09:30[${zone}]`)
+);
+// `noCache` makes each call expand the rule instead of copying the last result.
+const rruleRule = new rrule.RRule(
+    {
+        freq: rrule.RRule.WEEKLY,
+        byweekday: [rrule.RRule.MO, rrule.RRule.FR],
+        count: 100,
+        dtstart: rrule.datetime(2026, 6, 15, 9, 30),
+        tzid: zone,
+    },
+    true
+);
+
+const RECURRENCE = "expand 100 weekly dates";
 const suites = {
     "next cron run, New York": {
         "stellar-time": () => nextCronRun(cron, instant),
@@ -33,6 +53,10 @@ const suites = {
             expression.reset();
             return expression.next();
         },
+    },
+    [RECURRENCE]: {
+        "stellar-time": () => Array.from(occurrences(rule)),
+        rrule: () => rruleRule.all(),
     },
     "parse a date": {
         "stellar-time": () => parsePlainDate("2026-06-15", "YYYY-MM-DD"),
@@ -63,12 +87,33 @@ function measure(fn) {
 const runtime = process.versions.bun
     ? `Bun ${process.versions.bun}`
     : `Node ${process.version}`;
-const results = Object.entries(suites).map(([task, cases]) => ({
-    task,
-    values: Object.entries(cases).map(([library, fn]) => [
+// rrule's `TZID` results follow the host time zone; they are real instants
+// only under UTC, so that suite runs there, and only if both libraries agree.
+function measureSuite(task, cases) {
+    const host = process.env.TZ;
+    if (task === RECURRENCE) {
+        process.env.TZ = "UTC";
+        const expected = cases["stellar-time"]().map(
+            (date) => date.epochMilliseconds
+        );
+        assert.equal(expected.length, 100);
+        assert.deepEqual(
+            cases.rrule().map((date) => date.getTime()),
+            expected
+        );
+    }
+    const values = Object.entries(cases).map(([library, fn]) => [
         library,
         measure(fn),
-    ]),
+    ]);
+    if (host === undefined) delete process.env.TZ;
+    else process.env.TZ = host;
+    return values;
+}
+
+const results = Object.entries(suites).map(([task, cases]) => ({
+    task,
+    values: measureSuite(task, cases),
 }));
 if (process.argv.includes("--json")) {
     console.log(JSON.stringify({ runtime, results }));

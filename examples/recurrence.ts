@@ -1,6 +1,8 @@
 import {
     createRecurrenceRule,
+    eachOccurrenceInterval,
     occurrences,
+    parseRecurrenceSet,
     parseRRule,
     toRRule,
 } from "stellar-time/recurrence";
@@ -36,3 +38,25 @@ const payday = parseRRule(
 for (const occ of occurrences(payday)) {
     console.log(`Payday: ${occ.toPlainDate().toString()}`);
 }
+
+// A set: two rules' worth of RFC 5545 lines, with a cancelled and an extra date.
+const series = parseRecurrenceSet(
+    [
+        "DTSTART;TZID=America/New_York:20260106T090000",
+        "RRULE:FREQ=MONTHLY;BYDAY=1TU,3TU;COUNT=4",
+        "EXDATE:20260120T090000",
+        "RDATE:20260122T090000",
+    ].join("\n")
+);
+for (const occ of occurrences(series)) {
+    console.log(`Review: ${occ.toPlainDate().toString()}`);
+}
+
+// Occurrences as intervals, ready to pass to eachAvailableSlot as busy time.
+const [firstBusy] = eachOccurrenceInterval(
+    series,
+    dtstart,
+    dtstart.add({ months: 1 }),
+    { hours: 1 }
+);
+console.log(`Busy until: ${firstBusy?.end.toString()}`);

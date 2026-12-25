@@ -1,0 +1,30 @@
+---
+title: "recurrence-description: Explain a Recurrence"
+description: Turn a recurrence rule or set into a plain English sentence.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/recurrence-description.ts?raw";
+
+## The Problem
+
+People approving a schedule need to read it, not decode `FREQ=MONTHLY;BYDAY=1TU,3TU`.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/recurrence-description.ts" />
+
+## Expected Output
+
+```text title="Output"
+Every month on the 1st and 3rd Tuesday at 09:00
+Every 2 weeks on Monday and Friday at 09:00, starting 2026-06-02, 10 times
+Every month on every Monday, Tuesday, Wednesday, Thursday and Friday, keeping only the last of those dates in each month at 09:00
+Every week on Tuesday at 09:00, except 2026-12-29
+```
+
+## Walkthrough & Tradeoffs
+
+- **Nothing hidden:** intervals, selectors, counts, end dates and exclusions are all named, including a day taken from `dtstart`.
+- **No time zone:** show `rule.dtstart.timeZoneId` next to the sentence yourself.
+- **For people, not parsers:** wording may improve in minor releases.

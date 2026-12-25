@@ -1,0 +1,72 @@
+---
+title: Migrating from rrule
+description: Move from the rrule package to stellar-time recurrence on Temporal.
+---
+
+`rrule` works with `Date` and needs care around time zones: with `tzid`, its results are wall-clock times stored in the UTC fields of a `Date`. `stellar-time/recurrence` takes and returns `Temporal.ZonedDateTime`, so the zone and offset travel with each value.
+
+| rrule                                   | stellar-time                                                   |
+| --------------------------------------- | -------------------------------------------------------------- |
+| `new RRule({ freq, dtstart, ... })`     | `createRecurrenceRule({ dtstart, frequency, ... })`            |
+| `RRule.fromString(text)`                | `parseRRule(text, dtstart)`                                    |
+| `rrulestr(text)`                        | `parseRecurrenceSet(text)`                                     |
+| `new RRuleSet()`, `.rdate`, `.exdate`   | `createRecurrenceSet({ rules, rdates, exdates })`              |
+| `rule.all()`                            | `occurrences(rule)`, lazy                                      |
+| `rule.between(a, b, true)`              | `occurrencesBetween(rule, a, b)`                               |
+| `rule.after(date)`, `rule.before(date)` | `nextOccurrence(rule, date)`, `previousOccurrence(rule, date)` |
+| `rule.toString()`                       | `toRRule(rule)`, `formatRecurrenceSet(set)`                    |
+| `rule.toText()`                         | `describeRecurrence(rule)`                                     |
+| `byweekday: [RRule.TU.nth(1)]`          | `nthWeekdays: [{ weekday: 2, nth: 1 }]`                        |
+| `wkst: RRule.SU`                        | `weekStartsOn: 7`                                              |
+
+## A meeting in a time zone
+
+```ts
+import {
+    createRecurrenceRule,
+    occurrencesBetween,
+} from "stellar-time/recurrence";
+
+const dtstart = Temporal.ZonedDateTime.from(
+    "2026-03-02T09:00[America/New_York]"
+);
+const rule = createRecurrenceRule({ dtstart, frequency: "weekly" });
+
+const dates = occurrencesBetween(rule, dtstart, dtstart.add({ weeks: 1 }));
+Array.from(dates, (date) => date.offset); // ["-05:00", "-04:00"]
+```
+
+## A set with exclusions
+
+```ts
+import {
+    formatRecurrenceSet,
+    occurrences,
+    parseRecurrenceSet,
+} from "stellar-time/recurrence";
+
+const set = parseRecurrenceSet(
+    "DTSTART:20260601T090000Z\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20260602T090000Z"
+);
+Array.from(occurrences(set), (date) => date.day); // [1, 3]
+formatRecurrenceSet(set).split("\n")[1]; // "RRULE:FREQ=DAILY;COUNT=3"
+```
+
+## Plain English
+
+```ts
+import { parseRRule } from "stellar-time/recurrence";
+import { describeRecurrence } from "stellar-time/recurrence-description";
+
+const dtstart = Temporal.ZonedDateTime.from("2026-06-01T09:00[UTC]");
+describeRecurrence(parseRRule("FREQ=WEEKLY;BYDAY=MO,FR", dtstart));
+// "Every week on Monday and Friday at 09:00"
+```
+
+## What differs
+
+- **Frequencies:** daily, weekly, monthly and yearly. `HOURLY`, `MINUTELY` and `SECONDLY` are not supported; use [cron](/examples/cron/) for those.
+- **Parts:** `BYHOUR`, `BYMINUTE`, `BYSECOND`, `BYYEARDAY`, `BYWEEKNO` and `EXRULE` are not supported and throw. Every occurrence uses the `dtstart` wall time.
+- **`dtstart` is required** and is not an occurrence unless the rule selects it.
+- **Endless rules** are safe: iteration is lazy. Stop it yourself instead of calling `all()` on it.
+- **No natural-language input:** there is no `RRule.fromText`, and `describeRecurrence` is English only.

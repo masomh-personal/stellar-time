@@ -1,9 +1,18 @@
 import type { DayOfWeek } from "./calendar.js";
+import { zonedInterval, type ZonedInterval } from "./interval.js";
 import {
     completeYear,
     isRepresentableDay,
     nthWeekdayOfMonth,
 } from "./internal/dates.js";
+import { timeOnlyNanoseconds } from "./internal/durations.js";
+import {
+    assertRecurrence,
+    isRecurrenceRule,
+    recurrenceRules,
+    recurrenceSets,
+    type ExdateLookup,
+} from "./internal/recurrence-state.js";
 import { MAX_DAYS_IN_MONTH, MAX_NS, VALID_NTH } from "./internal/limits.js";
 import {
     assertBoolean,
@@ -96,10 +105,20 @@ export interface RecurrenceRuleOptions {
      */
     readonly nthWeekday?: NthWeekdaySelector;
     /**
+     * Several ordinal weekdays, such as the 1st and 3rd Tuesday. `nth` is
+     * nonzero: -5..5 within a month, or -53..53 for yearly rules without
+     * `byMonth`; negative values count from the end. Cannot be combined with
+     * `nthWeekday`, `byWeekday` or `byMonthDay`.
+     */
+    readonly nthWeekdays?: readonly {
+        readonly weekday: DayOfWeek;
+        readonly nth: number;
+    }[];
+    /**
      * RFC 5545 `BYSETPOS`: positions (`1..366`, or `-366..-1` from the end) kept
      * from each period's complete set of dates, before `dtstart`, `until`,
-     * `count` and `exdates` apply. Requires `byWeekday`, `byMonthDay`, `byMonth`
-     * or `nthWeekday`.
+     * `count` and `exdates` apply. Requires `byWeekday`, `byMonthDay`,
+     * `byMonth`, `nthWeekday` or `nthWeekdays`.
      */
     readonly bySetPosition?: readonly number[];
     /**
@@ -130,6 +149,10 @@ export interface RecurrenceRule {
     readonly byMonthDay?: readonly number[];
     readonly byMonth?: readonly number[];
     readonly nthWeekday?: NthWeekdaySelector;
+    readonly nthWeekdays?: readonly {
+        readonly weekday: DayOfWeek;
+        readonly nth: number;
+    }[];
     readonly bySetPosition?: readonly number[];
     readonly exdates: readonly (Temporal.ZonedDateTime | Temporal.PlainDate)[];
     readonly disambiguation: RecurrenceDisambiguation;
@@ -163,14 +186,6 @@ const VALID_FREQUENCIES = new Set<string>([
     "monthly",
     "yearly",
 ]);
-
-interface ExdateLookup {
-    readonly dates: ReadonlySet<string>;
-    readonly instants: ReadonlySet<bigint>;
-}
-
-// Keys brand rules created here; values are built once per rule.
-const recurrenceRules = new WeakMap<RecurrenceRule, ExdateLookup>();
 
 const RFC_WEEKDAYS: readonly string[] = [
     "",
@@ -208,15 +223,40 @@ function assertPositiveInt(
 }
 
 function assertRecurrenceRule(rule: unknown): asserts rule is RecurrenceRule {
-    if (
-        typeof rule !== "object" ||
-        rule === null ||
-        !recurrenceRules.has(rule as RecurrenceRule)
-    ) {
+    if (!isRecurrenceRule(rule)) {
         throw new TypeError(
             "Expected rule to be a RecurrenceRule created by createRecurrenceRule() or parseRRule()."
         );
     }
+}
+
+function readNthWeekdays(
+    value: unknown,
+    max: number
+): NonNullable<RecurrenceRule["nthWeekdays"]> {
+    assertNonEmptyArray(value, "options.nthWeekdays", "{ weekday, nth } items");
+    const unique = new Map<string, { weekday: DayOfWeek; nth: number }>();
+    for (let i = 0; i < value.length; i++) {
+        const item = value[i] as { weekday?: unknown; nth?: unknown };
+        const name = `options.nthWeekdays[${i}]`;
+        if (typeof item !== "object" || item === null) {
+            throw new TypeError(`Expected ${name} to be an object.`);
+        }
+        const { weekday, nth } = item;
+        assertDayOfWeek(weekday, `${name}.weekday`);
+        assertNumber(nth, `${name}.nth`);
+        if (!Number.isInteger(nth) || nth === 0 || Math.abs(nth) > max) {
+            throw new RangeError(
+                `Invalid ${name}.nth "${String(nth)}". Expected a nonzero integer in -${max}..${max}.`
+            );
+        }
+        unique.set(`${weekday}:${nth}`, Object.freeze({ weekday, nth }));
+    }
+    return Object.freeze(
+        [...unique.values()].sort(
+            (a, b) => a.weekday - b.weekday || a.nth - b.nth
+        )
+    );
 }
 
 /**
@@ -261,6 +301,7 @@ export function createRecurrenceRule(
         byMonthDay: monthDays,
         byMonth: months,
         nthWeekday: selector,
+        nthWeekdays: selectors,
         bySetPosition: positions,
         disambiguation = "compatible",
         weekStartsOn = 1,
@@ -365,6 +406,24 @@ export function createRecurrenceRule(
         });
     }
 
+    let nthWeekdays: RecurrenceRule["nthWeekdays"];
+    if (selectors !== undefined) {
+        nthWeekdays = readNthWeekdays(
+            selectors,
+            frequency === "yearly" && byMonth === undefined ? 53 : 5
+        );
+        if (frequency !== "monthly" && frequency !== "yearly") {
+            throw new RangeError(
+                `options.nthWeekdays is only supported with "monthly" or "yearly" frequency (received "${frequency}").`
+            );
+        }
+        if (nthWeekday || byWeekday || byMonthDay) {
+            throw new RangeError(
+                "Cannot combine options.nthWeekdays with nthWeekday, byWeekday or byMonthDay."
+            );
+        }
+    }
+
     let bySetPosition: readonly number[] | undefined;
     if (positions !== undefined) {
         assertNonEmptyArray(
@@ -388,9 +447,15 @@ export function createRecurrenceRule(
             unique.add(position);
         }
         bySetPosition = Object.freeze([...unique]);
-        if (!byWeekday && !byMonthDay && !byMonth && !nthWeekday) {
+        if (
+            !byWeekday &&
+            !byMonthDay &&
+            !byMonth &&
+            !nthWeekday &&
+            !nthWeekdays
+        ) {
             throw new RangeError(
-                "options.bySetPosition requires byWeekday, byMonthDay, byMonth or nthWeekday."
+                "options.bySetPosition requires byWeekday, byMonthDay, byMonth, nthWeekday or nthWeekdays."
             );
         }
     }
@@ -433,14 +498,7 @@ export function createRecurrenceRule(
         throw new TypeError("Expected options.exdates to be an array.");
     }
     const exdates = Object.freeze([...exdateInput]);
-    for (let i = 0; i < exdates.length; i++) {
-        const ex = exdates[i];
-        if (!isPlainDate(ex) && !isZonedDateTime(ex)) {
-            throw new TypeError(
-                `Expected options.exdates[${i}] to be a Temporal.PlainDate or Temporal.ZonedDateTime.`
-            );
-        }
-    }
+    assertExdates(exdates);
 
     assertDisambiguation(disambiguation);
 
@@ -457,6 +515,7 @@ export function createRecurrenceRule(
         ...(byMonthDay !== undefined ? { byMonthDay } : {}),
         ...(byMonth !== undefined ? { byMonth } : {}),
         ...(nthWeekday !== undefined ? { nthWeekday } : {}),
+        ...(nthWeekdays !== undefined ? { nthWeekdays } : {}),
         ...(bySetPosition !== undefined ? { bySetPosition } : {}),
         exdates,
         disambiguation,
@@ -529,12 +588,45 @@ function selectPositions(
     return dates.filter((_, i) => indices.has(i));
 }
 
+// The nth weekday of the `length` days from `first`; negative counts from the end.
+function nthWeekdayOfSpan(
+    first: Temporal.PlainDate,
+    length: number,
+    weekday: number,
+    nth: number
+): Temporal.PlainDate | null {
+    const lead = (weekday - first.dayOfWeek + 7) % 7;
+    const total = Math.floor((length - 1 - lead) / 7) + 1;
+    const index = nth > 0 ? nth - 1 : total + nth;
+    return index < 0 || index >= total
+        ? null
+        : first.add({ days: lead + 7 * index });
+}
+
+function selectNthWeekdays(
+    selectors: NonNullable<RecurrenceRule["nthWeekdays"]>,
+    first: Temporal.PlainDate,
+    length: number
+): Temporal.PlainDate[] {
+    // Two selectors can name one date, as the 4th and last often do.
+    const dates = new Map<string, Temporal.PlainDate>();
+    for (const { weekday, nth } of selectors) {
+        const date = nthWeekdayOfSpan(first, length, weekday, nth);
+        if (date) dates.set(date.toString(), date);
+    }
+    return [...dates.values()].sort(Temporal.PlainDate.compare);
+}
+
 function resolveMonthCandidates(
     year: number,
     month: number,
     rule: RecurrenceRule,
     defaultDay: number
 ): Temporal.PlainDate[] {
+    if (rule.nthWeekdays !== undefined) {
+        const first = new Temporal.PlainDate(year, month, 1);
+        return selectNthWeekdays(rule.nthWeekdays, first, first.daysInMonth);
+    }
     if (rule.nthWeekday !== undefined) {
         const d = nthWeekdayOfMonth(
             year,
@@ -586,6 +678,9 @@ function calendarCandidates(
         const month = (monthIndex % 12) + 1;
         if (!rule.byMonth || rule.byMonth.includes(month))
             dates = resolveMonthCandidates(safeYear, month, rule, start.day);
+    } else if (rule.nthWeekdays && !rule.byMonth) {
+        const first = new Temporal.PlainDate(safeYear, 1, 1);
+        dates = selectNthWeekdays(rule.nthWeekdays, first, first.daysInYear);
     } else if (rule.nthWeekday && !rule.byMonth) {
         const { nth, weekday } = rule.nthWeekday;
         const last = nth === -1;
@@ -730,6 +825,17 @@ function* candidateDates(
     }
 }
 
+function assertExdates(exdates: readonly unknown[]): void {
+    for (let i = 0; i < exdates.length; i++) {
+        const ex = exdates[i];
+        if (!isPlainDate(ex) && !isZonedDateTime(ex)) {
+            throw new TypeError(
+                `Expected options.exdates[${i}] to be a Temporal.PlainDate or Temporal.ZonedDateTime.`
+            );
+        }
+    }
+}
+
 function buildExdateLookup(exdates: RecurrenceRule["exdates"]): ExdateLookup {
     const dates = new Set<string>();
     const instants = new Set<bigint>();
@@ -759,10 +865,15 @@ function projectDate(
     wall: Temporal.PlainDateTime,
     lower: bigint,
     upper: bigint
-): { value: Temporal.ZonedDateTime; rejection: RangeError | undefined } | null {
+): {
+    value: Temporal.ZonedDateTime;
+    rejected: readonly bigint[];
+    rejection: RangeError | undefined;
+} | null {
     const { dtstart, disambiguation } = rule;
     const tz = dtstart.timeZoneId;
     let projected: Temporal.ZonedDateTime;
+    let rejected: readonly bigint[] = [];
     let rejection: RangeError | undefined;
     try {
         projected = wall.toZonedDateTime(tz, { disambiguation });
@@ -776,11 +887,10 @@ function projectDate(
         const later = wall.toZonedDateTime(tz, {
             disambiguation: "later",
         }).epochNanoseconds;
-        if (
-            (projected.epochNanoseconds >= lower &&
-                projected.epochNanoseconds <= upper) ||
-            (later >= lower && later <= upper)
-        ) {
+        rejected = [projected.epochNanoseconds, later].filter(
+            (ns) => ns >= lower && ns <= upper
+        );
+        if (rejected.length > 0) {
             rejection = new RangeError(
                 `Recurrence encounters a skipped or ambiguous wall time ${wall.toString()} in ${tz}.`
             );
@@ -791,16 +901,46 @@ function projectDate(
             dtstart.calendarId === "iso8601"
                 ? projected
                 : projected.withCalendar(dtstart.calendarId),
+        rejected,
         rejection,
     };
 }
 
-function* iterateOccurrences(
+function isExcluded(
+    lookup: ExdateLookup,
+    zdt: Temporal.ZonedDateTime
+): boolean {
+    return (
+        lookup.instants.has(zdt.epochNanoseconds) ||
+        (lookup.dates.size > 0 &&
+            lookup.dates.has(
+                zdt.toPlainDate().withCalendar("iso8601").toString()
+            ))
+    );
+}
+
+// A rejected projection, placed where the search meets it, so that a set can
+// return the results that come first.
+interface Rejection {
+    readonly epochNanoseconds: bigint;
+    readonly rejection: RangeError;
+}
+
+type Found = Temporal.ZonedDateTime | Rejection;
+
+function unwrap(found: Found): Temporal.ZonedDateTime {
+    if ("rejection" in found) throw found.rejection;
+    return found;
+}
+
+// `setExdates` are a containing set's, on top of the rule's own.
+function* iterateRule(
     rule: RecurrenceRule,
-    lowerNs = rule.dtstart.epochNanoseconds,
-    upperNs = MAX_NS,
-    findPrevious = false
-): Generator<Temporal.ZonedDateTime, void, undefined> {
+    lowerNs: bigint,
+    upperNs: bigint,
+    findPrevious = false,
+    setExdates?: ExdateLookup
+): Generator<Found, void, undefined> {
     const { dtstart, count } = rule;
     const reverse = findPrevious && count === undefined;
     if (rule.until && rule.until.epochNanoseconds < upperNs)
@@ -815,18 +955,27 @@ function* iterateOccurrences(
     const ex = recurrenceRules.get(rule)!;
     let generated = 0;
     let previous: bigint | undefined;
-    let pending: RangeError | undefined;
+    let pending: Rejection | undefined;
     for (const date of candidateDates(rule, start, lower, upper, reverse)) {
         const projection = date.equals(start)
-            ? { value: dtstart, rejection: undefined }
+            ? { value: dtstart, rejected: [], rejection: undefined }
             : projectDate(rule, date.toPlainDateTime(time), lowerNs, upperNs);
         if (!projection) continue;
-        const { value: zdt, rejection } = projection;
+        const { value: zdt, rejected, rejection } = projection;
         // A counted previous search must scan forward. Only a rejection
         // closer than the last visible occurrence affects that search.
         if (rejection) {
-            if (reverse || !findPrevious) throw rejection;
-            pending = rejection;
+            // A search meets the nearer pass of a repeated time first.
+            const found = {
+                epochNanoseconds:
+                    rejected[findPrevious ? rejected.length - 1 : 0]!,
+                rejection,
+            };
+            if (reverse || !findPrevious) {
+                yield found;
+                return;
+            }
+            pending = found;
         }
         const ns = zdt.epochNanoseconds;
         if (ns < dtstart.epochNanoseconds || ns === previous) continue;
@@ -839,34 +988,147 @@ function* iterateOccurrences(
             !rejection &&
             ns >= lowerNs &&
             ns <= upperNs &&
-            !ex.instants.has(ns) &&
-            !(
-                ex.dates.size &&
-                ex.dates.has(
-                    zdt.toPlainDate().withCalendar("iso8601").toString()
-                )
-            )
+            !isExcluded(ex, zdt) &&
+            !(setExdates && isExcluded(setExdates, zdt))
         ) {
             pending = undefined;
             yield zdt;
         }
         if (generated === count) break;
     }
-    if (pending) throw pending;
+    if (pending) yield pending;
+}
+
+function previousOfRule(
+    rule: RecurrenceRule,
+    upper: bigint,
+    setExdates?: ExdateLookup
+): Found | null {
+    const reverse = rule.count === undefined;
+    let result: Found | null = null;
+    for (const occurrence of iterateRule(
+        rule,
+        rule.dtstart.epochNanoseconds,
+        upper,
+        true,
+        setExdates
+    )) {
+        if (reverse) return occurrence;
+        result = occurrence;
+    }
+    return result;
+}
+
+// Index of the first of the sorted extra dates at or after `ns`.
+function seekRdate(
+    rdates: readonly Temporal.ZonedDateTime[],
+    ns: bigint
+): number {
+    let low = 0;
+    let high = rdates.length;
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        if (rdates[middle]!.epochNanoseconds < ns) low = middle + 1;
+        else high = middle;
+    }
+    return low;
+}
+
+function* iterateRdates(
+    set: RecurrenceSet,
+    lowerNs: bigint,
+    upperNs: bigint,
+    lookup: ExdateLookup
+): Generator<Temporal.ZonedDateTime, void, undefined> {
+    const { rdates } = set;
+    for (let i = seekRdate(rdates, lowerNs); i < rdates.length; i++) {
+        const date = rdates[i]!;
+        if (date.epochNanoseconds > upperNs) return;
+        if (!isExcluded(lookup, date)) yield date;
+    }
+}
+
+function previousRdate(
+    set: RecurrenceSet,
+    upperNs: bigint,
+    lookup: ExdateLookup
+): Temporal.ZonedDateTime | null {
+    for (let i = seekRdate(set.rdates, upperNs + 1n) - 1; i >= 0; i--) {
+        const date = set.rdates[i]!;
+        if (!isExcluded(lookup, date)) return date;
+    }
+    return null;
+}
+
+// Merges the ordered sources, yielding a shared instant once. A rejection is
+// thrown only after every result up to its place has been yielded.
+function* iterateSet(
+    set: RecurrenceSet,
+    lowerNs: bigint,
+    upperNs: bigint
+): Generator<Temporal.ZonedDateTime, void, undefined> {
+    const { lookup } = recurrenceSets.get(set)!;
+    const sources: Generator<Found, void, undefined>[] = set.rules.map((rule) =>
+        iterateRule(rule, lowerNs, upperNs, false, lookup)
+    );
+    sources.push(iterateRdates(set, lowerNs, upperNs, lookup));
+    const heads = sources.map((source) => source.next().value);
+    while (true) {
+        let next: Found | undefined;
+        for (const head of heads) {
+            if (
+                head &&
+                (!next ||
+                    head.epochNanoseconds < next.epochNanoseconds ||
+                    (head.epochNanoseconds === next.epochNanoseconds &&
+                        "rejection" in next))
+            ) {
+                next = head;
+            }
+        }
+        if (!next) return;
+        const value = unwrap(next);
+        yield value;
+        for (const [i, source] of sources.entries()) {
+            const head = heads[i];
+            if (
+                head &&
+                !("rejection" in head) &&
+                head.epochNanoseconds === value.epochNanoseconds
+            ) {
+                heads[i] = source.next().value;
+            }
+        }
+    }
+}
+
+function* iterate(
+    value: RecurrenceRule | RecurrenceSet,
+    lowerNs: bigint = -MAX_NS,
+    upperNs: bigint = MAX_NS
+): Generator<Temporal.ZonedDateTime, void, undefined> {
+    if (!isRecurrenceRule(value)) {
+        yield* iterateSet(value, lowerNs, upperNs);
+        return;
+    }
+    for (const found of iterateRule(value, lowerNs, upperNs)) {
+        yield unwrap(found);
+    }
 }
 
 /**
- * Lazily yields all occurrences generated by `rule` in chronological order,
+ * Lazily yields all occurrences of a rule or set in chronological order,
  * respecting `count`, `until`, `exdates` (per RFC 5545 §3.8.5.1), and DST
  * `disambiguation`.
  *
  * Distinct instants count once, even across skipped dates. Expansion stops
  * at Temporal's limit or after an empty Gregorian stride cycle. Work is
- * linear in periods visited plus exclusions, with one period buffered.
+ * linear in periods visited plus exclusions, with one period buffered. A set
+ * of `k` rules merges its `n` results in O(n·k) and buffers one per rule.
  *
- * @param rule - A validated `RecurrenceRule`.
+ * @param rule - A `RecurrenceRule` or `RecurrenceSet`.
  * @returns A lazy generator in the anchor's time zone and calendar.
- * @throws {TypeError} If `rule` is not a valid `RecurrenceRule`.
+ * @throws {TypeError} If `rule` is not a valid rule or set.
  * @throws {RangeError} If `rule.disambiguation === "reject"` encounters a DST gap or fold.
  * @example
  * ```ts
@@ -876,10 +1138,10 @@ function* iterateOccurrences(
  * ```
  */
 export function occurrences(
-    rule: RecurrenceRule
+    rule: RecurrenceRule | RecurrenceSet
 ): Generator<Temporal.ZonedDateTime, void, undefined> {
-    assertRecurrenceRule(rule);
-    return iterateOccurrences(rule);
+    assertRecurrence(rule);
+    return iterate(rule);
 }
 
 /**
@@ -887,7 +1149,7 @@ export function occurrences(
  * (inclusive `[start, end]` by default, or half-open `[start, end)` when
  * `options.inclusive === false`).
  *
- * @param rule - A validated `RecurrenceRule`.
+ * @param rule - A `RecurrenceRule` or `RecurrenceSet`.
  * @param start - Lower bound (`Temporal.Instant` or `Temporal.ZonedDateTime`).
  * @param end - Upper bound (`Temporal.Instant` or `Temporal.ZonedDateTime`, `start <= end`).
  * @param options - Optional `{ inclusive?: boolean }` (defaults to `true`).
@@ -904,12 +1166,12 @@ export function occurrences(
  * ```
  */
 export function occurrencesBetween(
-    rule: RecurrenceRule,
+    rule: RecurrenceRule | RecurrenceSet,
     start: Temporal.ZonedDateTime | Temporal.Instant,
     end: Temporal.ZonedDateTime | Temporal.Instant,
     options?: OccurrenceBoundaryOptions
 ): Generator<Temporal.ZonedDateTime, void, undefined> {
-    assertRecurrenceRule(rule);
+    assertRecurrence(rule);
     assertInstantOrZoned(start, "start");
     assertInstantOrZoned(end, "end");
     assertOptionsObject(options);
@@ -918,14 +1180,14 @@ export function occurrencesBetween(
     assertNotAfter(startNs > endNs);
     const { inclusive = true } = options ?? {};
     assertBoolean(inclusive, "options.inclusive");
-    return iterateOccurrences(rule, startNs, inclusive ? endNs : endNs - 1n);
+    return iterate(rule, startNs, inclusive ? endNs : endNs - 1n);
 }
 
 /**
  * Returns the first occurrence of `rule` after `after` (strictly `>` by default,
  * or `>=` when `options.inclusive === true`), or `null` if no future occurrence exists.
  *
- * @param rule - A validated `RecurrenceRule`.
+ * @param rule - A `RecurrenceRule` or `RecurrenceSet`.
  * @param after - Reference timestamp (`Temporal.Instant` or `Temporal.ZonedDateTime`).
  * @param options - Optional `{ inclusive?: boolean }` (defaults to `false`).
  * @returns The next `Temporal.ZonedDateTime` occurrence, or `null`.
@@ -939,17 +1201,17 @@ export function occurrencesBetween(
  * ```
  */
 export function nextOccurrence(
-    rule: RecurrenceRule,
+    rule: RecurrenceRule | RecurrenceSet,
     after: Temporal.ZonedDateTime | Temporal.Instant,
     options?: OccurrenceBoundaryOptions
 ): Temporal.ZonedDateTime | null {
-    assertRecurrenceRule(rule);
+    assertRecurrence(rule);
     assertInstantOrZoned(after, "after");
     assertOptionsObject(options);
     const { inclusive = false } = options ?? {};
     assertBoolean(inclusive, "options.inclusive");
     const lower = after.epochNanoseconds + (inclusive ? 0n : 1n);
-    return iterateOccurrences(rule, lower).next().value ?? null;
+    return iterate(rule, lower).next().value ?? null;
 }
 
 /**
@@ -957,7 +1219,7 @@ export function nextOccurrence(
  * or `<=` when `options.inclusive === true`), or `null` if no earlier occurrence exists.
  * Searches backwards from the bound unless COUNT requires scanning from DTSTART.
  *
- * @param rule - A validated `RecurrenceRule`.
+ * @param rule - A `RecurrenceRule` or `RecurrenceSet`.
  * @param before - Reference timestamp (`Temporal.Instant` or `Temporal.ZonedDateTime`).
  * @param options - Optional `{ inclusive?: boolean }` (defaults to `false`).
  * @returns The previous `Temporal.ZonedDateTime` occurrence, or `null`.
@@ -971,28 +1233,36 @@ export function nextOccurrence(
  * ```
  */
 export function previousOccurrence(
-    rule: RecurrenceRule,
+    rule: RecurrenceRule | RecurrenceSet,
     before: Temporal.ZonedDateTime | Temporal.Instant,
     options?: OccurrenceBoundaryOptions
 ): Temporal.ZonedDateTime | null {
-    assertRecurrenceRule(rule);
+    assertRecurrence(rule);
     assertInstantOrZoned(before, "before");
     assertOptionsObject(options);
     const { inclusive = false } = options ?? {};
     assertBoolean(inclusive, "options.inclusive");
     const upper = before.epochNanoseconds - (inclusive ? 0n : 1n);
-    const reverse = rule.count === undefined;
-    let result: Temporal.ZonedDateTime | null = null;
-    for (const occurrence of iterateOccurrences(
-        rule,
-        rule.dtstart.epochNanoseconds,
-        upper,
-        true
-    )) {
-        if (reverse) return occurrence;
-        result = occurrence;
+    if (isRecurrenceRule(rule)) {
+        const found = previousOfRule(rule, upper);
+        return found && unwrap(found);
     }
-    return result;
+    const { lookup } = recurrenceSets.get(rule)!;
+    let latest: Found | null = previousRdate(rule, upper, lookup);
+    for (const item of rule.rules) {
+        const found = previousOfRule(item, upper, lookup);
+        // At one instant a result wins over another rule's rejection.
+        if (
+            found &&
+            (!latest ||
+                found.epochNanoseconds > latest.epochNanoseconds ||
+                (found.epochNanoseconds === latest.epochNanoseconds &&
+                    "rejection" in latest))
+        ) {
+            latest = found;
+        }
+    }
+    return latest && unwrap(latest);
 }
 
 function parseRRuleUntil(raw: string, timeZone: string): Temporal.Instant {
@@ -1035,10 +1305,12 @@ function parseRRuleUntil(raw: string, timeZone: string): Temporal.Instant {
  * into a validated {@link RecurrenceRule} anchored at `dtstart`.
  *
  * Supported properties: `FREQ`, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY` (including
- * nth prefixes like `3TU` or `-1FR`), `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, and
+ * nth prefixes like `3TU` or `-1FR`, or several such as `1TU,3TU`), `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, and
  * `WKST`.
  * UNTIL accepts basic UTC seconds or a local date (inclusive end of day).
- * One ordinal BYDAY (`1`–`5`, `-1`) is supported. Weekly BYMONTHDAY
+ * A single ordinal BYDAY in `1`–`5` or `-1` becomes `nthWeekday`; other
+ * ordinals become `nthWeekdays`. Plain and ordinal days cannot be mixed.
+ * Weekly BYMONTHDAY
  * filtering and Temporal gap/fold projection are extensions.
  *
  * @param rrule - RFC 5545 `RRULE` string.
@@ -1077,6 +1349,7 @@ export function parseRRule(
     let until: Temporal.Instant | undefined;
     let byWeekday: DayOfWeek[] | undefined;
     let nthWeekday: NthWeekdaySelector | undefined;
+    let nthWeekdays: { weekday: DayOfWeek; nth: number }[] | undefined;
     let byMonthDay: number[] | undefined;
     let byMonth: number[] | undefined;
     let bySetPosition: number[] | undefined;
@@ -1115,24 +1388,35 @@ export function parseRRule(
         } else if (key === "UNTIL") {
             until = parseRRuleUntil(val, dtstart.timeZoneId);
         } else if (key === "BYDAY") {
-            const tokens = val.split(",");
-            const nthMatch = /^(\+?[1-5]|-1)(MO|TU|WE|TH|FR|SA|SU)$/i.exec(
-                tokens[0] ?? ""
+            const days = val.split(",").map((tok) => {
+                const match = /^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/i.exec(
+                    tok
+                );
+                if (match === null) {
+                    throw new RangeError(`Invalid RRULE BYDAY token "${tok}".`);
+                }
+                return {
+                    weekday: RFC_WEEKDAY_TO_ISO[match[2]!.toUpperCase()]!,
+                    nth: match[1] === undefined ? undefined : Number(match[1]),
+                };
+            });
+            const ordinals = days.flatMap(({ weekday, nth }) =>
+                nth === undefined ? [] : [{ weekday, nth }]
             );
-            if (tokens.length === 1 && nthMatch !== null) {
-                const nth = Number(nthMatch[1]) as RecurrenceNth;
-                const wd = RFC_WEEKDAY_TO_ISO[nthMatch[2]!.toUpperCase()]!;
-                nthWeekday = { weekday: wd, nth };
+            if (ordinals.length === 0) {
+                byWeekday = days.map(({ weekday }) => weekday);
+            } else if (ordinals.length !== days.length) {
+                throw new RangeError(
+                    `RRULE BYDAY "${val}" mixes plain and ordinal weekdays.`
+                );
+            } else if (
+                ordinals.length === 1 &&
+                VALID_NTH.has(ordinals[0]!.nth)
+            ) {
+                const { weekday, nth } = ordinals[0]!;
+                nthWeekday = { weekday, nth: nth as RecurrenceNth };
             } else {
-                byWeekday = tokens.map((tok) => {
-                    const wd = RFC_WEEKDAY_TO_ISO[tok.toUpperCase()];
-                    if (wd === undefined) {
-                        throw new RangeError(
-                            `Invalid RRULE BYDAY token "${tok}".`
-                        );
-                    }
-                    return wd;
-                });
+                nthWeekdays = ordinals;
             }
         } else if (key === "BYMONTHDAY") {
             byMonthDay = val.split(",").map((tok) => {
@@ -1185,6 +1469,7 @@ export function parseRRule(
         ...(until !== undefined ? { until } : {}),
         ...(byWeekday !== undefined ? { byWeekday } : {}),
         ...(nthWeekday !== undefined ? { nthWeekday } : {}),
+        ...(nthWeekdays !== undefined ? { nthWeekdays } : {}),
         ...(byMonthDay !== undefined ? { byMonthDay } : {}),
         ...(byMonth !== undefined ? { byMonth } : {}),
         ...(bySetPosition !== undefined ? { bySetPosition } : {}),
@@ -1248,6 +1533,11 @@ export function toRRule(rule: RecurrenceRule): string {
         parts.push(
             `BYDAY=${rule.nthWeekday.nth}${RFC_WEEKDAYS[rule.nthWeekday.weekday]}`
         );
+    } else if (rule.nthWeekdays !== undefined) {
+        const days = rule.nthWeekdays.map(
+            ({ weekday, nth }) => `${nth}${RFC_WEEKDAYS[weekday]}`
+        );
+        parts.push(`BYDAY=${days.join(",")}`);
     } else if (rule.byWeekday !== undefined) {
         parts.push(
             `BYDAY=${rule.byWeekday.map((d) => RFC_WEEKDAYS[d]).join(",")}`
@@ -1268,4 +1558,514 @@ export function toRRule(rule: RecurrenceRule): string {
         parts.push(`WKST=${RFC_WEEKDAYS[rule.weekStartsOn]}`);
     }
     return parts.join(";");
+}
+
+/**
+ * Rules, extra dates and exclusions combined, as created by
+ * {@link createRecurrenceSet}. All occurrences are in one time zone.
+ */
+export interface RecurrenceSet {
+    readonly rules: readonly RecurrenceRule[];
+    /** Extra occurrences, in the set's time zone. */
+    readonly rdates: readonly Temporal.ZonedDateTime[];
+    readonly exdates: readonly (Temporal.ZonedDateTime | Temporal.PlainDate)[];
+}
+
+/**
+ * Options for {@link createRecurrenceSet}.
+ */
+export interface RecurrenceSetOptions {
+    /** Rules in one shared time zone. */
+    readonly rules?: readonly RecurrenceRule[];
+    /** Extra occurrences. */
+    readonly rdates?: readonly Temporal.ZonedDateTime[];
+    /** Removes rule and extra occurrences alike. A `PlainDate` is an ISO day in the set's zone. */
+    readonly exdates?: readonly (Temporal.ZonedDateTime | Temporal.PlainDate)[];
+}
+
+/**
+ * Options for {@link parseRecurrenceSet}.
+ */
+export interface ParseRecurrenceSetOptions {
+    /** Anchor for rules when the text has no `DTSTART`. */
+    readonly dtstart?: Temporal.ZonedDateTime;
+    /** DST policy of the parsed rules. */
+    readonly disambiguation?: RecurrenceDisambiguation;
+}
+
+function readArray<T>(value: unknown, name: string): readonly T[] {
+    if (!Array.isArray(value)) {
+        throw new TypeError(`Expected ${name} to be an array.`);
+    }
+    return value as readonly T[];
+}
+
+/**
+ * Combines rules, extra dates (`RDATE`) and exclusions (`EXDATE`) into one
+ * series, accepted wherever a rule is. An instant produced more than once
+ * appears once. A rule's own `exdates` and `count` apply to that rule only,
+ * and a rule's `dtstart` is not an extra occurrence.
+ *
+ * The set's time zone is the rules' shared one, or the first extra date's.
+ *
+ * @param options - `rules`, `rdates` and `exdates`; at least one rule or extra date.
+ * @returns A frozen `RecurrenceSet`.
+ * @throws {TypeError} If `options` or an item has the wrong type.
+ * @throws {RangeError} If there is no rule or extra date, or rules differ in time zone.
+ * @example
+ * ```ts
+ * import { createRecurrenceSet, occurrences, parseRRule } from "stellar-time/recurrence";
+ *
+ * const start = Temporal.ZonedDateTime.from("2026-06-01T09:00[UTC]");
+ * const set = createRecurrenceSet({
+ *     rules: [parseRRule("FREQ=WEEKLY;COUNT=3", start)],
+ *     rdates: [start.add({ days: 2 })],
+ *     exdates: [Temporal.PlainDate.from("2026-06-08")],
+ * });
+ * Array.from(occurrences(set), (date) => date.day); // [1, 3, 15]
+ * ```
+ */
+export function createRecurrenceSet(
+    options: RecurrenceSetOptions
+): RecurrenceSet {
+    assertOptionsObject(options);
+    if (options === undefined) {
+        throw new TypeError("Expected options with rules or rdates.");
+    }
+    const {
+        rules: ruleInput = [],
+        rdates: rdateInput = [],
+        exdates: exdateInput = [],
+    } = options;
+    const rules = Object.freeze([
+        ...readArray<RecurrenceRule>(ruleInput, "options.rules"),
+    ]);
+    for (const rule of rules) assertRecurrenceRule(rule);
+    const extra = readArray<unknown>(rdateInput, "options.rdates").map(
+        (date, i) => {
+            assertZonedDateTime(date, `options.rdates[${i}]`);
+            return date;
+        }
+    );
+    const timeZone = rules[0]?.dtstart.timeZoneId ?? extra[0]?.timeZoneId;
+    if (timeZone === undefined) {
+        throw new RangeError("Expected at least one rule or rdate.");
+    }
+    if (rules.some((rule) => rule.dtstart.timeZoneId !== timeZone)) {
+        throw new RangeError("Expected all rules to share one time zone.");
+    }
+    const unique = new Map(
+        extra.map((date) => [
+            date.epochNanoseconds,
+            new Temporal.ZonedDateTime(
+                date.epochNanoseconds,
+                timeZone,
+                date.calendarId
+            ),
+        ])
+    );
+    const exdates = Object.freeze([
+        ...readArray<Temporal.ZonedDateTime | Temporal.PlainDate>(
+            exdateInput,
+            "options.exdates"
+        ),
+    ]);
+    assertExdates(exdates);
+    const set: RecurrenceSet = Object.freeze({
+        rules,
+        rdates: Object.freeze(
+            [...unique.values()].sort(Temporal.ZonedDateTime.compare)
+        ),
+        exdates,
+    });
+    recurrenceSets.set(set, { timeZone, lookup: buildExdateLookup(exdates) });
+    return set;
+}
+
+interface ContentLine {
+    readonly name: string;
+    readonly params: ReadonlyMap<string, string>;
+    readonly value: string;
+}
+
+// A parameter value may be quoted to hold ":" or ";".
+const CONTENT_LINE =
+    /^([A-Za-z-]+)((?:;[A-Za-z-]+=(?:"[^"]*"|[^";:]*))*):(.*)$/;
+const PARAMETER = /;([A-Za-z-]+)=(?:"([^"]*)"|([^";:]*))/g;
+
+function readContentLine(line: string): ContentLine {
+    const match = CONTENT_LINE.exec(line);
+    if (match === null) {
+        throw new RangeError(`Malformed recurrence line "${line}".`);
+    }
+    const name = match[1]!.toUpperCase();
+    const allowed: Readonly<Record<string, readonly string[]>> = {
+        DTSTART: ["TZID", "VALUE"],
+        RRULE: [],
+        RDATE: ["TZID", "VALUE"],
+        EXDATE: ["TZID", "VALUE"],
+    };
+    if (!Object.hasOwn(allowed, name)) {
+        throw new RangeError(`Unsupported recurrence property "${name}".`);
+    }
+    const params = new Map<string, string>();
+    for (const [, key, quoted, plain] of match[2]!.matchAll(PARAMETER)) {
+        const parameter = key!.toUpperCase();
+        if (!allowed[name]!.includes(parameter) || params.has(parameter)) {
+            throw new RangeError(
+                `Unsupported or repeated ${name} parameter "${parameter}".`
+            );
+        }
+        params.set(parameter, quoted ?? plain!);
+    }
+    return { name, params, value: match[3]! };
+}
+
+const DATE_VALUE = /^(\d{4})(\d{2})(\d{2})$/;
+const DATE_TIME_VALUE = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/;
+
+// The values of a DTSTART, RDATE or EXDATE line. Local times take the line's
+// TZID, else `fallback`; RFC 5545 resolves them the "compatible" way.
+function readDates(
+    { name, params, value }: ContentLine,
+    fallback: string | undefined
+): (Temporal.ZonedDateTime | Temporal.PlainDate)[] {
+    const type = params.get("VALUE")?.toUpperCase() ?? "DATE-TIME";
+    const tzid = params.get("TZID");
+    const dateOnly = type === "DATE" && name === "EXDATE" && tzid === undefined;
+    if (type !== "DATE-TIME" && !dateOnly) {
+        throw new RangeError(`Unsupported ${name} VALUE=${type}.`);
+    }
+    return value.split(",").map((text) => {
+        const match = (dateOnly ? DATE_VALUE : DATE_TIME_VALUE).exec(text);
+        if (match === null) {
+            throw new RangeError(`Invalid ${name} value "${text}".`);
+        }
+        const [, year, month, day, hour, minute, second, utc] = match;
+        const date = {
+            year: Number(year),
+            month: Number(month),
+            day: Number(day),
+        };
+        const reject = { overflow: "reject" } as const;
+        if (dateOnly) return Temporal.PlainDate.from(date, reject);
+        if (utc && tzid !== undefined) {
+            throw new RangeError(`${name} cannot have both TZID and "Z".`);
+        }
+        const zone = utc ? "UTC" : (tzid ?? fallback);
+        if (zone === undefined) {
+            throw new RangeError(
+                `${name} value "${text}" needs TZID, "Z" or a DTSTART time zone.`
+            );
+        }
+        return Temporal.PlainDateTime.from(
+            {
+                ...date,
+                hour: Number(hour),
+                minute: Number(minute),
+                second: Number(second),
+            },
+            reject
+        ).toZonedDateTime(zone);
+    });
+}
+
+/**
+ * Parses RFC 5545 `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines into a
+ * {@link RecurrenceSet}. `RRULE`, `RDATE` and `EXDATE` may repeat.
+ *
+ * Times take their `TZID`, are UTC with a `Z`, or else use the `DTSTART` zone.
+ * `VALUE=DATE` is accepted on `EXDATE` only. Folded lines and LF or CRLF are
+ * accepted. `EXRULE`, date-only `RDATE`, `VALUE=PERIOD` and unknown
+ * properties or parameters are rejected.
+ *
+ * @param text - The content lines.
+ * @param options - `dtstart` when the text has no `DTSTART`, and the rules' `disambiguation`.
+ * @returns A frozen `RecurrenceSet`.
+ * @throws {TypeError} If `text` or an option has the wrong type.
+ * @throws {RangeError} If a line is malformed or unsupported, `DTSTART` is given twice or
+ * missing for an `RRULE`, a time has no time zone, or there is no `RRULE` or `RDATE`.
+ * @example
+ * ```ts
+ * import { occurrences, parseRecurrenceSet } from "stellar-time/recurrence";
+ *
+ * const set = parseRecurrenceSet(
+ *     "DTSTART;TZID=Europe/Paris:20260601T090000\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20260602T090000"
+ * );
+ * Array.from(occurrences(set), (date) => date.day); // [1, 3]
+ * ```
+ */
+export function parseRecurrenceSet(
+    text: string,
+    options?: ParseRecurrenceSetOptions
+): RecurrenceSet {
+    assertString(text, "text");
+    assertOptionsObject(options);
+    const { dtstart: given, disambiguation } = options ?? {};
+    if (given !== undefined) assertZonedDateTime(given, "options.dtstart");
+    if (disambiguation !== undefined) assertDisambiguation(disambiguation);
+
+    const lines = text
+        .replace(/\r?\n[ \t]/g, "")
+        .split(/\r?\n/)
+        .filter((line) => line !== "")
+        .map(readContentLine);
+    const starts = lines.filter((line) => line.name === "DTSTART");
+    if (starts.length + (given === undefined ? 0 : 1) > 1) {
+        throw new RangeError("DTSTART is given more than once.");
+    }
+    let dtstart = given;
+    if (starts[0]) {
+        const values = readDates(starts[0], undefined);
+        if (values.length !== 1) {
+            throw new RangeError("DTSTART takes one value.");
+        }
+        // VALUE=DATE is rejected for DTSTART, so this is a date-time.
+        dtstart = values[0] as Temporal.ZonedDateTime;
+    }
+
+    const rules: RecurrenceRule[] = [];
+    const rdates: Temporal.ZonedDateTime[] = [];
+    const exdates: (Temporal.ZonedDateTime | Temporal.PlainDate)[] = [];
+    for (const line of lines) {
+        if (line.name === "RRULE") {
+            if (/^RRULE:/i.test(line.value)) {
+                throw new RangeError("Doubled RRULE prefix.");
+            }
+            if (dtstart === undefined) {
+                throw new RangeError("RRULE requires a DTSTART.");
+            }
+            rules.push(
+                parseRRule(
+                    line.value,
+                    dtstart,
+                    disambiguation === undefined ? {} : { disambiguation }
+                )
+            );
+        } else if (line.name === "RDATE") {
+            for (const value of readDates(line, dtstart?.timeZoneId)) {
+                rdates.push(value as Temporal.ZonedDateTime);
+            }
+        } else if (line.name === "EXDATE") {
+            for (const value of readDates(line, dtstart?.timeZoneId)) {
+                exdates.push(value);
+            }
+        }
+    }
+    return createRecurrenceSet({ rules, rdates, exdates });
+}
+
+function basicDate(date: Temporal.PlainDate | Temporal.PlainDateTime): string {
+    if (date.year < 0 || date.year > 9999) {
+        throw new RangeError("Recurrence text requires a four-digit year.");
+    }
+    const two = (n: number): string => String(n).padStart(2, "0");
+    return `${String(date.year).padStart(4, "0")}${two(date.month)}${two(date.day)}`;
+}
+
+// UTC times and the second pass of a repeated wall time need the "Z" form.
+function basicDateTime(
+    value: Temporal.ZonedDateTime,
+    timeZone: string
+): { readonly text: string; readonly utc: boolean } {
+    const ns = value.epochNanoseconds;
+    if (ns % 1_000_000_000n !== 0n) {
+        throw new RangeError("Recurrence text requires whole seconds.");
+    }
+    const local = new Temporal.ZonedDateTime(ns, timeZone).toPlainDateTime();
+    const utc =
+        timeZone === "UTC" ||
+        local.toZonedDateTime(timeZone).epochNanoseconds !== ns;
+    const wall = utc
+        ? new Temporal.ZonedDateTime(ns, "UTC").toPlainDateTime()
+        : local;
+    const two = (n: number): string => String(n).padStart(2, "0");
+    return {
+        text: `${basicDate(wall)}T${two(wall.hour)}${two(wall.minute)}${two(wall.second)}${utc ? "Z" : ""}`,
+        utc,
+    };
+}
+
+function zoneParameter(timeZone: string): string {
+    return `;TZID=${/[:;,]/.test(timeZone) ? `"${timeZone}"` : timeZone}`;
+}
+
+// One line for the local values and one for those in "Z" form.
+function dateLines(
+    name: string,
+    values: readonly Temporal.ZonedDateTime[],
+    timeZone: string
+): string[] {
+    const written = values.map((value) => basicDateTime(value, timeZone));
+    return [false, true].flatMap((utc) => {
+        const texts = written
+            .filter((item) => item.utc === utc)
+            .map((item) => item.text);
+        if (texts.length === 0) return [];
+        const zone = utc ? "" : zoneParameter(timeZone);
+        return [`${name}${zone}:${texts.join(",")}`];
+    });
+}
+
+/**
+ * Serializes a set as `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines joined by
+ * LF, which {@link parseRecurrenceSet} reads back to the same occurrences.
+ * Supply `disambiguation` again when parsing. A single rule's `exdates` are
+ * written as `EXDATE`. The text keeps instants and the time zone, not the
+ * calendar: parsed values use ISO 8601.
+ *
+ * @param set - A `RecurrenceSet`.
+ * @returns The content lines.
+ * @throws {TypeError} If `set` is not a `RecurrenceSet`.
+ * @throws {RangeError} If the text would lose meaning: rules with different
+ * `dtstart` or `disambiguation`, per-rule `exdates` among several rules or covering an `rdate`,
+ * sub-second times, a `dtstart` in the second pass of a repeated hour, years
+ * outside 0000..9999, or extra dates that cannot keep the set's time zone.
+ * @example
+ * ```ts
+ * import { formatRecurrenceSet, parseRecurrenceSet } from "stellar-time/recurrence";
+ *
+ * const text = "DTSTART:20260601T090000Z\nRRULE:FREQ=DAILY;COUNT=3";
+ * formatRecurrenceSet(parseRecurrenceSet(text)) === text; // true
+ * ```
+ */
+export function formatRecurrenceSet(set: RecurrenceSet): string {
+    const state = recurrenceSets.get(set);
+    if (state === undefined) {
+        throw new TypeError(
+            "Expected set to be a RecurrenceSet created by createRecurrenceSet() or parseRecurrenceSet()."
+        );
+    }
+    const { timeZone } = state;
+    const lines: string[] = [];
+    const [first] = set.rules;
+    if (first) {
+        const start = first.dtstart;
+        if (set.rules.some((rule) => !rule.dtstart.equals(start))) {
+            throw new RangeError(
+                "Rules with different dtstart share no DTSTART."
+            );
+        }
+        if (
+            set.rules.some(
+                (rule) => rule.disambiguation !== first.disambiguation
+            )
+        ) {
+            throw new RangeError(
+                "Rules with different disambiguation cannot be read back with one."
+            );
+        }
+        const written = basicDateTime(start, timeZone);
+        if (written.utc && timeZone !== "UTC") {
+            throw new RangeError(
+                "DTSTART cannot be in the second pass of a repeated wall time."
+            );
+        }
+        lines.push(...dateLines("DTSTART", [start], timeZone));
+    }
+    for (const rule of set.rules) lines.push(`RRULE:${toRRule(rule)}`);
+
+    const own = set.rules.flatMap((rule) => rule.exdates);
+    if (own.length > 0) {
+        if (set.rules.length > 1) {
+            throw new RangeError(
+                "Per-rule exdates cannot be written for a set with several rules."
+            );
+        }
+        const lookup = recurrenceRules.get(first!)!;
+        if (set.rdates.some((date) => isExcluded(lookup, date))) {
+            throw new RangeError(
+                "A rule's exdates cover an rdate, which EXDATE would remove."
+            );
+        }
+    }
+
+    // Without rules, the first RDATE read back gives the set its time zone.
+    const rdates = dateLines("RDATE", set.rdates, timeZone);
+    if (!first && timeZone !== "UTC" && !rdates[0]!.includes(";TZID=")) {
+        throw new RangeError(
+            "These rdates cannot be written without losing the set's time zone."
+        );
+    }
+    lines.push(...rdates);
+
+    const exdates = [...own, ...set.exdates];
+    lines.push(
+        ...dateLines("EXDATE", exdates.filter(isZonedDateTime), timeZone)
+    );
+    const days = exdates
+        .filter(isPlainDate)
+        .map((date) => basicDate(date.withCalendar("iso8601")));
+    if (days.length > 0) lines.push(`EXDATE;VALUE=DATE:${days.join(",")}`);
+    return lines.join("\n");
+}
+
+/**
+ * Lazily yields, as half-open intervals, every occurrence whose
+ * `[occurrence, occurrence + duration)` overlaps `[start, end)`, including ones
+ * that began before `start`. Intervals are not merged, and can be passed to
+ * `eachAvailableSlot` as `busy`.
+ *
+ * @param rule - A `RecurrenceRule` or `RecurrenceSet`.
+ * @param start - Start of the window.
+ * @param end - Exclusive end of the window.
+ * @param duration - Length of each occurrence: a positive, time-only duration.
+ * @returns A generator of intervals in chronological order.
+ * @throws {TypeError} If an argument has the wrong type.
+ * @throws {RangeError} If `start` is after `end`, `duration` is not positive or uses calendar units,
+ * or iteration encounters a rejected projection.
+ * @example
+ * ```ts
+ * import { eachOccurrenceInterval, parseRRule } from "stellar-time/recurrence";
+ *
+ * const start = Temporal.ZonedDateTime.from("2026-06-01T09:00[UTC]");
+ * const busy = eachOccurrenceInterval(
+ *     parseRRule("FREQ=DAILY", start),
+ *     start.add({ minutes: 30 }),
+ *     start.add({ days: 2 }),
+ *     { hours: 1 }
+ * );
+ * Array.from(busy, (slot) => slot.start.day); // [1, 2]
+ * ```
+ */
+export function eachOccurrenceInterval(
+    rule: RecurrenceRule | RecurrenceSet,
+    start: Temporal.Instant | Temporal.ZonedDateTime,
+    end: Temporal.Instant | Temporal.ZonedDateTime,
+    duration: Temporal.Duration | Temporal.DurationLike
+): Generator<ZonedInterval, void, undefined> {
+    assertRecurrence(rule);
+    assertInstantOrZoned(start, "start");
+    assertInstantOrZoned(end, "end");
+    const length = timeOnlyNanoseconds(duration, "duration", "occurrence math");
+    if (length === 0n) {
+        throw new RangeError("Expected duration to be positive.");
+    }
+    const from = start.epochNanoseconds;
+    const to = end.epochNanoseconds;
+    assertNotAfter(from > to);
+    return (function* iterateIntervals(): Generator<
+        ZonedInterval,
+        void,
+        undefined
+    > {
+        // An empty window overlaps nothing.
+        if (from === to) return;
+        const lower = from - length + 1n;
+        const starts = iterate(
+            rule,
+            lower > -MAX_NS ? lower : -MAX_NS,
+            to - 1n
+        );
+        for (const at of starts) {
+            yield zonedInterval(
+                at,
+                new Temporal.ZonedDateTime(
+                    at.epochNanoseconds + length,
+                    at.timeZoneId,
+                    at.calendarId
+                )
+            );
+        }
+    })();
 }

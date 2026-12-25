@@ -20,6 +20,8 @@ All public functions validate untrusted inputs at the boundary. Options use thei
 | `RangeError` | Right type but out-of-domain: `NaN`/`Infinity`, unsafe integers, `new Date(NaN)`, invalid IANA zone ID, impossible calendar dates (`2026-02-30`), inverted ranges (`start > end`), mismatched calendars or time zones, empty iterables in `min`/`max`, invalid `weekStartsOn` outside `1..7`, ambiguous parse patterns (`YYYYMD`), a month name shared by two months in the parse locale, `BYSETPOS` without another `BY` selector, date or time tokens the value lacks, formatting an `Instant` without `timeZone`, or unclosed `[` brackets. |
 | `Error`      | Thrown by `assertTemporalSupport()` when Stage 4 `Temporal` is unavailable, and by `localeWeekSettings()` when the runtime lacks `Intl.Locale` week info, with actionable instructions.                                                                                                                                                                                                                                                                                                                                                        |
 
+- **Never silently lose meaning:** `formatRecurrenceSet` throws when the text cannot express the set, `formatRange` throws on a reversed range, and `parseRecurrenceSet` rejects properties it does not support.
+
 ## Caching & Immutability
 
 - **Bounded `Intl` caches:** `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, and `Intl.DurationFormat` instances are stored in bounded 64-entry caches so servers handling arbitrary locales never leak memory.

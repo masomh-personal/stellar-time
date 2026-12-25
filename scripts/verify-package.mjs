@@ -23,10 +23,12 @@ const modules = [
     "interop",
     "interval",
     "business",
+    "holidays",
     "availability",
     "recurrence",
     "cron",
     "cron-description",
+    "recurrence-description",
 ];
 const nodes = ["22.24.0", "24.24.0", "26.15.0"];
 const compilers = ["6.0.3", "7.0.2"];
@@ -161,6 +163,7 @@ function checkFiles({ files, dir }) {
         "internal/names",
         "internal/now",
         "internal/pattern",
+        "internal/recurrence-state",
         "internal/validation",
     ]) {
         const source = `src/${name}.ts`;

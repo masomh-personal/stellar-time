@@ -57,6 +57,10 @@ Shipping dynamic polyfill fallback inside a library causes four serious problems
 node --require temporal-polyfill/global ./app.cjs
 ```
 
+### Runtime data
+
+`listTimeZones`, localized names and `formatRange` use the runtime's `Intl`, so their exact output depends on its ICU version. Node 26 aborts the process when `Intl.DateTimeFormat#formatToParts` formats a Scottish Gaelic (`gd`) short month with a year and no day; `stellar-time` avoids that call, but your own code can still hit it.
+
 ## Verified Browser & SSR Evidence
 
 `stellar-time` includes an isolated Playwright verification harness (`bun run verify:browser`) that packs the npm tarball, builds a code-split conditional-fallback bundle, and runs Chromium, Firefox, and Playwright WebKit across native `Temporal` (asserting 0 lazy polyfill fetches), forced polyfill, missing `Temporal`, and Node SSR parity paths. See the recorded baseline and bundle measurements in [docs/browser-verification.md](https://github.com/masomh-personal/stellar-time/blob/main/docs/browser-verification.md).

@@ -4,48 +4,65 @@
         {
             "title": "Find the next cron run",
             "detail": "New York time zone",
-            "lead": "3.6× faster than the next best",
+            "lead": "3.1× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 3.7324179999999956,
-                    "label": "3.7 µs"
+                    "value": 4.100700000000017,
+                    "label": "4.1 µs"
                 },
                 {
                     "library": "croner",
-                    "value": 15.98122000000001,
+                    "value": 15.690312000000064,
                     "label": "16 µs"
                 },
                 {
                     "library": "cron-parser",
-                    "value": 13.280569999999898,
+                    "value": 12.867484000000104,
                     "label": "13 µs"
+                }
+            ]
+        },
+        {
+            "title": "Expand a recurrence",
+            "detail": "100 weekly dates, New York",
+            "lead": "33.2× faster than the next best",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 302.00379200000043,
+                    "label": "302 µs"
+                },
+                {
+                    "library": "rrule",
+                    "value": 10035.303489999991,
+                    "label": "10035 µs"
                 }
             ]
         },
         {
             "title": "Parse a date",
             "detail": "2026-06-15",
-            "lead": "1.9× faster than the next best",
+            "lead": "1.8× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 1.0552920000000086,
+                    "value": 1.1102899999823421,
                     "label": "1.1 µs"
                 },
                 {
                     "library": "date-fns",
-                    "value": 3.058651999999938,
+                    "value": 3.1255699999746867,
                     "label": "3.1 µs"
                 },
                 {
                     "library": "Luxon",
-                    "value": 3.8160179999999855,
+                    "value": 3.8292579999542795,
                     "label": "3.8 µs"
                 },
                 {
                     "library": "Day.js",
-                    "value": 1.9784199999999146,
+                    "value": 2.0390199999674223,
                     "label": "2.0 µs"
                 }
             ]
@@ -53,26 +70,26 @@
         {
             "title": "Format a date",
             "detail": "YYYY-MM-DD",
-            "lead": "1.1× faster than the next best",
+            "lead": "1.2× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 0.5800059999999121,
+                    "value": 0.5993860000162385,
                     "label": "0.6 µs"
                 },
                 {
                     "library": "date-fns",
-                    "value": 0.9392900000000282,
-                    "label": "0.9 µs"
+                    "value": 0.987230000027921,
+                    "label": "1.0 µs"
                 },
                 {
                     "library": "Luxon",
-                    "value": 0.6597260000000915,
+                    "value": 0.7224660000065342,
                     "label": "0.7 µs"
                 },
                 {
                     "library": "Day.js",
-                    "value": 0.9745299999999588,
+                    "value": 0.9904700000188313,
                     "label": "1.0 µs"
                 }
             ]
@@ -82,12 +99,12 @@
         {
             "title": "Cron scheduling",
             "detail": "find the next run",
-            "lead": "4.0× smaller with built-in Temporal",
+            "lead": "3.8× smaller with built-in Temporal",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 3515,
-                    "label": "3.5 kB",
+                    "value": 3674,
+                    "label": "3.7 kB",
                     "extra": 20336,
                     "extraLabel": "+20.3 kB polyfill"
                 },
@@ -104,14 +121,33 @@
             ]
         },
         {
-            "title": "Parsing and formatting",
-            "detail": "read and write a date",
-            "lead": "1.2× smaller with built-in Temporal",
+            "title": "Recurrence",
+            "detail": "read and expand an RRULE",
+            "lead": "2.4× smaller with built-in Temporal",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 4236,
-                    "label": "4.2 kB",
+                    "value": 5778,
+                    "label": "5.8 kB",
+                    "extra": 20336,
+                    "extraLabel": "+20.3 kB polyfill"
+                },
+                {
+                    "library": "rrule",
+                    "value": 13723,
+                    "label": "13.7 kB"
+                }
+            ]
+        },
+        {
+            "title": "Parsing and formatting",
+            "detail": "read and write a date",
+            "lead": "1.1× smaller with built-in Temporal",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 4476,
+                    "label": "4.5 kB",
                     "extra": 20336,
                     "extraLabel": "+20.3 kB polyfill"
                 },
