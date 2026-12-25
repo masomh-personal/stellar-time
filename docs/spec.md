@@ -214,7 +214,7 @@ See the v2.2 additions above.
 - Lazy query API (with eager validation, `Generator<Temporal.ZonedDateTime, void, undefined>` return types, O(1) fast-forward for unbounded rules, and 400-year empty-period termination guard): `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`.
 - RFC 5545 `RRULE` interop: `parseRRule` (resolving date-only `UNTIL=YYYYMMDD` as local end-of-day in `dtstart.timeZoneId` and rejecting duplicate properties) and `toRRule`.
 - `nthWeekdays`: nonzero `nth`, -5..5 within a month or -53..53 for yearly without `byMonth`; not combined with `nthWeekday`, `byWeekday` or `byMonthDay`.
-- A `RecurrenceSet` shares one time zone, lists each instant once, and applies set `exdates` to rules and `rdates`. A rule's `exdates` and `count` stay its own. Queries accept a rule or a set.
+- `createRecurrenceSet` returns a frozen `RecurrenceSet` that shares one time zone, lists each instant once, and applies set `exdates` to rules and `rdates`. A rule's `exdates` and `count` stay its own. Queries accept a rule or a set.
 - `parseRecurrenceSet` supports `DTSTART`, `RRULE`, `RDATE` and `EXDATE`; local text times resolve the RFC 5545 (`compatible`) way. `formatRecurrenceSet` throws rather than lose meaning. It keeps instants and the time zone, not the calendar, and rejects rules with different `disambiguation`.
 - Set queries merge `n` results from `k` rules in O(n·k) and seek extra dates by binary search. A `reject` rejection is thrown only after the results that come before it in the direction of the search.
 - `eachOccurrenceInterval` yields every half-open `[occurrence, occurrence + duration)` overlapping `[start, end)`.

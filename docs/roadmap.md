@@ -1,6 +1,6 @@
 # `stellar-time` Roadmap
 
-## `v2.3.0` — Everyday dates and remaining backlog
+## `v2.3.0` — Everyday dates and remaining backlog (Shipped)
 
 Several ordinal weekdays in recurrence, `RDATE` and full recurrence sets, `formatRange`, `easterSunday` (western and Orthodox) with Easter-relative and US federal holiday presets, and `listTimeZones`. Several business calendars in `eachAvailableSlot`, `eachOccurrenceInterval`, `describeRecurrence`, and a fix for a Node crash on Scottish Gaelic month names. Also an opt-in for cron interval jobs to run both passes of a repeated hour, and the Greek month form in `format`.
 
