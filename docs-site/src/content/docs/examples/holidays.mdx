@@ -1,0 +1,34 @@
+---
+title: "holidays: Easter and US Federal Holidays"
+description: Calculate western or Orthodox Easter and add US federal holidays to a business calendar.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/holidays.ts?raw";
+
+## The Problem
+
+Your office closes on the US federal holidays and Good Friday. Easter moves every year, and writing eleven holiday rules by hand is easy to get wrong.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/holidays.ts" />
+
+## Expected Output
+
+```text title="Output"
+Easter 2027: 2027-03-28
+Orthodox Easter 2027: 2027-05-02
+Closed: 2027-01-01
+Closed: 2027-01-18
+Closed: 2027-02-15
+Closed: 2027-03-26
+Next working day after 2027-03-25: 2027-03-29
+```
+
+## Walkthrough & Tradeoffs
+
+- **Easter:** `easterSunday` covers 1583–9999, in the western (default) or Orthodox tradition, as a Gregorian date. `easterHoliday(offset)` makes a rule a fixed number of days from it.
+- **US federal holidays:** `US_FEDERAL_HOLIDAYS` lists the eleven, with fixed dates observed on the nearest weekday. Current law is applied to every year, so it is accurate from 2021.
+- **Across a year end:** New Year's Day on a Saturday is observed on 31 December of the year before.
+- **Other countries:** not included. Write your own rules.

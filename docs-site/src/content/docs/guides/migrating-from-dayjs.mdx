@@ -49,3 +49,7 @@ formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
 - AdvancedFormat tokens (`Q`, `Do`, `k`, `X`, `x`) and LocalizedFormat (`L`, `LL`). Use native fields or `toLocaleString`.
 - `d` (weekday number). Use `date.dayOfWeek` (`1` = Monday, not `0` = Sunday).
 - Plugin registration and global locale state.
+
+## Ranges and time zone lists
+
+Instead of joining two formatted dates, use [`formatRange`](/api/functions/formatrange/). For a zone picker, use [`listTimeZones`](/api/functions/listtimezones/).

@@ -46,7 +46,7 @@ Use this quick decision guide to map common date/time problems to the right `ste
     items={[
         {
             need: "Format Temporal values with tokens like YYYY-MM-DD HH:mm zzz",
-            detail: "Longest-match tokens, [literal] escapes, PlainYearMonth headers and a bounded Intl cache.",
+            detail: "Longest-match tokens, [literal] escapes, PlainYearMonth headers, and formatRange for two values.",
             targets: [
                 { label: "format Example", href: "/examples/format/" },
                 { label: "API", href: "/api/functions/format/" },
@@ -94,7 +94,7 @@ Use this quick decision guide to map common date/time problems to the right `ste
         },
         {
             need: "Validate IANA zones, compare offsets, or inspect DST shifts",
-            detail: "isValidTimeZone, isDST, nextDSTTransition, and instant-exact offset diffs.",
+            detail: "listTimeZones, isValidTimeZone, isDST, nextDSTTransition, and instant-exact offset diffs.",
             targets: [
                 { label: "timezone Example", href: "/examples/timezone/" },
                 { label: "API", href: "/api/functions/intimezone/" },
@@ -125,6 +125,36 @@ Use this quick decision guide to map common date/time problems to the right `ste
                     href: "/examples/availability/",
                 },
                 { label: "API", href: "/api/functions/eachavailableslot/" },
+            ],
+        },
+        {
+            need: "Find a time when several people are all free",
+            detail: "eachAvailableSlot with calendars, and eachOccurrenceInterval to block recurring meetings.",
+            targets: [
+                {
+                    label: "availability Example",
+                    href: "/examples/availability/",
+                },
+                { label: "API", href: "/api/functions/eachavailableslot/" },
+            ],
+        },
+        {
+            need: "Close on Easter or US federal holidays",
+            detail: "easterSunday, easterHoliday and US_FEDERAL_HOLIDAYS.",
+            targets: [
+                { label: "holidays Example", href: "/examples/holidays/" },
+                { label: "API", href: "/api/functions/eastersunday/" },
+            ],
+        },
+        {
+            need: "Explain a recurring schedule in plain English",
+            detail: "describeRecurrence, in its own subpath.",
+            targets: [
+                {
+                    label: "recurrence-description Example",
+                    href: "/examples/recurrence-description/",
+                },
+                { label: "API", href: "/api/functions/describerecurrence/" },
             ],
         },
         {
@@ -184,7 +214,7 @@ Use this quick decision guide to map common date/time problems to the right `ste
         },
         {
             need: "Generate recurring meetings and sync RFC 5545 RRULE strings",
-            detail: "DST-safe lazy recurrence with BYSETPOS, exdates and parseRRule/toRRule.",
+            detail: "DST-safe lazy recurrence with BYSETPOS, RDATE and EXDATE sets and RRULE round-tripping.",
             targets: [
                 { label: "recurrence Example", href: "/examples/recurrence/" },
                 { label: "API", href: "/api/functions/createrecurrencerule/" },

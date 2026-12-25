@@ -26,7 +26,7 @@ import FeatureCard from "../../components/FeatureCard.astro";
 
 <div class="stellar-metrics">
     <a href="#complete-catalog" class="stellar-metric stellar-metric--sky">
-        <span class="stellar-metric-value">14</span>
+        <span class="stellar-metric-value">16</span>
         <span class="stellar-metric-title">Focused Modules</span>
         <span class="stellar-metric-label">
             Formatting, parsing, relative time, calendars, time zones,
@@ -84,7 +84,7 @@ Date bugs are business bugs: a slot offered over an existing booking, a missed d
     >
         Clinics, salons, consultants and support desks: [open appointment
         slots](/examples/availability/) from weekly hours, lunch breaks,
-        holidays, existing bookings and buffers.
+        holidays, existing bookings and buffers, and for several people at once.
     </FeatureCard>
     <FeatureCard
         title="Keep your deadlines honest"
@@ -117,7 +117,7 @@ Date bugs are business bugs: a slot offered over an existing booking, a missed d
 
 <BenchmarkChart metric="size" />
 
-Three timed tasks on one machine, and size where `Temporal` is built in. [See the full results](/guides/benchmarks/#compared-with-other-libraries), including where `stellar-time` behaves differently and what the polyfill costs.
+Four timed tasks on one machine, and size where `Temporal` is built in. [See the full results](/guides/benchmarks/#compared-with-other-libraries), including where `stellar-time` behaves differently and what the polyfill costs.
 
 ## Built to be relied on
 
@@ -238,7 +238,7 @@ if (!hasTemporalSupport()) {
 }
 ```
 
-Coming from another library? Read the guides for [date-fns](/guides/migrating-from-date-fns/), [Moment](/guides/migrating-from-moment/), [Luxon](/guides/migrating-from-luxon/) or [Day.js](/guides/migrating-from-dayjs/).
+Coming from another library? Read the guides for [date-fns](/guides/migrating-from-date-fns/), [Moment](/guides/migrating-from-moment/), [Luxon](/guides/migrating-from-luxon/) or [Day.js](/guides/migrating-from-dayjs/), or [rrule](/guides/migrating-from-rrule/).
 
 Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-and-setup/) for copy-paste SPA, SSR, and Node LTS recipes.
 
@@ -375,6 +375,38 @@ Read the full [Compatibility &amp; Polyfill Setup guide](/guides/compatibility-a
         badge="Cron schedules"
         description="Parse a cron expression, check whether a time matches and find runs within a date range."
         href="/examples/cron/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="availability"
+        subpath="stellar-time/availability"
+        badge="Booking slots"
+        description="Open appointment slots from one or several business calendars, around bookings and buffers."
+        href="/examples/availability/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="holidays"
+        subpath="stellar-time/holidays"
+        badge="Easter + US"
+        description="Western and Orthodox Easter, Easter-relative rules and the US federal holidays."
+        href="/examples/holidays/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="cron-description"
+        subpath="stellar-time/cron-description"
+        badge="Plain English"
+        description="Say what a cron expression does."
+        href="/examples/cron-description/"
+        accent="amber"
+    />
+    <CatalogCard
+        title="recurrence-description"
+        subpath="stellar-time/recurrence-description"
+        badge="Plain English"
+        description="Say what a recurrence rule or set does."
+        href="/examples/recurrence-description/"
         accent="amber"
     />
 </CardGrid>

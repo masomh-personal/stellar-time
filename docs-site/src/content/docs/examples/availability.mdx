@@ -22,10 +22,12 @@ Thu 24 Dec, 11:00–11:30
 Thu 24 Dec, 11:30–12:00
 Mon 28 Dec, 11:00–11:30
 Mon 28 Dec, 11:30–12:00
+Both free: Tue 29 Dec, 09:00 New York, 14:00 London
 ```
 
 ## Walkthrough & Tradeoffs
 
+- **Several people:** `calendars` offers only times every calendar is open, each in its own zone with its own holidays. Slots come back in the first calendar's zone.
 - **Fixed grid:** slot starts count from each window's opening in exact elapsed time. Bookings remove slots but never shift the others: with a 09:45 appointment you get 10:30 next, not 10:40.
 - **One window per slot:** a slot never spans lunch or two windows that only touch. A day open `00:00`–`00:00` therefore offers no slot across midnight.
 - **Buffers** must be free around each slot, but may fall outside opening hours.

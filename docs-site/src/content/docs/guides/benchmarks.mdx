@@ -350,19 +350,31 @@ Zoned `startOfWeek` is slower because v2 inspects the offset changes around the 
 
 ## Compared with other libraries
 
-Versions: croner 11.2.1, cron-parser 5.12.0, date-fns 4.4.0, Luxon 3.7.2, Day.js 1.11.23. The scripts and lockfile are in [`compare/`](https://github.com/masomh-personal/stellar-time/tree/main/compare), and none of these libraries ships with `stellar-time`. Correctness comes first, then speed and size.
+Versions: croner 11.2.1, cron-parser 5.12.0, rrule 2.8.1, date-fns 4.4.0, Luxon 3.7.2, Day.js 1.11.23. The scripts and lockfile are in [`compare/`](https://github.com/masomh-personal/stellar-time/tree/main/compare), and none of these libraries ships with `stellar-time`. Correctness comes first, then speed and size.
 
 ### Cron correctness
 
 All three agree on fixed daily jobs in a repeated hour, spring-forward interval jobs, `L`, `5L`, `MON#1`, leap days and the day-of-month OR weekday rule. They differ in these cases. There is no formal cron standard, so the reference here is [cronie](https://github.com/cronie-crond/cronie), the maintained Vixie cron. Its column comes from its manual pages on [time changes](https://man7.org/linux/man-pages/man8/cron.8.html) and [day fields](https://man7.org/linux/man-pages/man5/crontab.5.html), not from a test run.
 
-| Case (America/New_York)                        | `stellar-time`           | croner    | cron-parser | cronie    |
-| ---------------------------------------------- | ------------------------ | --------- | ----------- | --------- |
-| `*/30 * * * *` through the repeated 01:00 hour | Runs the first pass only | Runs both | Runs both   | Runs both |
-| `30 2 * * *` on the spring-forward day         | 03:30                    | 03:00     | 03:30       | 03:00     |
-| `0 0 */2 * MON`                                | Odd days **and** Monday  | Either    | Either      | Both      |
+| Case (America/New_York)                        | `stellar-time`          | croner    | cron-parser | cronie    |
+| ---------------------------------------------- | ----------------------- | --------- | ----------- | --------- |
+| `*/30 * * * *` through the repeated 01:00 hour | First pass, both opt-in | Runs both | Runs both   | Runs both |
+| `30 2 * * *` on the spring-forward day         | 03:30                   | 03:00     | 03:30       | 03:00     |
+| `0 0 */2 * MON`                                | Odd days **and** Monday | Either    | Either      | Both      |
 
-The first row is a real limitation: a job meant to run every 30 minutes pauses for one hour of elapsed time each autumn. Schedule such jobs in `UTC`. The second follows Temporal's `"compatible"` rule, which moves a skipped time forward by the length of the gap.
+By default a job meant to run every 30 minutes pauses for one hour of elapsed time each autumn. Pass `repeatedTimes: "intervals"` to run both passes. The second follows Temporal's `"compatible"` rule, which moves a skipped time forward by the length of the gap.
+
+### Recurrence correctness
+
+`stellar-time` and rrule agree on the rules tested in `UTC`: several ordinal weekdays, day 31 and `BYSETPOS`. With a `TZID`, rrule's `Date` results change with the time zone of the machine that runs it. A weekly 09:00 New York meeting starting 2 March 2026:
+
+| Host time zone        | `stellar-time` | rrule   |
+| --------------------- | -------------- | ------- |
+| `UTC`                 | 14:00 Z        | 14:00 Z |
+| `America/Los_Angeles` | 14:00 Z        | 06:00 Z |
+| `Asia/Tokyo`          | 14:00 Z        | 23:00 Z |
+
+14:00 Z is 09:00 in New York. rrule documents its results as wall-clock values to be read from the `Date`'s UTC fields, so a caller has to convert them.
 
 ### Parsing and formatting correctness
 
@@ -381,6 +393,8 @@ Luxon and Day.js take the offset in force when the code runs, so they pick the e
 <BenchmarkChart metric="speed" />
 
 <BenchmarkChart metric="size" />
+
+The recurrence timing expands the same 100 New York dates with rules built beforehand, with rrule's result cache off, under a `UTC` host zone where the script checks that both return the same instants. The size chart imports a single rule; importing text-parsing sets instead is 6.9 kB for `stellar-time` and 13.7 kB for rrule (`rrulestr`).
 
 Regenerate both with `bun run charts` in `compare/`.
 

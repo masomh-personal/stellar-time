@@ -24,11 +24,13 @@ Tokyo: 2026-06-16T01:00:00 (+09:00)
 NY in DST: true, Tokyo in DST: false
 Tokyo ahead of NY by: 13 hours
 Next NY DST transition: 2026-11-01T01:00:00-05:00[America/New_York]
+Picker includes Asia/Kolkata: true
 ```
 
 ## Walkthrough & Tradeoffs
 
 - **Instant-exact comparisons (`compareTimeZones`):** Evaluates offset differences at the exact `at` instant (e.g., `+46800` seconds = 13 hours in June vs. 14 hours in January).
+- **Zone picker:** `listTimeZones` returns current IANA names (`Asia/Kolkata`, not `Asia/Calcutta`), with `UTC` and without `Etc/*`.
 - **Accurate `isDST`:** Compares `zdt.offsetNanoseconds` against the zone's standard offset across surrounding transitions — handling northern/southern hemisphere zones, 30-minute shifts (`Australia/Lord_Howe`), and non-DST zones (`Asia/Tokyo`, `UTC`).
 
 <Aside type="tip" title="DST-Safe Recurring Schedules">

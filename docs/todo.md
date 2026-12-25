@@ -15,10 +15,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P1] Check the 2.2.0 benchmark charts in Safari, and the README images on the npm page (added 2026-12-25)
-- [ ] [P1] Release 2.3.0, the only release planned: the roadmap list plus the two items below; propose the public API first and wait for approval (added 2026-12-25)
-- [ ] [P2] Decide whether cron interval jobs should be able to run both passes of a repeated hour, as Vixie, croner and cron-parser do; needs an opt-in (added 2026-12-25)
-- [ ] [P3] Greek `format` writes `Μαρτίου 2026` instead of `Μάρτιος 2026` when the pattern has no day, as in 2.0.2 (added 2026-12-24)
+- [ ] [P1] Review and release 2.3.0 from `release/2.3.0`, following the `release` skill (added 2026-12-25)
+- [ ] [P3] Check the README images on the npm page (added 2026-12-25)
 
 ## Waiting / Blocked
 
@@ -30,6 +28,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] Implement 2.3.0: `formatRange`, `listTimeZones`, `holidays`, cron `repeatedTimes`, `nthWeekdays`, recurrence sets, `eachOccurrenceInterval`, `describeRecurrence`, `calendars`, Greek months, `gd` crash fix, docs and `rrule` comparison (done 2026-12-25)
 - [x] [P1] Released v2.2.0: merged PR #7, published to npm; post-release npm, docs and browser checks passed (done 2026-12-25)
 - [x] [P1] Implement 2.2.0: weekly and overnight hours, `availability`, `parseDuration`, duration balancing, strict tokens, cron `L`/`#`/`?`, `describeCron`, comparisons, benchmarks page (done 2026-12-25)
 - [x] [P1] Released v2.1.0: merged PR #6, published to npm; post-release npm, docs and browser checks passed (done 2026-12-24)

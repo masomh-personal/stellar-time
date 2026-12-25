@@ -60,3 +60,7 @@ formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
 - Invalid `DateTime` objects. `Temporal` and `stellar-time` throw `TypeError` or `RangeError`.
 - Macro tokens (`DDD`, `ff`) and ordinal or week-number tokens. Use `toLocaleString` or native fields (`date.dayOfYear`, `date.weekOfYear`).
 - Default locale and zone in `Settings`. Pass them per call.
+
+## Ranges and time zone lists
+
+For `Interval#toLocaleString`, use [`formatRange`](/api/functions/formatrange/). For a zone picker, use [`listTimeZones`](/api/functions/listtimezones/).

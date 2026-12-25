@@ -63,3 +63,7 @@ formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
 - Ordinal and other tokens (`do`, `Q`, `w`) and localized presets (`PPP`). Use `toLocaleString` for localized presets.
 - `formatDistance` phrases such as "about 1 month". `formatRelative` uses `Intl.RelativeTimeFormat`.
 - Importing a locale object. Pass a BCP 47 string as `locale`.
+
+## Ranges and time zone lists
+
+Instead of joining two formatted dates, use [`formatRange`](/api/functions/formatrange/). For a zone picker, use [`listTimeZones`](/api/functions/listtimezones/).

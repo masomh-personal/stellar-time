@@ -24,6 +24,7 @@ Runs across DST weekend:
   2026-03-06T09:30:00-05:00[America/New_York]
   2026-03-09T09:30:00-04:00[America/New_York]
   2026-03-10T09:30:00-04:00[America/New_York]
+Fall-back runs: 01:00 -04:00, 01:30 -04:00, 01:00 -05:00, 01:30 -05:00
 ```
 
 ## Walkthrough & Tradeoffs
@@ -45,7 +46,7 @@ Runs across DST weekend:
 
 Days count from Sunday = `0`, so `5` is Friday. Quartz counts from Sunday = `1`, so a Quartz `6L` is `5L` here. A bare `L` in the day-of-week field throws.
 
-See [where DST behavior differs](/guides/benchmarks/#cron-correctness): an interval job runs only the first pass of a repeated hour.
+By default a job runs once for a repeated wall time. `repeatedTimes: "intervals"` runs expressions whose seconds, minute or hour field starts with `*` in both passes, as Vixie cron does. See [where DST behavior differs](/guides/benchmarks/#cron-correctness).
 
 <Aside type="note" title="Vixie Cron DOM/DOW Semantics">
     If either `dayOfMonth` or `dayOfWeek` starts with `*` (including stepped
