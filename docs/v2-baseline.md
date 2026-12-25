@@ -275,3 +275,22 @@ Consumer bundles that needed new budgets (Bun 1.4.5, minified gzip, bytes):
 | `./parse`                              |        3,328 | 3,867 |        4,096 |
 
 Current figures on the same setup (minified gzip): root `format` 2,034 B, root `compareTemporal` 503 B, root `isLeapYear` 391 B, subpaths 502 to 5,693 B, root namespace 24,509 B.
+
+## 2.2.0
+
+Consumer bundles (Bun 1.4.5, browser, minified, gzip). Budgets are the measured size plus about 10%, rounded up to 128 B.
+
+| Bundle                                 | 2.1.0 budget | 2.2.0 measured | New budget | Why                                       |
+| -------------------------------------- | -----------: | -------------: | ---------: | ----------------------------------------- |
+| root: `format`                         |        2,048 |          2,420 |      2,688 | strict token check and suggestions        |
+| app: parse, business, format, interval |        7,552 |          8,674 |      9,600 | the above and weekly schedules            |
+| `format`                               |        2,432 |          2,698 |      3,072 | strict token check                        |
+| `parse`                                |        4,096 |          4,722 |      5,248 | `parseDuration`                           |
+| `relative`                             |        2,816 |          2,977 |      3,328 | duration balancing                        |
+| `business`                             |        5,376 |          6,392 |      7,040 | schedule validation and overnight windows |
+| `cron`                                 |        3,840 |          3,963 |      4,480 | `L`, `#`, `?`                             |
+| `availability`                         |            — |          2,695 |      3,072 | new subpath                               |
+| `cron-description`                     |            — |          1,630 |      1,920 | new subpath                               |
+| root: namespace                        |       25,216 |         29,838 |     32,896 | all of the above                          |
+
+The `temporal-polyfill` cost is separate and not part of any figure here.

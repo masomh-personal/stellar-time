@@ -12,6 +12,8 @@ import * as interval from "../dist/interval.js";
 import * as business from "../dist/business.js";
 import * as recurrence from "../dist/recurrence.js";
 import * as cron from "../dist/cron.js";
+import * as availability from "../dist/availability.js";
+import * as cronDescription from "../dist/cron-description.js";
 
 const subpaths = {
     probe,
@@ -26,6 +28,8 @@ const subpaths = {
     business,
     recurrence,
     cron,
+    availability,
+    "cron-description": cronDescription,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -285,6 +289,37 @@ assert.strictEqual(
     5
 );
 
+// 2.2.0: weekly hours, slots, durations, strict tokens and cron syntax.
+const weekly = business.createBusinessCalendar({
+    workingSchedule: {
+        timeZone: "UTC",
+        weekly: { 1: [{ start: "09:00", end: "10:00" }] },
+    },
+});
+const monday = Temporal.Instant.from("2026-06-15T00:00Z");
+assert.strictEqual(
+    Array.from(
+        availability.eachAvailableSlot(monday, monday.add({ hours: 24 }), {
+            calendar: weekly,
+            duration: { minutes: 30 },
+        })
+    ).length,
+    2
+);
+assert.strictEqual(parse.parseDuration("1h 30m").toString(), "PT1H30M");
+assert.strictEqual(
+    relative.formatDuration(Temporal.Duration.from({ seconds: 5400 }), {
+        largestUnit: "hour",
+        maxUnits: 1,
+    }),
+    "2 hours"
+);
+assert.throws(() => formatMod.format(d1, "yyyy", { strict: true }), RangeError);
+assert.strictEqual(
+    cronDescription.describeCron(cron.parseCron("0 9 * * 5L")),
+    "At 09:00, on the last Friday of the month"
+);
+
 console.log(
-    `Node ESM smoke test passed on Node ${process.version} (all 12 subpaths + root barrel verified).`
+    `Node ESM smoke test passed on Node ${process.version} (all ${Object.keys(subpaths).length} subpaths + root barrel verified).`
 );
