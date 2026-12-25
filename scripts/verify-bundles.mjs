@@ -8,25 +8,28 @@ import { withConsumer } from "./verify-package.mjs";
 
 // Measured gzip + ~10%, rounded up to 128 B (docs/v2-baseline.md).
 const budgets = {
-    "root: format": 2688,
+    "root: format": 2944,
+    "named: recurrence rules": 7424,
     "root: compareTemporal": 512,
     "root: isLeapYear": 512,
     "app: parse, business, format, interval": 9600,
     "module: probe": 640,
     "module: compare": 2048,
     "module: calendar": 3200,
-    "module: timezone": 1920,
-    "module: format": 3072,
+    "module: timezone": 2432,
+    "module: format": 4352,
     "module: parse": 5248,
     "module: relative": 3328,
     "module: interop": 1024,
     "module: interval": 3712,
     "module: business": 7040,
+    "module: holidays": 1344,
+    "module: recurrence-description": 1920,
     "module: availability": 3072,
-    "module: recurrence": 5760,
+    "module: recurrence": 9984,
     "module: cron": 4480,
     "module: cron-description": 1920,
-    "root: namespace": 32896,
+    "root: namespace": 39936,
 };
 
 const app = `
@@ -116,6 +119,20 @@ await withConsumer(async ({ cwd, dir, pkg }) => {
         allowed: ["./parse", "./business", "./format", "./interval"].map(
             fileOf
         ),
+    });
+    // What callers of the 2.2.0 functions pay, without the set APIs.
+    cases.push({
+        name: "named: recurrence rules",
+        code: consume("stellar-time/recurrence", [
+            "createRecurrenceRule",
+            "occurrences",
+            "occurrencesBetween",
+            "nextOccurrence",
+            "previousOccurrence",
+            "parseRRule",
+            "toRRule",
+        ]),
+        allowed: [fileOf("./recurrence")],
     });
     for (const key of subpaths)
         cases.push({

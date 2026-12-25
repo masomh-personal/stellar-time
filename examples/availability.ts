@@ -46,3 +46,23 @@ for (const slot of slots) {
         `${format(slot.start, "ddd D MMM, HH:mm")}–${format(slot.end, "HH:mm")}`
     );
 }
+
+// A meeting for people in two cities: only times when both are at work.
+const weekdays = (timeZone: string) =>
+    createBusinessCalendar({
+        workingSchedule: {
+            timeZone,
+            weekly: { 1: day, 2: day, 3: day, 4: day, 5: day },
+        },
+    });
+const [meeting] = eachAvailableSlot(
+    at("2026-12-29T00:00"),
+    at("2026-12-30T00:00"),
+    {
+        calendars: [weekdays("America/New_York"), weekdays("Europe/London")],
+        duration: { hours: 1 },
+    }
+);
+console.log(
+    `Both free: ${format(meeting!.start, "ddd D MMM, HH:mm")} New York, ${format(meeting!.start, "HH:mm", { timeZone: "Europe/London" })} London`
+);

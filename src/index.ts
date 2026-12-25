@@ -68,6 +68,7 @@ export {
     inTimeZone,
     isDST,
     isValidTimeZone,
+    listTimeZones,
     nextDSTTransition,
     previousDSTTransition,
     type FormatTimeZoneNameOptions,
@@ -78,7 +79,9 @@ export {
 export {
     format,
     formatIsoWeekDate,
+    formatRange,
     type FormatOptions,
+    type FormatRangeOptions,
     type FormattableTemporal,
 } from "./format.js";
 export {
@@ -179,6 +182,13 @@ export {
 } from "./business.js";
 export { eachAvailableSlot, type AvailabilityOptions } from "./availability.js";
 export {
+    createRecurrenceSet,
+    eachOccurrenceInterval,
+    formatRecurrenceSet,
+    parseRecurrenceSet,
+    type ParseRecurrenceSetOptions,
+    type RecurrenceSet,
+    type RecurrenceSetOptions,
     createRecurrenceRule,
     nextOccurrence,
     occurrences,
@@ -208,3 +218,10 @@ export {
     type ParseCronOptions,
 } from "./cron.js";
 export { describeCron } from "./cron-description.js";
+export { describeRecurrence } from "./recurrence-description.js";
+export {
+    easterHoliday,
+    easterSunday,
+    US_FEDERAL_HOLIDAYS,
+    type EasterOptions,
+} from "./holidays.js";

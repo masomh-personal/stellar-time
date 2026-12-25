@@ -11,6 +11,8 @@ export interface CronInternal {
     readonly dowWildcard: boolean;
     readonly lastDom: boolean;
     readonly nthDow: readonly CronNthWeekday[];
+    /** Runs in both passes of a repeated wall time. */
+    readonly repeats: boolean;
 }
 
 export const cronInternals: WeakMap<CronExpression, CronInternal> =

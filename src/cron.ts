@@ -40,6 +40,14 @@ export interface ParseCronOptions {
      * gap or fall-back fold. Defaults to `"compatible"`.
      */
     readonly disambiguation?: CronDisambiguation;
+    /**
+     * What happens when the clock repeats a wall time. `"once"` (default) runs
+     * each scheduled time once. `"intervals"` runs an expression whose seconds,
+     * minute or hour field starts with `*` in both passes, as Vixie cron does;
+     * fixed times still run once. Cannot be combined with
+     * `disambiguation: "reject"`.
+     */
+    readonly repeatedTimes?: "once" | "intervals";
 }
 
 /**
@@ -81,6 +89,8 @@ export interface CronExpression {
     readonly lastDayOfMonth?: true;
     /** Present when the day-of-week field includes `#` or `L` items. */
     readonly nthDaysOfWeek?: readonly CronNthWeekday[];
+    /** Present when parsed with `repeatedTimes: "intervals"`. */
+    readonly repeatedTimes?: "intervals";
 }
 
 /** A weekday qualified by its position in the month; `-1` is the last one. */
@@ -392,10 +402,10 @@ function resolveBoundaryInclusive(options?: CronBoundaryOptions): boolean {
  * safe integers. Parsing takes linear time in the expression length.
  *
  * @param expression - Cron expression string or preset.
- * @param options - Optional `timeZone` (default `"UTC"`) and DST `disambiguation` (default `"compatible"`).
+ * @param options - Optional `timeZone` (default `"UTC"`), DST `disambiguation` (default `"compatible"`) and `repeatedTimes` (default `"once"`).
  * @returns A frozen {@link CronExpression}.
  * @throws {TypeError} If `expression` is not a string or `options` fields have invalid types.
- * @throws {RangeError} If `expression` is malformed, has out-of-range values, specifies an impossible month/day combination (e.g., Feb 31), or `timeZone`/`disambiguation` is invalid.
+ * @throws {RangeError} If `expression` is malformed, has out-of-range values, specifies an impossible month/day combination (e.g., Feb 31), `timeZone`/`disambiguation`/`repeatedTimes` is invalid, or `"intervals"` is combined with `"reject"`.
  * @example
  * ```ts
  * import { parseCron } from "stellar-time/cron";
@@ -412,10 +422,25 @@ export function parseCron(
     assertString(expression, "expression");
     assertOptionsObject(options);
 
-    const { timeZone = "UTC", disambiguation = "compatible" } = options ?? {};
+    const {
+        timeZone = "UTC",
+        disambiguation = "compatible",
+        repeatedTimes = "once",
+    } = options ?? {};
     assertValidTimeZone(timeZone, "options.timeZone");
 
     assertDisambiguation(disambiguation);
+    assertString(repeatedTimes, "options.repeatedTimes");
+    if (repeatedTimes !== "once" && repeatedTimes !== "intervals") {
+        throw new RangeError(
+            `Invalid repeatedTimes "${String(repeatedTimes)}". Expected "once" or "intervals".`
+        );
+    }
+    if (repeatedTimes === "intervals" && disambiguation === "reject") {
+        throw new RangeError(
+            'Cannot combine repeatedTimes "intervals" with disambiguation "reject".'
+        );
+    }
 
     const trimmed = expression.trim();
     if (trimmed.length === 0) {
@@ -500,6 +525,7 @@ export function parseCron(
         ...(dowParsed.nth.length > 0
             ? { nthDaysOfWeek: Object.freeze(dowParsed.nth) }
             : {}),
+        ...(repeatedTimes === "intervals" ? { repeatedTimes } : {}),
     });
 
     cronInternals.set(cron, {
@@ -513,6 +539,9 @@ export function parseCron(
         dowWildcard: dowParsed.isWildcard,
         lastDom: domParsed.last,
         nthDow: dowParsed.nth,
+        repeats:
+            repeatedTimes === "intervals" &&
+            fields.slice(0, offset + 2).some((field) => field.startsWith("*")),
     });
 
     return cron;
@@ -721,6 +750,7 @@ function searchRuns(
         : Math.max(-MAX_SECOND, cursor - SEARCH_SECONDS);
     const { timeZone, disambiguation } = cron;
     const reject = disambiguation === "reject";
+    const { repeats } = cronInternals.get(cron)!;
     while (forward ? cursor <= limit : cursor >= limit) {
         const { begin, finish, before, after } = segmentAt(cursor);
         const low = forward ? cursor : Math.max(begin, limit);
@@ -731,10 +761,10 @@ function searchRuns(
         const firstPassStart = finish + Math.min(after, 0);
         const actual = segmentMatch(
             cron,
-            reject || disambiguation === "later"
+            repeats || reject || disambiguation === "later"
                 ? low
                 : Math.max(low, secondPassEnd),
-            disambiguation === "later"
+            !repeats && disambiguation === "later"
                 ? Math.min(high, firstPassStart - 1)
                 : high,
             direction

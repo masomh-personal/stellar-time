@@ -33,3 +33,18 @@ console.log("Runs across DST weekend:");
 for (const run of runs) {
     console.log(`  ${run.toString()}`);
 }
+
+// The repeated hour: interval jobs can opt in to running in both passes.
+const everyHalfHour = parseCron("*/30 * * * *", {
+    timeZone: "America/New_York",
+    repeatedTimes: "intervals",
+});
+const fallBack = Array.from(
+    cronRunsBetween(
+        everyHalfHour,
+        Temporal.Instant.from("2026-11-01T05:00:00Z"),
+        Temporal.Instant.from("2026-11-01T06:30:00Z")
+    ),
+    (run) => `${run.toPlainTime().toString().slice(0, 5)} ${run.offset}`
+);
+console.log(`Fall-back runs: ${fallBack.join(", ")}`);

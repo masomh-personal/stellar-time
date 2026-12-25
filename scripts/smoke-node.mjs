@@ -14,6 +14,9 @@ import * as recurrence from "../dist/recurrence.js";
 import * as cron from "../dist/cron.js";
 import * as availability from "../dist/availability.js";
 import * as cronDescription from "../dist/cron-description.js";
+import * as holidays from "../dist/holidays.js";
+import * as recurrenceDescription from "../dist/recurrence-description.js";
+import { execFileSync } from "node:child_process";
 
 const subpaths = {
     probe,
@@ -30,6 +33,8 @@ const subpaths = {
     cron,
     availability,
     "cron-description": cronDescription,
+    holidays,
+    "recurrence-description": recurrenceDescription,
 };
 
 // 1. Verify root barrel re-exports match every subpath export by reference.
@@ -319,6 +324,46 @@ assert.strictEqual(
     cronDescription.describeCron(cron.parseCron("0 9 * * 5L")),
     "At 09:00, on the last Friday of the month"
 );
+
+// 2.3.0: ranges, holidays, recurrence sets, descriptions and time zones.
+assert.strictEqual(
+    formatMod.formatRange(d1, d2, { dateStyle: "medium" }),
+    "Jun 15\u2009–\u200920, 2026"
+);
+assert.strictEqual(holidays.easterSunday(2027).toString(), "2027-03-28");
+const series = recurrence.parseRecurrenceSet(
+    "DTSTART:20260602T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=1TU,3TU;COUNT=2"
+);
+assert.strictEqual([...recurrence.occurrences(series)].length, 2);
+assert.match(
+    recurrenceDescription.describeRecurrence(series),
+    /1st and 3rd Tuesday/
+);
+assert.ok(timezone.listTimeZones().includes("Asia/Kolkata"));
+
+// Node's ICU aborts the process on some Scottish Gaelic calls, so a child
+// process turns a regression into a failure here.
+execFileSync(process.execPath, [
+    ...process.execArgv,
+    "--input-type=module",
+    "-e",
+    `
+    import { format, formatRange } from ${JSON.stringify(import.meta.resolve("../dist/format.js"))};
+    import { parsePlainDate } from ${JSON.stringify(import.meta.resolve("../dist/parse.js"))};
+    const date = Temporal.PlainDate.from("2026-03-15");
+    for (const pattern of ["D MMM YYYY", "D MMMM YYYY", "MMM YYYY", "MMMM YYYY"]) {
+        const text = format(date, pattern, { locale: "gd" });
+        parsePlainDate(pattern.startsWith("D") ? text : "15 " + text, pattern.startsWith("D") ? pattern : "D " + pattern, { locale: "gd" });
+    }
+    const month = date.toPlainYearMonth();
+    for (const options of [{ month: "short", year: "numeric" }, { dateStyle: "medium" }]) {
+        formatRange(date, date.add({ months: 2 }), { locale: "gd", ...options });
+    }
+    formatRange(month, month.add({ months: 2 }), { locale: "gd", month: "short", year: "numeric" });
+    const at = Temporal.ZonedDateTime.from("2026-03-01T09:00[America/New_York]");
+    formatRange(at, at.add({ months: 1 }), { locale: "gd", month: "short", year: "numeric", hour: "numeric" });
+    `,
+]);
 
 console.log(
     `Node ESM smoke test passed on Node ${process.version} (all ${Object.keys(subpaths).length} subpaths + root barrel verified).`

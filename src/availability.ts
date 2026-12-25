@@ -16,6 +16,7 @@ import { DAY_NS, FIRST_DAY, LAST_DAY, MAX_NS } from "./internal/limits.js";
 import {
     assertInstantOrZoned,
     assertIterable,
+    assertNonEmptyArray,
     assertOnOrBefore,
     assertOptionsObject,
 } from "./internal/validation.js";
@@ -42,14 +43,25 @@ interface SlotOptions {
 
 /**
  * Options for {@link eachAvailableSlot}: opening hours come from exactly one of
- * `calendar` or `open`.
+ * `calendar`, `calendars` or `open`.
  */
 export type AvailabilityOptions = SlotOptions &
     (
-        | { readonly calendar: BusinessCalendar; readonly open?: never }
+        | {
+              readonly calendar: BusinessCalendar;
+              readonly calendars?: never;
+              readonly open?: never;
+          }
+        | {
+              /** Slots fit only where every calendar is open. */
+              readonly calendars: readonly BusinessCalendar[];
+              readonly calendar?: never;
+              readonly open?: never;
+          }
         | {
               readonly open: Iterable<ZonedInterval>;
               readonly calendar?: never;
+              readonly calendars?: never;
           }
     );
 
@@ -210,6 +222,53 @@ function* calendarOpenings(
     yield* queue;
 }
 
+// The spans where every stream is open. Each stream is ordered and disjoint.
+// The latest window start sets the grid, and the first stream the time zone.
+function* commonOpenings(
+    streams: readonly Iterator<Opening, void>[]
+): Generator<Opening, void, undefined> {
+    const heads: Opening[] = [];
+    for (const stream of streams) {
+        const head = stream.next();
+        if (head.done) return;
+        heads.push(head.value);
+    }
+    while (true) {
+        let { lo, hi, origin } = heads[0]!;
+        for (const head of heads) {
+            if (head.lo > lo) lo = head.lo;
+            if (head.hi < hi) hi = head.hi;
+            if (head.origin > origin) origin = head.origin;
+        }
+        if (lo < hi) {
+            yield { lo, hi, origin, timeZone: heads[0]!.timeZone };
+        }
+        for (const [i, stream] of streams.entries()) {
+            if (heads[i]!.hi !== hi) continue;
+            const head = stream.next();
+            if (head.done) return;
+            heads[i] = head.value;
+        }
+    }
+}
+
+function readCalendars(
+    calendar: unknown,
+    calendars: unknown
+): InternalCalendarState[] {
+    if (calendars !== undefined) {
+        assertNonEmptyArray(
+            calendars,
+            "options.calendars",
+            "BusinessCalendar values"
+        );
+    }
+    return Array.from(calendars ?? [calendar], (item) => {
+        assertBusinessCalendar(item);
+        return calendarStates.get(item)!;
+    });
+}
+
 interface Grid {
     readonly duration: bigint;
     readonly step: bigint;
@@ -264,15 +323,20 @@ function* slotsIn(
  * overlapping `open` intervals are joined. Skipped wall times never start a
  * slot, and both passes through a fold are offered on the same grid.
  *
+ * With `calendars`, every calendar applies its own time zone, holidays and
+ * overrides; a slot fits where all of them are open, its grid starts at the
+ * latest of their window openings, and it is returned in the first calendar's
+ * time zone.
+ *
  * `busy` and `open` are read and sorted in full before the first slot, so they
  * must be finite. Calendar windows are generated lazily.
  *
  * @param start - Inclusive lower bound of slot starts.
  * @param end - Latest instant a slot may end.
- * @param options - `calendar` or `open`, a `duration`, and optional `step`, `busy`, buffers, `minimumNotice` and `now`.
- * @returns A generator of half-open slots in the calendar's (or open interval's) time zone.
- * @throws {TypeError} For missing or malformed options, or both or neither of `calendar` and `open`.
- * @throws {RangeError} If `start` is after `end`, `duration` or `step` is not positive, or a duration is negative or uses calendar units.
+ * @param options - `calendar`, `calendars` or `open`, a `duration`, and optional `step`, `busy`, buffers, `minimumNotice` and `now`.
+ * @returns A generator of half-open slots in the (first) calendar's or open interval's time zone.
+ * @throws {TypeError} For missing or malformed options, or not exactly one of `calendar`, `calendars` and `open`.
+ * @throws {RangeError} If `start` is after `end`, `calendars` is empty, `duration` or `step` is not positive, or a duration is negative or uses calendar units.
  * @example
  * ```ts
  * import { eachAvailableSlot } from "stellar-time/availability";
@@ -305,10 +369,18 @@ export function eachAvailableSlot(
             "Expected options with duration and calendar or open."
         );
     }
-    const { calendar, open, busy = [], now, minimumNotice } = options;
-    if ((calendar === undefined) === (open === undefined)) {
+    const {
+        calendar,
+        calendars,
+        open,
+        busy = [],
+        now,
+        minimumNotice,
+    } = options;
+    const sources = [calendar, calendars, open].filter((s) => s !== undefined);
+    if (sources.length !== 1) {
         throw new TypeError(
-            "Expected exactly one of options.calendar or options.open."
+            "Expected exactly one of options.calendar, options.calendars or options.open."
         );
     }
     const time = (value: unknown, name: string): bigint =>
@@ -346,14 +418,14 @@ export function eachAvailableSlot(
         latest: end.epochNanoseconds,
         busy: readBusy(busy),
     };
-    if (calendar !== undefined) assertBusinessCalendar(calendar);
-    const openings =
-        calendar === undefined
-            ? readOpen(open)
-            : calendarOpenings(
-                  calendarStates.get(calendar)!,
-                  earliest < MAX_NS ? earliest : MAX_NS,
-                  end.epochNanoseconds
-              );
+    let openings: Iterable<Opening>;
+    if (open !== undefined) openings = readOpen(open);
+    else {
+        const from = earliest < MAX_NS ? earliest : MAX_NS;
+        const streams = readCalendars(calendar, calendars).map((state) =>
+            calendarOpenings(state, from, end.epochNanoseconds)
+        );
+        openings = streams.length === 1 ? streams[0]! : commonOpenings(streams);
+    }
     return slotsIn(openings, grid);
 }

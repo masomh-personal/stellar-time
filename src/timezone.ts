@@ -66,6 +66,54 @@ const VALID_TZ_STYLES = new Set<string>([
     "longOffset",
 ]);
 
+// `Intl.supportedValuesOf` still reports these under their former names.
+const RENAMED_TIME_ZONES: Readonly<Record<string, string>> = {
+    "Africa/Asmera": "Africa/Asmara",
+    "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+    "America/Catamarca": "America/Argentina/Catamarca",
+    "America/Coral_Harbour": "America/Atikokan",
+    "America/Cordoba": "America/Argentina/Cordoba",
+    "America/Godthab": "America/Nuuk",
+    "America/Indianapolis": "America/Indiana/Indianapolis",
+    "America/Jujuy": "America/Argentina/Jujuy",
+    "America/Louisville": "America/Kentucky/Louisville",
+    "America/Mendoza": "America/Argentina/Mendoza",
+    "Asia/Calcutta": "Asia/Kolkata",
+    "Asia/Katmandu": "Asia/Kathmandu",
+    "Asia/Rangoon": "Asia/Yangon",
+    "Asia/Saigon": "Asia/Ho_Chi_Minh",
+    "Atlantic/Faeroe": "Atlantic/Faroe",
+    "Europe/Kiev": "Europe/Kyiv",
+    "Pacific/Enderbury": "Pacific/Kanton",
+    "Pacific/Ponape": "Pacific/Pohnpei",
+    "Pacific/Truk": "Pacific/Chuuk",
+};
+
+/**
+ * Lists the runtime's IANA time zones under their current names, for a time
+ * zone picker. Includes `"UTC"` and leaves out `Etc/*`. A name the runtime does
+ * not accept yet stays under its former one.
+ *
+ * @returns A new sorted array without duplicates.
+ * @example
+ * ```ts
+ * import { listTimeZones } from "stellar-time/timezone";
+ *
+ * listTimeZones().includes("Asia/Kolkata"); // true
+ * ```
+ */
+export function listTimeZones(): string[] {
+    const names = new Set(["UTC"]);
+    for (const id of Intl.supportedValuesOf("timeZone")) {
+        if (id.startsWith("Etc/")) continue;
+        const modern = RENAMED_TIME_ZONES[id];
+        names.add(
+            modern !== undefined && checkValidTimeZone(modern) ? modern : id
+        );
+    }
+    return [...names].sort();
+}
+
 /**
  * Returns `true` if `id` is a valid IANA time zone identifier or offset string
  * accepted by `Temporal`.
