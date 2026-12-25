@@ -1,0 +1,32 @@
+---
+title: "cron-description: Explain a Cron Expression"
+description: Turn a cron expression into a plain English sentence.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/cron-description.ts?raw";
+
+## The Problem
+
+People editing a schedule need to know what `0 9 * * 5L` means before they save it.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/cron-description.ts" />
+
+## Expected Output
+
+```text title="Output"
+0 9 * * MON-FRI → At 09:00, Monday through Friday
+*/15 * * * * → Every 15 minutes
+0 18 L * * → At 18:00, on the last day of the month
+0 9 * * 5L → At 09:00, on the last Friday of the month
+0 9 * * MON#1 → At 09:00, on the first Monday of the month
+30 9-17 * * 1-5 → At minute 30, from 09:00 through 17:59, Monday through Friday
+```
+
+## Walkthrough & Tradeoffs
+
+- **Separate subpath:** `stellar-time/cron-description` adds nothing to `stellar-time/cron`.
+- **24-hour clock, no time zone:** show `cron.timeZone` next to the sentence yourself.
+- **For people, not parsers:** wording may improve in minor releases.

@@ -2,13 +2,21 @@ import type { DayOfWeek } from "./calendar.js";
 import { zonedInterval, type ZonedInterval } from "./interval.js";
 import { getOrCreateCached } from "./internal/cache.js";
 import {
+    assertBusinessCalendar,
+    calendarStates,
+    type WallWindow,
+} from "./internal/calendar-state.js";
+import { timeOnlyNanoseconds } from "./internal/durations.js";
+import {
     completeYear,
+    epochDay,
     isRepresentableDay,
     nthWeekdayOfMonth,
-    timeNanoseconds,
 } from "./internal/dates.js";
 import {
     DAY_NS,
+    FIRST_DAY,
+    LAST_DAY,
     MAX_DAYS_IN_MONTH,
     MAX_NS,
     MAX_YEAR,
@@ -26,7 +34,6 @@ import {
     assertPlainDate,
     assertString,
     assertValidTimeZone,
-    isDuration,
     isPlainDate,
     isPlainTime,
 } from "./internal/validation.js";
@@ -77,6 +84,10 @@ export type HolidayRule =
       }
     | {
           readonly kind: "custom";
+          /**
+           * Must return the same date for the same year: results are cached,
+           * and may be computed again.
+           */
           readonly resolve: (year: number) => Temporal.PlainDate | null;
           readonly name?: string;
       };
@@ -88,6 +99,51 @@ export interface WorkingHours {
     readonly start: Temporal.PlainTime;
     readonly end: Temporal.PlainTime;
     readonly timeZone: string;
+}
+
+/**
+ * One working window of a day. An `end` earlier than `start` runs overnight and
+ * belongs to the date it starts on; `00:00`–`00:00` is the whole day.
+ */
+export interface WorkingWindow {
+    readonly start: Temporal.PlainTime;
+    readonly end: Temporal.PlainTime;
+}
+
+/** Replaces the windows of one date. An empty `windows` list closes it. */
+export interface WorkingOverride {
+    readonly date: Temporal.PlainDate;
+    readonly windows: readonly WorkingWindow[];
+}
+
+/** Weekly working hours with date overrides, as stored on a calendar. */
+export interface WorkingSchedule {
+    readonly timeZone: string;
+    readonly weekly: Readonly<
+        Partial<Record<DayOfWeek, readonly WorkingWindow[]>>
+    >;
+    readonly overrides: readonly WorkingOverride[];
+}
+
+/** A {@link WorkingWindow} that also accepts `"HH:mm"` or `"HH:mm:ss"` strings. */
+export interface WorkingWindowInput {
+    readonly start: Temporal.PlainTime | string;
+    readonly end: Temporal.PlainTime | string;
+}
+
+/** A {@link WorkingOverride} that also accepts `"YYYY-MM-DD"` and time strings. */
+export interface WorkingOverrideInput {
+    readonly date: Temporal.PlainDate | string;
+    readonly windows: readonly WorkingWindowInput[];
+}
+
+/** Input form of {@link WorkingSchedule}. Weekdays without a list are closed. */
+export interface WorkingScheduleInput {
+    readonly timeZone: string;
+    readonly weekly: Readonly<
+        Partial<Record<DayOfWeek, readonly WorkingWindowInput[]>>
+    >;
+    readonly overrides?: readonly WorkingOverrideInput[];
 }
 
 /**
@@ -108,6 +164,12 @@ export interface BusinessCalendarOptions {
      * Defaults to `09:00`–`17:00` in `"UTC"`.
      */
     readonly workingHours?: WorkingHours;
+    /**
+     * Per-weekday windows and date overrides. Cannot be combined with
+     * `workingHours`. Weekly windows apply even on `weekendDays`, which only
+     * affect business-day functions; holidays remove that date's windows.
+     */
+    readonly workingSchedule?: WorkingScheduleInput;
 }
 
 /**
@@ -116,7 +178,14 @@ export interface BusinessCalendarOptions {
 export interface BusinessCalendar {
     readonly weekendDays: ReadonlySet<DayOfWeek>;
     readonly holidays: readonly HolidayRule[];
+    /**
+     * The simple window. With a `workingSchedule` this is only a summary: its
+     * zone, from the earliest start to the latest end (the whole day if any
+     * window reaches or crosses midnight).
+     */
     readonly workingHours: WorkingHours;
+    /** Present only for calendars created with `workingSchedule`. */
+    readonly workingSchedule?: WorkingSchedule;
 }
 
 const VALID_OBSERVANCES = new Set<string>([
@@ -129,14 +198,6 @@ const VALID_OBSERVANCES = new Set<string>([
 const MAX_CONSECUTIVE_NON_BUSINESS_DAYS = 1461;
 // Below this, walking day by day costs less than counting a year.
 const MIN_JUMP_DAYS = 30;
-
-interface InternalCalendarState {
-    readonly weekendSet: ReadonlySet<DayOfWeek>;
-    // Observed dates per year, as `month * 100 + day` keys.
-    readonly holidayYearCache: Map<string, ReadonlySet<number>>;
-}
-
-const calendarStates = new WeakMap<BusinessCalendar, InternalCalendarState>();
 
 let defaultCalendarInstance: BusinessCalendar | null = null;
 
@@ -293,20 +354,6 @@ function validateHolidayRule(rule: unknown, index: number): HolidayRule {
     );
 }
 
-function assertBusinessCalendar(
-    calendar: unknown
-): asserts calendar is BusinessCalendar {
-    if (
-        typeof calendar !== "object" ||
-        calendar === null ||
-        !calendarStates.has(calendar as BusinessCalendar)
-    ) {
-        throw new TypeError(
-            "Expected calendar to be a BusinessCalendar created by createBusinessCalendar()."
-        );
-    }
-}
-
 function resolveCalendar(calendar?: BusinessCalendar): BusinessCalendar {
     if (calendar === undefined) {
         return getDefaultCalendar();
@@ -315,15 +362,268 @@ function resolveCalendar(calendar?: BusinessCalendar): BusinessCalendar {
     return calendar;
 }
 
+const TIME_TEXT = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
+const DATE_TEXT = /^\d{4}-\d{2}-\d{2}$/;
+const END_OF_DAY = "23:59:59.999999999";
+
+function toTime(value: unknown, name: string): Temporal.PlainTime {
+    if (isPlainTime(value)) return value;
+    if (typeof value !== "string") {
+        throw new TypeError(
+            `Expected ${name} to be a Temporal.PlainTime or "HH:mm" string.`
+        );
+    }
+    if (!TIME_TEXT.test(value)) {
+        throw new RangeError(
+            `Expected ${name} to be "HH:mm" or "HH:mm:ss", received "${value}".`
+        );
+    }
+    return Temporal.PlainTime.from(value);
+}
+
+function toDate(value: unknown, name: string): Temporal.PlainDate {
+    if (isPlainDate(value)) return toIsoDate(value);
+    if (typeof value !== "string") {
+        throw new TypeError(
+            `Expected ${name} to be a Temporal.PlainDate or "YYYY-MM-DD" string.`
+        );
+    }
+    if (!DATE_TEXT.test(value)) {
+        throw new RangeError(
+            `Expected ${name} to be "YYYY-MM-DD", received "${value}".`
+        );
+    }
+    return Temporal.PlainDate.from(value);
+}
+
+function toWallWindow({ start, end }: WorkingWindow): WallWindow {
+    const open = clockNs(start);
+    const close = clockNs(end);
+    return [open, close > open ? close : close + DAY_NS];
+}
+
+// Validates one day's list and returns it sorted by opening time.
+function readWindows(value: unknown, name: string): readonly WorkingWindow[] {
+    if (!Array.isArray(value)) {
+        throw new TypeError(`Expected ${name} to be an array of windows.`);
+    }
+    const windows = Array.from(value as unknown[], (window, i) => {
+        const label = `${name}[${i}]`;
+        assertOptionsObject(window, label);
+        if (window === undefined) {
+            throw new TypeError(`Expected ${label} to be an object.`);
+        }
+        const { start: rawStart, end: rawEnd } = window as WorkingWindowInput;
+        const start = toTime(rawStart, `${label}.start`);
+        const end = toTime(rawEnd, `${label}.end`);
+        if (start.equals(end) && clockNs(start) !== 0n) {
+            throw new RangeError(
+                `Expected ${label} to have different start and end; use "00:00" to "00:00" for the whole day.`
+            );
+        }
+        return Object.freeze({ start, end });
+    }).sort((a, b) => Temporal.PlainTime.compare(a.start, b.start));
+    for (let i = 1; i < windows.length; i++) {
+        const previous = windows[i - 1]!;
+        const next = windows[i]!;
+        if (toWallWindow(previous)[1] > toWallWindow(next)[0]) {
+            throw new RangeError(
+                `Overlapping windows in ${name}: ${describeWindow(previous)} and ${describeWindow(next)}.`
+            );
+        }
+    }
+    return Object.freeze(windows);
+}
+
+function describeWindow({ start, end }: WorkingWindow): string {
+    return `${String(start)}-${String(end)}`;
+}
+
+function readWeekly(value: unknown): WorkingSchedule["weekly"] {
+    const name = "options.workingSchedule.weekly";
+    assertOptionsObject(value, name);
+    if (value === undefined) {
+        throw new TypeError(`Expected ${name} to be an object.`);
+    }
+    const weekly: Partial<Record<DayOfWeek, readonly WorkingWindow[]>> = {};
+    for (const [key, list] of Object.entries(value as object)) {
+        // Number() alone would let "01" or "1e0" overwrite Monday.
+        if (!/^[1-7]$/.test(key)) {
+            throw new RangeError(
+                `Expected ${name} keys to be 1 (Monday) through 7 (Sunday), received "${key}".`
+            );
+        }
+        const day = Number(key) as DayOfWeek;
+        if (list !== undefined) {
+            weekly[day] = readWindows(list, `${name}[${key}]`);
+        }
+    }
+    // An overnight window must not run into the next weekday's first window.
+    for (const day of [1, 2, 3, 4, 5, 6, 7] as const) {
+        const last = weekly[day]?.at(-1);
+        const nextDay = ((day % 7) + 1) as DayOfWeek;
+        const first = weekly[nextDay]?.[0];
+        if (last && first) {
+            if (toWallWindow(last)[1] - DAY_NS > toWallWindow(first)[0]) {
+                throw new RangeError(
+                    `Overlapping windows: weekday ${day} ${describeWindow(last)} runs into weekday ${nextDay} ${describeWindow(first)}.`
+                );
+            }
+        }
+    }
+    return Object.freeze(weekly);
+}
+
+function readOverrides(value: unknown): readonly WorkingOverride[] {
+    const name = "options.workingSchedule.overrides";
+    if (!Array.isArray(value)) {
+        throw new TypeError(`Expected ${name} to be an array.`);
+    }
+    const seen = new Set<string>();
+    return Object.freeze(
+        Array.from(value as unknown[], (override, i) => {
+            const label = `${name}[${i}]`;
+            assertOptionsObject(override, label);
+            if (override === undefined) {
+                throw new TypeError(`Expected ${label} to be an object.`);
+            }
+            const { date: rawDate, windows } = override as WorkingOverrideInput;
+            const date = toDate(rawDate, `${label}.date`);
+            if (seen.has(date.toString())) {
+                throw new RangeError(
+                    `Duplicate override for ${date.toString()} in ${name}.`
+                );
+            }
+            seen.add(date.toString());
+            return Object.freeze({
+                date,
+                windows: readWindows(windows, `${label}.windows`),
+            });
+        })
+    );
+}
+
+function readSchedule(value: unknown): WorkingSchedule {
+    assertOptionsObject(value, "options.workingSchedule");
+    const { timeZone, weekly, overrides = [] } = value as WorkingScheduleInput;
+    assertValidTimeZone(timeZone, "options.workingSchedule.timeZone");
+    return Object.freeze({
+        timeZone,
+        weekly: readWeekly(weekly),
+        overrides: readOverrides(overrides),
+    });
+}
+
+// The outer envelope reported as `workingHours` for a weekly calendar.
+function summarizeSchedule(schedule: WorkingSchedule): WorkingHours {
+    const windows = [
+        ...Object.values(schedule.weekly).flat(),
+        ...schedule.overrides.flatMap((o) => o.windows),
+    ];
+    if (windows.length === 0) {
+        throw new RangeError(
+            "Expected options.workingSchedule to have at least one window."
+        );
+    }
+    const wholeDay = windows.some((w) => toWallWindow(w)[1] >= DAY_NS);
+    const starts = windows.map((w) => w.start).sort(Temporal.PlainTime.compare);
+    const ends = windows.map((w) => w.end).sort(Temporal.PlainTime.compare);
+    return Object.freeze({
+        start: wholeDay ? Temporal.PlainTime.from("00:00") : starts[0]!,
+        end: wholeDay ? Temporal.PlainTime.from(END_OF_DAY) : ends.at(-1)!,
+        timeZone: schedule.timeZone,
+    });
+}
+
+function readWorkingHours(hours: unknown): WorkingHours {
+    assertOptionsObject(hours, "options.workingHours");
+    const { start, end, timeZone } = hours as WorkingHours;
+    if (!isPlainTime(start)) {
+        throw new TypeError(
+            "Expected options.workingHours.start to be a Temporal.PlainTime."
+        );
+    }
+    if (!isPlainTime(end)) {
+        throw new TypeError(
+            "Expected options.workingHours.end to be a Temporal.PlainTime."
+        );
+    }
+    assertValidTimeZone(timeZone, "options.workingHours.timeZone");
+    if (Temporal.PlainTime.compare(start, end) >= 0) {
+        throw new RangeError(
+            "Expected options.workingHours.start to be strictly before options.workingHours.end. Use options.workingSchedule for overnight windows."
+        );
+    }
+    return Object.freeze({ start, end, timeZone });
+}
+
+// The date rule shared by every working-time function: override, then holiday,
+// then weekly windows. The simple form opens on business days only.
+function windowsResolver(
+    calendar: BusinessCalendar
+): (date: Temporal.PlainDate) => readonly WallWindow[] {
+    const schedule = calendar.workingSchedule;
+    if (!schedule) {
+        const open = [toWallWindow(calendar.workingHours)];
+        return (date) => (isBusinessDay(date, calendar) ? open : []);
+    }
+    const weekly = new Map(
+        Object.entries(schedule.weekly).map(
+            ([day, list]) => [Number(day), list.map(toWallWindow)] as const
+        )
+    );
+    const overrides = new Map(
+        schedule.overrides.map(
+            (o) => [o.date.toString(), o.windows.map(toWallWindow)] as const
+        )
+    );
+    return (date) =>
+        overrides.get(date.toString()) ??
+        (calendar.holidays.length > 0 && isHolidayDate(calendar, date)
+            ? []
+            : (weekly.get(date.dayOfWeek) ?? []));
+}
+
+// An override can collide with a neighbouring date's overnight window.
+function assertOverridesFit(
+    { overrides }: WorkingSchedule,
+    windowsOn: (date: Temporal.PlainDate) => readonly WallWindow[]
+): void {
+    const assertNoSpill = (first: Temporal.PlainDate): void => {
+        const second = first.add({ days: 1 });
+        const last = windowsOn(first).at(-1);
+        const next = windowsOn(second)[0];
+        if (last && next && last[1] - DAY_NS > next[0]) {
+            throw new RangeError(
+                `Overlapping windows: the hours of ${first.toString()} run into those of ${second.toString()}.`
+            );
+        }
+    };
+    for (const { date } of overrides) {
+        // The first and last representable dates have only one neighbour.
+        const day = epochDay(date);
+        if (day > FIRST_DAY) assertNoSpill(date.subtract({ days: 1 }));
+        if (day < LAST_DAY) assertNoSpill(date);
+    }
+}
+
+function runsPastMidnight(schedule: WorkingSchedule | undefined): boolean {
+    if (!schedule) return false;
+    return [
+        ...Object.values(schedule.weekly),
+        ...schedule.overrides.map((o) => o.windows),
+    ].some((list) => list.some((w) => toWallWindow(w)[1] > DAY_NS));
+}
+
 /**
  * Creates a validated, immutable {@link BusinessCalendar} with configurable
  * weekend days, fixed/floating holiday rules, observance shifts, and
  * working-hours SLA window.
  *
- * @param options - Optional `weekendDays` (default `[6, 7]`), `holidays` (default `[]`), and `workingHours` (default `09:00`–`17:00` UTC).
+ * @param options - Optional `weekendDays` (default `[6, 7]`), `holidays` (default `[]`), and either `workingHours` (default `09:00`–`17:00` UTC) or `workingSchedule`.
  * @returns A frozen `BusinessCalendar`.
  * @throws {TypeError} If options or holiday rules have invalid types.
- * @throws {RangeError} If all 7 weekdays are marked as weekends, `workingHours.start >= workingHours.end`, or a holiday rule is out of range.
+ * @throws {RangeError} If all 7 weekdays are marked as weekends, `workingHours.start >= workingHours.end`, both `workingHours` and `workingSchedule` are given, windows overlap, a schedule has no window, or a holiday rule is out of range.
  * @example
  * ```ts
  * import { createBusinessCalendar, isBusinessDay } from "stellar-time/business";
@@ -335,6 +635,15 @@ function resolveCalendar(calendar?: BusinessCalendar): BusinessCalendar {
  *     ],
  * });
  * isBusinessDay(Temporal.PlainDate.from("2026-07-03"), us); // false (observed July 4)
+ *
+ * const lunch = [{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }];
+ * createBusinessCalendar({
+ *     workingSchedule: {
+ *         timeZone: "America/New_York",
+ *         weekly: { 1: lunch, 2: lunch, 3: lunch, 4: lunch, 5: lunch },
+ *         overrides: [{ date: "2026-12-24", windows: [{ start: "09:00", end: "12:00" }] }],
+ *     },
+ * });
  * ```
  */
 export function createBusinessCalendar(
@@ -346,6 +655,7 @@ export function createBusinessCalendar(
         weekendDays: weekendInput = [6, 7],
         holidays: holidayInput = [],
         workingHours: hours,
+        workingSchedule: scheduleInput,
     } = options ?? {};
     if (!Array.isArray(weekendInput)) {
         throw new TypeError("Expected options.weekendDays to be an array.");
@@ -369,49 +679,41 @@ export function createBusinessCalendar(
         Array.from(holidayInput, validateHolidayRule)
     );
 
-    let workingHours: WorkingHours;
-    if (hours !== undefined) {
-        assertOptionsObject(hours, "options.workingHours");
-        const { start, end, timeZone } = hours;
-        const wh = { start, end, timeZone };
-        if (!isPlainTime(wh.start)) {
-            throw new TypeError(
-                "Expected options.workingHours.start to be a Temporal.PlainTime."
-            );
-        }
-        if (!isPlainTime(wh.end)) {
-            throw new TypeError(
-                "Expected options.workingHours.end to be a Temporal.PlainTime."
-            );
-        }
-        assertValidTimeZone(wh.timeZone, "options.workingHours.timeZone");
-        if (Temporal.PlainTime.compare(wh.start, wh.end) >= 0) {
-            throw new RangeError(
-                "Expected options.workingHours.start to be strictly before options.workingHours.end."
-            );
-        }
-        workingHours = Object.freeze({
-            start: wh.start,
-            end: wh.end,
-            timeZone: wh.timeZone,
-        });
-    } else {
-        workingHours = Object.freeze({
-            start: Temporal.PlainTime.from("09:00:00"),
-            end: Temporal.PlainTime.from("17:00:00"),
-            timeZone: "UTC",
-        });
+    if (hours !== undefined && scheduleInput !== undefined) {
+        throw new RangeError(
+            "Expected options.workingHours or options.workingSchedule, not both."
+        );
     }
+    const schedule =
+        scheduleInput === undefined ? undefined : readSchedule(scheduleInput);
+    const workingHours = schedule
+        ? summarizeSchedule(schedule)
+        : readWorkingHours(
+              hours === undefined
+                  ? {
+                        start: Temporal.PlainTime.from("09:00"),
+                        end: Temporal.PlainTime.from("17:00"),
+                        timeZone: "UTC",
+                    }
+                  : hours
+          );
 
     const calendar: BusinessCalendar = Object.freeze({
         weekendDays: createFrozenReadonlySet(weekendSet),
         holidays,
         workingHours,
+        ...(schedule ? { workingSchedule: schedule } : {}),
     });
     calendarStates.set(calendar, {
         weekendSet,
         holidayYearCache: new Map(),
+        timeZone: workingHours.timeZone,
+        overnight: runsPastMidnight(schedule),
+        windowsOn: windowsResolver(calendar),
     });
+    if (schedule) {
+        assertOverridesFit(schedule, calendarStates.get(calendar)!.windowsOn);
+    }
     return calendar;
 }
 
@@ -1003,38 +1305,6 @@ export function eachBusinessDay(
     })();
 }
 
-function durationToNanoseconds(
-    duration: Temporal.Duration | Temporal.DurationLike
-): bigint {
-    if (
-        !isDuration(duration) &&
-        (typeof duration !== "object" ||
-            duration === null ||
-            Array.isArray(duration))
-    ) {
-        throw new TypeError(
-            "Expected duration to be a Temporal.Duration or duration object."
-        );
-    }
-    const dur = isDuration(duration)
-        ? duration
-        : Temporal.Duration.from(duration);
-    if (
-        dur.years !== 0 ||
-        dur.months !== 0 ||
-        dur.weeks !== 0 ||
-        dur.days !== 0
-    ) {
-        throw new RangeError(
-            "Expected a time-only duration (hours, minutes, seconds, milliseconds, microseconds, nanoseconds) for working-hours SLA math."
-        );
-    }
-    if (dur.sign < 0) {
-        throw new RangeError("Expected duration to be non-negative.");
-    }
-    return timeNanoseconds(dur);
-}
-
 function clockNs(time: Temporal.PlainTime): bigint {
     return BigInt(
         ((time.hour * 60 + time.minute) * 60 + time.second) * 1e9 +
@@ -1044,21 +1314,48 @@ function clockNs(time: Temporal.PlainTime): bigint {
     );
 }
 
+// Wall-clock spans of one date: its own windows plus the previous date's
+// overnight remainder, joined where the two meet.
+function dayWindows(
+    windowsOn: (date: Temporal.PlainDate) => readonly WallWindow[],
+    date: Temporal.PlainDate,
+    hasPrevious: boolean
+): readonly WallWindow[] {
+    const own = windowsOn(date);
+    if (!hasPrevious) return own;
+    const spill = windowsOn(date.subtract({ days: 1 })).at(-1);
+    if (!spill || spill[1] <= DAY_NS) return own;
+    const merged: [bigint, bigint][] = [[0n, spill[1] - DAY_NS]];
+    for (const [open, close] of own) {
+        const last = merged.at(-1)!;
+        if (open <= last[1]) {
+            if (close > last[1]) last[1] = close;
+        } else merged.push([open, close]);
+    }
+    return merged;
+}
+
 // Walk the instant axis, where local time is linear between offset changes.
-// Splitting again at local midnight gives each segment a single business date.
+// Splitting again at local midnight gives each segment a single local date.
 function* workingSegments(
     cursor: bigint,
     limit: bigint,
     cal: BusinessCalendar,
     guard = false
 ): Generator<readonly [bigint, bigint], void, undefined> {
-    const { start, end, timeZone } = cal.workingHours;
-    const open = clockNs(start);
-    const close = clockNs(end);
+    const { timeZone, windowsOn, overnight } = calendarStates.get(cal)!;
+    // The simple form's one window. Holiday rules are consulted only for time
+    // inside it, so custom resolvers run no more often than they need to.
+    const hours = cal.workingSchedule
+        ? undefined
+        : toWallWindow(cal.workingHours);
     let lastWork = cursor;
     const reverse = cursor > limit;
     // The next offset change in the direction of travel, queried once until passed.
     let transition: bigint | null | undefined;
+    // Both walking directions revisit a date after an offset change.
+    let cachedDate: Temporal.PlainDate | undefined;
+    let windows: readonly WallWindow[] = [];
     while (cursor !== limit) {
         const sample = reverse ? cursor - 1n : cursor;
         const local = new Temporal.ZonedDateTime(sample, timeZone);
@@ -1087,11 +1384,29 @@ function* workingSegments(
             if (transition !== null && transition < right) right = transition;
             if (right > limit) right = limit;
         }
-        const lo = left > midnight + open ? left : midnight + open;
-        const hi = right < midnight + close ? right : midnight + close;
-        if (lo < hi && isBusinessDay(local.toPlainDate(), cal)) {
-            yield [lo, hi];
-            lastWork = reverse ? lo : hi;
+        const outside =
+            hours !== undefined &&
+            (right <= midnight + hours[0] || left >= midnight + hours[1]);
+        const date = outside ? undefined : local.toPlainDate();
+        if (date && (!cachedDate || !date.equals(cachedDate))) {
+            cachedDate = date;
+            windows = dayWindows(
+                windowsOn,
+                date,
+                // The first PlainDate has no previous one. Compare wall days:
+                // that date's UTC midnight can precede the instant range.
+                overnight && midnight + wall - sample >= -MAX_NS
+            );
+        }
+        const count = outside ? 0 : windows.length;
+        for (let i = 0; i < count; i++) {
+            const [open, close] = windows[reverse ? count - 1 - i : i]!;
+            const lo = left > midnight + open ? left : midnight + open;
+            const hi = right < midnight + close ? right : midnight + close;
+            if (lo < hi) {
+                yield [lo, hi];
+                lastWork = reverse ? lo : hi;
+            }
         }
         cursor = reverse ? left : right;
         if (
@@ -1156,7 +1471,13 @@ function moveWorkingTime(
     assertInstantOrZoned(start, "start");
     const cal = resolveCalendar(calendar);
     let remainingNs =
-        duration === NAVIGATE ? 0n : durationToNanoseconds(duration);
+        duration === NAVIGATE
+            ? 0n
+            : timeOnlyNanoseconds(
+                  duration,
+                  "duration",
+                  "working-hours SLA math"
+              );
     const calendarId =
         start instanceof Temporal.Instant ? "iso8601" : start.calendarId;
     const at = (ns: bigint) =>

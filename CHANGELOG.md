@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-25
+
+Scheduling and everyday dates: lunch breaks and overnight shifts, bookable appointment slots, typed durations like "1h 30m" and more cron syntax.
+
+### Added
+
+- **Business hours with lunch breaks, overnight shifts and one-off dates:** `createBusinessCalendar({ workingSchedule })`, with `"HH:mm"` strings or `Temporal.PlainTime`. Overlapping hours throw.
+- **Available appointment slots:** `eachAvailableSlot` in the new `stellar-time/availability`, with buffers, step and minimum notice.
+- **Parse "1h 30m":** `parseDuration` accepts English units (including `"1h30m"`) and ISO 8601.
+- **Balanced durations:** `formatDuration` options `largestUnit`, `maxUnits` and `relativeTo`.
+- **Strict format tokens:** `format(date, pattern, { strict: true })` throws on `yyyy` and suggests `YYYY`.
+- **Cron:** `L`, `5L`, `MON#1` and `?`.
+- **Explain a cron expression:** `describeCron` in the new `stellar-time/cron-description`.
+
+Existing calls behave as before. `format` is about 0.4 kB gzip larger for the strict token check.
+
+### Documentation
+
+- Benchmarks rerun on the 2.2.0 code, with comparisons against croner, cron-parser, date-fns, Luxon and Day.js, including where `stellar-time` differs.
+
 ## [2.1.0] - 2026-12-24
 
 `stellar-time` is now **the date and time toolkit for Temporal**. This release adds the everyday helpers you would expect when moving from date-fns, Moment, Luxon or Day.js, fixes some bugs and makes scheduling much faster. No exports or signatures were removed or broken.

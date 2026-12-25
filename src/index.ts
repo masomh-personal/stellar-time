@@ -82,6 +82,7 @@ export {
     type FormattableTemporal,
 } from "./format.js";
 export {
+    parseDuration,
     parseInstant,
     parseIsoDate,
     parseIsoWeekDate,
@@ -99,6 +100,7 @@ export {
     formatDuration,
     formatRelative,
     type CalendarRelativeOptions,
+    type DurationBalanceUnit,
     type DurationFormatOptions,
     type DurationFormatStyle,
     type RelativeTimeNumeric,
@@ -168,7 +170,14 @@ export {
     type HolidayRule,
     type NthWeekday,
     type WorkingHours,
+    type WorkingOverride,
+    type WorkingOverrideInput,
+    type WorkingSchedule,
+    type WorkingScheduleInput,
+    type WorkingWindow,
+    type WorkingWindowInput,
 } from "./business.js";
+export { eachAvailableSlot, type AvailabilityOptions } from "./availability.js";
 export {
     createRecurrenceRule,
     nextOccurrence,
@@ -195,5 +204,7 @@ export {
     type CronBoundaryOptions,
     type CronDisambiguation,
     type CronExpression,
+    type CronNthWeekday,
     type ParseCronOptions,
 } from "./cron.js";
+export { describeCron } from "./cron-description.js";

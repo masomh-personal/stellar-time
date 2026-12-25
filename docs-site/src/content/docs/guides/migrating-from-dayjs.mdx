@@ -7,6 +7,8 @@ Many `format` tokens match, and the plugins Day.js needs for time zones, parsing
 
 `Temporal` values are immutable and separate date-only, wall-clock, zoned and exact-time types, so pick the type first: `Temporal.PlainDate` for a birthday, `Temporal.ZonedDateTime` for a meeting, `Temporal.Instant` for a log timestamp. On Node 22/24, Safari 27.2 and earlier, and Hermes, load [`temporal-polyfill`](/guides/compatibility-and-setup/) first.
 
+While migrating, pass `{ strict: true }` to `format` so that tokens which differ (such as `Do` or `dd` used as a weekday) do not slip through silently. It throws on unknown letters and suggests a replacement where it can.
+
 ## Common calls
 
 | Day.js                                             | Temporal or `stellar-time`                              |

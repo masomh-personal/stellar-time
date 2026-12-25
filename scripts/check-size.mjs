@@ -9,6 +9,9 @@ import { gzipSync } from "node:zlib";
 // APIs (minified code grew 293–926 B each); format followed for ISO week dates.
 // 2.1.0 raised compare, calendar, parse and business the same way for the new
 // helpers, month names and holiday arithmetic.
+// 2.2.0 raised format, parse, relative, business and cron for strict tokens,
+// parseDuration, duration balancing, weekly schedules and new cron syntax, and
+// added availability and cron-description (measured + ~10%).
 // See docs/v2-baseline.md.
 const BUDGETS = [
     { file: "dist/probe.js", maxGzipBytes: 1024 },
@@ -16,13 +19,15 @@ const BUDGETS = [
     { file: "dist/compare.js", maxGzipBytes: 3712 },
     { file: "dist/calendar.js", maxGzipBytes: 6784 },
     { file: "dist/timezone.js", maxGzipBytes: 3584 },
-    { file: "dist/format.js", maxGzipBytes: 3584 },
-    { file: "dist/parse.js", maxGzipBytes: 6784 },
-    { file: "dist/relative.js", maxGzipBytes: 4736 },
+    { file: "dist/format.js", maxGzipBytes: 4224 },
+    { file: "dist/parse.js", maxGzipBytes: 8768 },
+    { file: "dist/relative.js", maxGzipBytes: 5440 },
     { file: "dist/interval.js", maxGzipBytes: 8192 },
-    { file: "dist/business.js", maxGzipBytes: 9856 },
+    { file: "dist/business.js", maxGzipBytes: 11904 },
+    { file: "dist/availability.js", maxGzipBytes: 3968 },
     { file: "dist/recurrence.js", maxGzipBytes: 9856 },
-    { file: "dist/cron.js", maxGzipBytes: 7168 },
+    { file: "dist/cron.js", maxGzipBytes: 7936 },
+    { file: "dist/cron-description.js", maxGzipBytes: 2880 },
     { file: "dist/index.js", maxGzipBytes: 1024 },
 ];
 

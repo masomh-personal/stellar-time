@@ -7,7 +7,8 @@
 <h1 align="center">stellar-time</h1>
 
 <p align="center">
-  <strong>The date and time toolkit for <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal"><code>Temporal</code></a>.</strong>
+  <strong>Appointment slots, business deadlines and recurring schedules.</strong><br />
+  The date and time toolkit for <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal"><code>Temporal</code></a>.
 </p>
 
 <p align="center">
@@ -18,16 +19,36 @@
   <a href="https://stellar-time.hamadeh.dev"><img src="https://img.shields.io/badge/docs-stellar--time.hamadeh.dev-f5b971" alt="Docs" /></a>
 </p>
 
-Format, parse and compare dates, then handle the harder parts: business days, holidays, deadlines, recurring events and cron. `stellar-time` is a set of functions for native [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) values. Node 22 and 24, Safari 27.2 and earlier, and Hermes need a [polyfill](#runtime-and-typescript-support).
+## The short version
 
-## Why stellar-time
+Date bugs are business bugs. An appointment offered over an existing booking, a support deadline that lands on a holiday, a nightly job that skips when the clocks change. `stellar-time` handles that layer on top of native [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), so you don't have to write it (or debug it at 2 a.m.).
 
-- **Native values:** you pass in and get back `Temporal` objects, with no wrappers.
-- **Zero dependencies:** synchronous ES modules that add nothing else to your tree.
-- **Tree-shakeable:** import from the root or one of 12 subpaths and ship what you use.
-- **Strict input:** `2026-02-30` or an unknown time zone throws instead of rolling over.
-- **Scheduling included:** DST-aware business time, `RRULE` recurrence and cron.
-- **Typed:** written in TypeScript, with native `Temporal` types in its declarations.
+| You need to                                  | Without writing                             | Use                                    |
+| -------------------------------------------- | ------------------------------------------- | -------------------------------------- |
+| Offer open appointment slots                 | Gap math around bookings, buffers and lunch | `eachAvailableSlot`                    |
+| Promise "we reply within 4 business hours"   | Weekend, holiday and DST special cases      | `addBusinessHours`                     |
+| Count working days for payroll or settlement | A holiday loop                              | `addBusinessDays`, `countBusinessDays` |
+| Run recurring meetings, billing and jobs     | An `RRULE` or cron engine                   | `parseRRule`, `parseCron`              |
+| Show people what a schedule means            | A cron translator                           | `describeCron`                         |
+| Accept "1h 30m" from a form                  | A fragile regex                             | `parseDuration`                        |
+
+**Modern** (native `Temporal`, ES modules, TypeScript 6 and 7). **Clean** (plain functions, zero dependencies, no wrapper objects). **Fast** (quickest in every task we timed against popular libraries):
+
+<img src="https://stellar-time.hamadeh.dev/charts/speed.svg" alt="Median time per call: stellar-time is faster than croner and cron-parser for the next cron run, and faster than date-fns, Luxon and Day.js at parsing and formatting a date." width="830" />
+
+<img src="https://stellar-time.hamadeh.dev/charts/size.svg" alt="Bundle size: stellar-time ships the least code where Temporal is built in. Where it is missing, the polyfill adds 20.3 kB gzip." width="830" />
+
+The honest catch: where `Temporal` is missing (Node 22 and 24, Safari 27.2 and earlier, Hermes) you also load a [polyfill](#runtime-and-typescript-support), and that makes the total bigger than date-fns, Day.js or croner. [Full results, including where behavior differs](https://stellar-time.hamadeh.dev/guides/benchmarks/#compared-with-other-libraries).
+
+## Built to be relied on
+
+Maintained by a professional software engineer ([@masomh-personal](https://github.com/masomh-personal)), with checks you can verify yourself:
+
+- **Tested where dates break:** DST gaps and repeated hours, overnight shifts, leap days and time zones outside the US, checked against independent reference models. CI fails below 99% coverage.
+- **Verified as you'd install it:** the packed package runs on Node 22, 24 and 26 and Bun, and type-checks on TypeScript 6 and 7.
+- **Supply chain you can check:** zero runtime dependencies, published from CI with npm provenance.
+- **Docs that run:** documentation examples are executed on every change, on native `Temporal` and the polyfill.
+- **Fails loudly:** `2026-02-30` or an unknown time zone throws instead of quietly rolling over.
 
 ## Install
 
@@ -104,7 +125,80 @@ const due = addBusinessHours(
 String(due); // "2026-03-09T11:00:00-04:00[America/New_York]"
 ```
 
-You supply the holiday rules; no holiday database is included. Working hours must start and end on the same day. Compare the [same calculation in plain `Temporal`](https://stellar-time.hamadeh.dev/examples/business/).
+You supply the holiday rules; no holiday database is included. Compare the [same calculation in plain `Temporal`](https://stellar-time.hamadeh.dev/examples/business/).
+
+### Business hours with lunch breaks and overnight shifts
+
+```ts
+import {
+    businessHoursBetween,
+    createBusinessCalendar,
+} from "stellar-time/business";
+
+const day = [
+    { start: "09:00", end: "12:00" },
+    { start: "13:00", end: "17:00" },
+];
+const shop = createBusinessCalendar({
+    workingSchedule: {
+        timeZone: "Europe/London",
+        weekly: { 1: day, 2: day, 5: [{ start: "22:00", end: "06:00" }] },
+        overrides: [
+            { date: "2026-12-24", windows: [{ start: "09:00", end: "12:00" }] },
+        ],
+    },
+});
+businessHoursBetween(
+    Temporal.ZonedDateTime.from("2026-06-15T00:00[Europe/London]"),
+    Temporal.ZonedDateTime.from("2026-06-16T00:00[Europe/London]"),
+    shop
+).toString(); // "PT7H"
+```
+
+### Available appointment slots
+
+```ts
+import { eachAvailableSlot } from "stellar-time/availability";
+import { createBusinessCalendar } from "stellar-time/business";
+
+const calendar = createBusinessCalendar({
+    workingSchedule: {
+        timeZone: "UTC",
+        weekly: { 1: [{ start: "09:00", end: "11:00" }] },
+    },
+});
+const slots = eachAvailableSlot(
+    Temporal.Instant.from("2026-06-15T00:00Z"),
+    Temporal.Instant.from("2026-06-16T00:00Z"),
+    { calendar, duration: { minutes: 60 } }
+);
+Array.from(slots, (slot) => String(slot.start.toPlainTime())); // ["09:00:00", "10:00:00"]
+```
+
+The [booking example](https://stellar-time.hamadeh.dev/examples/availability/) adds a holiday, existing appointments, buffers and notice.
+
+### Parse "1h 30m" and print durations
+
+```ts
+import { parseDuration } from "stellar-time/parse";
+import { formatDuration } from "stellar-time/relative";
+
+String(parseDuration("1h 30m")); // "PT1H30M"
+formatDuration(Temporal.Duration.from({ seconds: 5400 }), {
+    largestUnit: "hour",
+}); // "1 hour, 30 minutes"
+```
+
+`m` means minutes; write months as `mo`. Printed durations are for people: to store one and read it back, use `duration.toString()`.
+
+### Explain a cron expression
+
+```ts
+import { parseCron } from "stellar-time/cron";
+import { describeCron } from "stellar-time/cron-description";
+
+describeCron(parseCron("0 9 * * MON#1")); // "At 09:00, on the first Monday of the month"
+```
 
 ### Recurrence and cron
 
@@ -156,6 +250,7 @@ String(free[1]?.start); // "2026-06-15T11:30:00Z"
 | IANA time zones              | Built in     | Add-on        | Add-on       | Built in | Add-on |
 | Relative time                | Built in     | Built in      | Built in     | Built in | Add-on |
 | Merge and subtract intervals | Built in     | No            | No           | Built in | No     |
+| Open appointment slots       | Built in     | No            | No           | No       | No     |
 | Business days with holidays  | Built in     | Weekends only | No           | No       | No     |
 | `RRULE` and cron             | Built in     | No            | No           | No       | No     |
 | Node 22 without a polyfill   | No           | Yes           | Yes          | Yes      | Yes    |
@@ -164,7 +259,7 @@ The others are stronger where maturity matters. They run on older runtimes witho
 
 Migration guides: [date-fns](https://stellar-time.hamadeh.dev/guides/migrating-from-date-fns/), [Moment](https://stellar-time.hamadeh.dev/guides/migrating-from-moment/), [Luxon](https://stellar-time.hamadeh.dev/guides/migrating-from-luxon/) and [Day.js](https://stellar-time.hamadeh.dev/guides/migrating-from-dayjs/).
 
-> **Change your format strings.** Years are `YYYY` and days are `DD`. Unknown letters pass through, so `yyyy-MM-dd` gives wrong output instead of an error.
+> **Change your format strings.** Years are `YYYY` and days are `DD`. Unknown letters pass through, so `yyyy-MM-dd` gives wrong output instead of an error. Pass `{ strict: true }` to `format` to throw and get a suggestion instead.
 
 ## When you don't need it
 
@@ -191,40 +286,44 @@ TypeScript 6 or 7 is required, with `ESNext.Temporal` (or `ESNext`) in `lib`. Ty
 
 ## Modules
 
-Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.0 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#210)).
+Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.4 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#220)).
 
-| Module                                                                | Use it to                                        |
-| --------------------------------------------------------------------- | ------------------------------------------------ |
-| [`format`](https://stellar-time.hamadeh.dev/examples/format/)         | Write dates with tokens and locale names         |
-| [`parse`](https://stellar-time.hamadeh.dev/examples/parse/)           | Read dates strictly                              |
-| [`compare`](https://stellar-time.hamadeh.dev/examples/compare/)       | Order, sort, clamp and check against now         |
-| [`calendar`](https://stellar-time.hamadeh.dev/examples/calendar/)     | Find period boundaries, weekdays and month grids |
-| [`relative`](https://stellar-time.hamadeh.dev/examples/relative/)     | Write relative times and durations               |
-| [`timezone`](https://stellar-time.hamadeh.dev/examples/timezone/)     | Inspect zones, offsets and DST                   |
-| [`interval`](https://stellar-time.hamadeh.dev/examples/interval/)     | Combine, split and iterate time ranges           |
-| [`business`](https://stellar-time.hamadeh.dev/examples/business/)     | Count business days and set deadlines            |
-| [`recurrence`](https://stellar-time.hamadeh.dev/examples/recurrence/) | Expand `RRULE` schedules                         |
-| [`cron`](https://stellar-time.hamadeh.dev/examples/cron/)             | Parse cron expressions and find runs             |
-| [`interop`](https://stellar-time.hamadeh.dev/examples/interop/)       | Convert `Date` values and Unix time              |
-| [`probe`](https://stellar-time.hamadeh.dev/examples/probe/)           | Check for `Temporal` support                     |
+| Module                                                                            | Use it to                                        |
+| --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| [`format`](https://stellar-time.hamadeh.dev/examples/format/)                     | Write dates with tokens and locale names         |
+| [`parse`](https://stellar-time.hamadeh.dev/examples/parse/)                       | Read dates strictly                              |
+| [`compare`](https://stellar-time.hamadeh.dev/examples/compare/)                   | Order, sort, clamp and check against now         |
+| [`calendar`](https://stellar-time.hamadeh.dev/examples/calendar/)                 | Find period boundaries, weekdays and month grids |
+| [`relative`](https://stellar-time.hamadeh.dev/examples/relative/)                 | Write relative times and durations               |
+| [`timezone`](https://stellar-time.hamadeh.dev/examples/timezone/)                 | Inspect zones, offsets and DST                   |
+| [`interval`](https://stellar-time.hamadeh.dev/examples/interval/)                 | Combine, split and iterate time ranges           |
+| [`business`](https://stellar-time.hamadeh.dev/examples/business/)                 | Count business days and set deadlines            |
+| [`availability`](https://stellar-time.hamadeh.dev/examples/availability/)         | Find bookable appointment slots                  |
+| [`recurrence`](https://stellar-time.hamadeh.dev/examples/recurrence/)             | Expand `RRULE` schedules                         |
+| [`cron`](https://stellar-time.hamadeh.dev/examples/cron/)                         | Parse cron expressions and find runs             |
+| [`cron-description`](https://stellar-time.hamadeh.dev/examples/cron-description/) | Explain a cron expression                        |
+| [`interop`](https://stellar-time.hamadeh.dev/examples/interop/)                   | Convert `Date` values and Unix time              |
+| [`probe`](https://stellar-time.hamadeh.dev/examples/probe/)                       | Check for `Temporal` support                     |
 
 <details>
 <summary>All exports by subpath</summary>
 
-| Subpath                   | Exports                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `stellar-time/probe`      | `hasTemporalSupport`, `assertTemporalSupport`                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `stellar-time/compare`    | `compareTemporal`, `isBefore`, `isAfter`, `isEqual`, `isSameDay`, `isSameMonth`, `isSameYear`, `isBetween`, `isToday`, `isPast`, `isFuture`, `min`, `max`, `clamp`, `sortAsc`, `sortDesc`                                                                                                                                                                                                                                                                    |
-| `stellar-time/calendar`   | `startOfDay`, `endOfDay`, `startOfWeek`, `endOfWeek`, `startOfMonth`, `endOfMonth`, `startOfQuarter`, `endOfQuarter`, `startOfYear`, `endOfYear`, `isSameWeek`, `isSameQuarter`, `nextWeekday`, `previousWeekday`, `quarterOfYear`, `fiscalYear`, `fiscalQuarter`, `startOfFiscalYear`, `endOfFiscalYear`, `startOfFiscalQuarter`, `endOfFiscalQuarter`, `isWeekend`, `localeWeekSettings`, `isLeapYear`, `eachDayOfInterval`, `eachDayOfMonth`, `monthGrid` |
-| `stellar-time/timezone`   | `isValidTimeZone`, `inTimeZone`, `getTimeZoneOffset`, `isDST`, `nextDSTTransition`, `previousDSTTransition`, `formatTimeZoneName`, `compareTimeZones`, `classifyWallTime`                                                                                                                                                                                                                                                                                    |
-| `stellar-time/format`     | `format`, `formatIsoWeekDate`                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `stellar-time/parse`      | `parsePlainDate`, `parsePlainTime`, `parsePlainDateTime`, `parseZonedDateTime`, `parseInstant`, `parseRfc3339Instant`, `parseRfc9557ZonedDateTime`, `parseIsoDate`, `parseIsoWeekDate`                                                                                                                                                                                                                                                                       |
-| `stellar-time/relative`   | `formatRelative`, `formatCalendarRelative`, `formatDuration`                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `stellar-time/interop`    | `fromDate`, `toDate`, `fromUnixSeconds`, `toUnixSeconds`, `fromUnixMilliseconds`, `toUnixMilliseconds`                                                                                                                                                                                                                                                                                                                                                       |
-| `stellar-time/interval`   | `dateRange`, `instantInterval`, `zonedInterval`, `isEmptyInterval`, `intervalDuration`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `subtractAll`, `intersectAll`, `clampInterval`, `splitBy`, `eachInterval`, `eachDay`, `eachHour`                                                                                                                                                                              |
-| `stellar-time/business`   | `createBusinessCalendar`, `isHoliday`, `holidaysInYear`, `eachHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, `eachBusinessDay`, `addBusinessHours`, `subtractBusinessHours`, `businessHoursBetween`, `nextWorkingTime`, `previousWorkingTime`, `eachWorkingInterval`                                                                                                   |
-| `stellar-time/recurrence` | `createRecurrenceRule`, `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`, `parseRRule`, `toRRule`                                                                                                                                                                                                                                                                                                                                 |
-| `stellar-time/cron`       | `parseCron`, `matchesCron`, `nextCronRun`, `previousCronRun`, `cronRunsBetween`                                                                                                                                                                                                                                                                                                                                                                              |
+| Subpath                         | Exports                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stellar-time/probe`            | `hasTemporalSupport`, `assertTemporalSupport`                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `stellar-time/compare`          | `compareTemporal`, `isBefore`, `isAfter`, `isEqual`, `isSameDay`, `isSameMonth`, `isSameYear`, `isBetween`, `isToday`, `isPast`, `isFuture`, `min`, `max`, `clamp`, `sortAsc`, `sortDesc`                                                                                                                                                                                                                                                                    |
+| `stellar-time/calendar`         | `startOfDay`, `endOfDay`, `startOfWeek`, `endOfWeek`, `startOfMonth`, `endOfMonth`, `startOfQuarter`, `endOfQuarter`, `startOfYear`, `endOfYear`, `isSameWeek`, `isSameQuarter`, `nextWeekday`, `previousWeekday`, `quarterOfYear`, `fiscalYear`, `fiscalQuarter`, `startOfFiscalYear`, `endOfFiscalYear`, `startOfFiscalQuarter`, `endOfFiscalQuarter`, `isWeekend`, `localeWeekSettings`, `isLeapYear`, `eachDayOfInterval`, `eachDayOfMonth`, `monthGrid` |
+| `stellar-time/timezone`         | `isValidTimeZone`, `inTimeZone`, `getTimeZoneOffset`, `isDST`, `nextDSTTransition`, `previousDSTTransition`, `formatTimeZoneName`, `compareTimeZones`, `classifyWallTime`                                                                                                                                                                                                                                                                                    |
+| `stellar-time/format`           | `format`, `formatIsoWeekDate`                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `stellar-time/parse`            | `parsePlainDate`, `parsePlainTime`, `parsePlainDateTime`, `parseZonedDateTime`, `parseInstant`, `parseRfc3339Instant`, `parseRfc9557ZonedDateTime`, `parseIsoDate`, `parseIsoWeekDate`, `parseDuration`                                                                                                                                                                                                                                                      |
+| `stellar-time/relative`         | `formatRelative`, `formatCalendarRelative`, `formatDuration`                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `stellar-time/interop`          | `fromDate`, `toDate`, `fromUnixSeconds`, `toUnixSeconds`, `fromUnixMilliseconds`, `toUnixMilliseconds`                                                                                                                                                                                                                                                                                                                                                       |
+| `stellar-time/interval`         | `dateRange`, `instantInterval`, `zonedInterval`, `isEmptyInterval`, `intervalDuration`, `contains`, `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge`, `gaps`, `subtractAll`, `intersectAll`, `clampInterval`, `splitBy`, `eachInterval`, `eachDay`, `eachHour`                                                                                                                                                                              |
+| `stellar-time/business`         | `createBusinessCalendar`, `isHoliday`, `holidaysInYear`, `eachHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, `eachBusinessDay`, `addBusinessHours`, `subtractBusinessHours`, `businessHoursBetween`, `nextWorkingTime`, `previousWorkingTime`, `eachWorkingInterval`                                                                                                   |
+| `stellar-time/availability`     | `eachAvailableSlot`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `stellar-time/recurrence`       | `createRecurrenceRule`, `occurrences`, `occurrencesBetween`, `nextOccurrence`, `previousOccurrence`, `parseRRule`, `toRRule`                                                                                                                                                                                                                                                                                                                                 |
+| `stellar-time/cron`             | `parseCron`, `matchesCron`, `nextCronRun`, `previousCronRun`, `cronRunsBetween`                                                                                                                                                                                                                                                                                                                                                                              |
+| `stellar-time/cron-description` | `describeCron`                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 </details>
 

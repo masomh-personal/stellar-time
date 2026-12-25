@@ -23,8 +23,10 @@ const modules = [
     "interop",
     "interval",
     "business",
+    "availability",
     "recurrence",
     "cron",
+    "cron-description",
 ];
 const nodes = ["22.24.0", "24.24.0", "26.15.0"];
 const compilers = ["6.0.3", "7.0.2"];
@@ -151,7 +153,10 @@ function checkFiles({ files, dir }) {
         "index",
         ...modules,
         "internal/cache",
+        "internal/calendar-state",
+        "internal/cron-state",
         "internal/dates",
+        "internal/durations",
         "internal/limits",
         "internal/names",
         "internal/now",
@@ -321,7 +326,7 @@ function checkTypes(cwd) {
         join(cwd, "consumer.ts"),
         `
 import * as api from "stellar-time";
-${modules.map((name) => `import * as ${name} from "stellar-time/${name}";`).join("\n")}
+${modules.map((name) => `import * as ${name.replace("-", "_")} from "stellar-time/${name}";`).join("\n")}
 const date: Temporal.PlainDate = parse.parsePlainDate("2026-06-19", "YYYY-MM-DD");
 const next: Temporal.PlainDate = business.addBusinessDays(date, 1);
 const range: api.DateRange = interval.dateRange(date, next);
@@ -333,6 +338,28 @@ const schedule: api.CronExpression = cron.parseCron("0 9 * * *");
 const rule: api.RecurrenceRule = recurrence.createRecurrenceRule({ dtstart: zoned, frequency: "daily" });
 probe.assertTemporalSupport();
 relative.formatRelative(instant, { now: instant });
+const hours = business.createBusinessCalendar({
+    workingSchedule: {
+        timeZone: "UTC",
+        weekly: { 1: [{ start: "09:00", end: Temporal.PlainTime.from("17:00") }] },
+        overrides: [{ date: "2026-06-16", windows: [] }],
+    },
+});
+const half = { minutes: 30 };
+availability.eachAvailableSlot(instant, instant, { calendar: hours, duration: half });
+availability.eachAvailableSlot(instant, instant, { open: [], duration: half, step: half });
+const span: Temporal.Duration = parse.parseDuration("1h30m");
+relative.formatDuration(span, { largestUnit: "hour", maxUnits: 2, relativeTo: date });
+format.format(date, "YYYY", { strict: true });
+const words: string = cron_description.describeCron(schedule);
+const last: boolean | undefined = schedule.lastDayOfMonth;
+const nth: number | undefined = schedule.nthDaysOfWeek?.[0]?.nth;
+// @ts-expect-error calendar and open are exclusive
+availability.eachAvailableSlot(instant, instant, { calendar: hours, open: [], duration: half });
+// @ts-expect-error one of calendar or open is required
+availability.eachAvailableSlot(instant, instant, { duration: half });
+// @ts-expect-error relativeTo takes Temporal values
+relative.formatDuration(span, { relativeTo: "2026-01-01" });
 // @ts-expect-error mixed Temporal classes
 api.compareTemporal(date, instant);
 // @ts-expect-error date endpoints must be homogeneous

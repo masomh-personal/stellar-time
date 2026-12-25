@@ -9,6 +9,9 @@ import { Aside } from "@astrojs/starlight/components";
     `format(date, "yyyy-MM-dd")` does not throw. For 15 June 2026 it returns
     `yyyy-06-M`: `stellar-time` passes unknown letters through, and `dd` is the
     narrow weekday name. Use `YYYY-MM-DD`.
+    Pass `{ strict: true }` to `format` while you migrate: it throws on `yyyy`
+    and suggests `YYYY-MM-DD`. It cannot catch `dd/MM`, because `dd` is a valid
+    token (the narrow weekday).
 </Aside>
 
 date-fns works on `Date`. Convert existing values once with `fromDate` from `stellar-time/interop`, then stay in `Temporal`. See the [date-fns documentation](https://date-fns.org/docs/Getting-Started) for the calls on the left.

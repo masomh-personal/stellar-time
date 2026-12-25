@@ -1,9 +1,13 @@
 {
     "name": "stellar-time",
-    "version": "2.1.0",
-    "description": "The date and time toolkit for Temporal: formatting, parsing, relative time, calendars, business time, recurrence and cron. Zero dependencies.",
+    "version": "2.2.0",
+    "description": "Appointment slots, business hours, recurrence, cron and everyday date helpers for Temporal. Zero dependencies.",
     "keywords": [
+        "appointment-scheduling",
+        "availability",
+        "booking",
         "business-days",
+        "business-hours",
         "calendar",
         "cron",
         "date",
@@ -102,6 +106,11 @@
             "import": "./dist/business.js",
             "default": "./dist/business.js"
         },
+        "./availability": {
+            "types": "./dist/availability.d.ts",
+            "import": "./dist/availability.js",
+            "default": "./dist/availability.js"
+        },
         "./recurrence": {
             "types": "./dist/recurrence.d.ts",
             "import": "./dist/recurrence.js",
@@ -111,6 +120,11 @@
             "types": "./dist/cron.d.ts",
             "import": "./dist/cron.js",
             "default": "./dist/cron.js"
+        },
+        "./cron-description": {
+            "types": "./dist/cron-description.d.ts",
+            "import": "./dist/cron-description.js",
+            "default": "./dist/cron-description.js"
         }
     },
     "scripts": {

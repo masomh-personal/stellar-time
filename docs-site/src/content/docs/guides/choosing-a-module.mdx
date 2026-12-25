@@ -117,6 +117,47 @@ Use this quick decision guide to map common date/time problems to the right `ste
             ],
         },
         {
+            need: "Offer available appointment slots",
+            detail: "Lazy slots from weekly hours, holidays, bookings, buffers and minimum notice.",
+            targets: [
+                {
+                    label: "availability Example",
+                    href: "/examples/availability/",
+                },
+                { label: "API", href: "/api/functions/eachavailableslot/" },
+            ],
+        },
+        {
+            need: "Model business hours with lunch breaks or overnight shifts",
+            detail: "Weekly windows per weekday, date overrides and DST-safe working-time math.",
+            targets: [
+                { label: "business Example", href: "/examples/business/" },
+                {
+                    label: "API",
+                    href: "/api/functions/createbusinesscalendar/",
+                },
+            ],
+        },
+        {
+            need: "Explain a cron expression in plain English",
+            detail: "describeCron, in its own subpath.",
+            targets: [
+                {
+                    label: "cron-description Example",
+                    href: "/examples/cron-description/",
+                },
+                { label: "API", href: "/api/functions/describecron/" },
+            ],
+        },
+        {
+            need: "Parse 1h 30m or show 5,400 seconds as hours and minutes",
+            detail: "Strict parseDuration and formatDuration with largestUnit and maxUnits.",
+            targets: [
+                { label: "parse Example", href: "/examples/parse/" },
+                { label: "API", href: "/api/functions/parseduration/" },
+            ],
+        },
+        {
             need: "Skip weekends/holidays and compute working-hours SLAs",
             detail: "Composable BusinessCalendar with observance shifts and DST-safe SLA math.",
             targets: [

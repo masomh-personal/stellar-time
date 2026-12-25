@@ -230,6 +230,14 @@ export default defineConfig({
                                     label: "cron",
                                     slug: "examples/cron",
                                 },
+                                {
+                                    label: "availability",
+                                    slug: "examples/availability",
+                                },
+                                {
+                                    label: "cron-description",
+                                    slug: "examples/cron-description",
+                                },
                             ],
                         },
                     ],

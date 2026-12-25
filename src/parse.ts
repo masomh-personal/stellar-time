@@ -837,3 +837,165 @@ export function parseRfc9557ZonedDateTime(
     }
     return zoned;
 }
+
+const DURATION_TERMS = [
+    ["years", "y|yr|yrs|year|years"],
+    ["months", "mo|mos|mth|mths|month|months"],
+    ["weeks", "w|wk|wks|week|weeks"],
+    ["days", "d|day|days"],
+    ["hours", "h|hr|hrs|hour|hours"],
+    ["minutes", "m|min|mins|minute|minutes"],
+    ["seconds", "s|sec|secs|second|seconds"],
+    ["milliseconds", "ms|msec|msecs|millisecond|milliseconds"],
+    ["microseconds", "us|\u00b5s|\u03bcs|microsecond|microseconds"],
+    ["nanoseconds", "ns|nanosecond|nanoseconds"],
+] as const;
+
+type DurationTermUnit = (typeof DURATION_TERMS)[number][0];
+
+const DURATION_UNIT_RANKS: ReadonlyMap<string, number> = new Map(
+    DURATION_TERMS.flatMap(([, aliases], rank) =>
+        aliases.split("|").map((alias) => [alias, rank] as const)
+    )
+);
+
+// Nanoseconds of the units that may carry a decimal fraction.
+const FRACTION_UNIT_NS: Partial<Record<DurationTermUnit, bigint>> = {
+    hours: 3_600_000_000_000n,
+    minutes: 60_000_000_000n,
+    seconds: 1_000_000_000n,
+};
+
+const SUB_UNITS = [
+    ["minutes", 60_000_000_000n],
+    ["seconds", 1_000_000_000n],
+    ["milliseconds", 1_000_000n],
+    ["microseconds", 1_000n],
+    ["nanoseconds", 1n],
+] as const;
+
+// One term and the separator after it: spaces, a comma, or none before a digit.
+const DURATION_TERM =
+    /(\d+)(?:\.(\d{1,9}))?[ \t]*([A-Za-z\u00b5\u03bc]+)([ \t]*,[ \t]*|[ \t]+|(?=\d)|$)/y;
+
+function invalidDuration(input: string, reason: string): RangeError {
+    return new RangeError(`Invalid duration "${input}": ${reason}`);
+}
+
+// Splits a decimal fraction of `unit` into the smaller units.
+function addFraction(
+    fields: Partial<Record<DurationTermUnit, number>>,
+    unit: DurationTermUnit,
+    fraction: string,
+    input: string
+): void {
+    const size = FRACTION_UNIT_NS[unit];
+    if (size === undefined) {
+        throw invalidDuration(
+            input,
+            "decimals are allowed only for hours, minutes and seconds."
+        );
+    }
+    let remainder = (BigInt(fraction) * size) / 10n ** BigInt(fraction.length);
+    for (const [name, ns] of SUB_UNITS) {
+        if (ns >= size) continue;
+        const count = remainder / ns;
+        if (count > 0n) fields[name] = Number(count);
+        remainder %= ns;
+    }
+}
+
+/**
+ * Parses an ISO 8601 duration or English units such as `"1h 30m"`, `"90 min"`
+ * or `"2 days, 3 hours"`.
+ *
+ * `m` always means minutes; write months as `mo`, `mth` or `month` (a capital
+ * `M` on its own is rejected). Units run from largest to smallest, each at most
+ * once, separated by spaces, a comma or nothing (`"1h30m"`). A decimal is
+ * allowed only on a final hour, minute or second. Values are not rebalanced: `"90 min"` is `PT90M`.
+ * Negative durations are accepted in ISO 8601 form only.
+ *
+ * This reads typed input, not `formatDuration` output: narrow styles write
+ * months as `m`. To store a duration and read it back, use
+ * `duration.toString()`.
+ *
+ * @param input - The duration text.
+ * @returns A `Temporal.Duration`.
+ * @throws {TypeError} If `input` is not a string.
+ * @throws {RangeError} For empty, unknown, repeated, out of order or out of range input.
+ * @example
+ * ```ts
+ * import { parseDuration } from "stellar-time/parse";
+ *
+ * parseDuration("1h 30m").toString(); // "PT1H30M"
+ * parseDuration("1.5 hours").toString(); // "PT1H30M"
+ * parseDuration("P2DT4H").toString(); // "P2DT4H"
+ * ```
+ */
+export function parseDuration(input: string): Temporal.Duration {
+    assertString(input, "input");
+    const text = input.trim();
+    if (/^[+-]?p/i.test(text)) {
+        try {
+            return Temporal.Duration.from(text);
+        } catch {
+            throw invalidDuration(input, "not a valid ISO 8601 duration.");
+        }
+    }
+    const fields: Partial<Record<DurationTermUnit, number>> = {};
+    let index = 0;
+    let previousRank = -1;
+    do {
+        DURATION_TERM.lastIndex = index;
+        const match = DURATION_TERM.exec(text);
+        if (!match) {
+            throw invalidDuration(
+                input,
+                'expected numbers with units, such as "1h 30m", "90 min" or "PT1H30M".'
+            );
+        }
+        const [, whole, fraction, name, separator] = match;
+        if (name === "M") {
+            throw invalidDuration(
+                input,
+                'capital "M" is ambiguous; use "m" for minutes or "mo" for months.'
+            );
+        }
+        const rank = DURATION_UNIT_RANKS.get(name!.toLowerCase());
+        if (rank === undefined) {
+            throw invalidDuration(input, `unknown unit "${name}".`);
+        }
+        if (rank <= previousRank) {
+            throw invalidDuration(
+                input,
+                "units must run from largest to smallest, each once."
+            );
+        }
+        previousRank = rank;
+        index = DURATION_TERM.lastIndex;
+        const unit = DURATION_TERMS[rank]![0];
+        const value = Number(whole);
+        if (!Number.isSafeInteger(value)) {
+            throw invalidDuration(input, "a value is too large.");
+        }
+        fields[unit] = value;
+        if (fraction !== undefined) {
+            if (index !== text.length) {
+                throw invalidDuration(
+                    input,
+                    "only the last value may have a decimal."
+                );
+            }
+            addFraction(fields, unit, fraction, input);
+        }
+        // A trailing comma is not a term.
+        if (index === text.length && separator !== "") {
+            throw invalidDuration(input, "unexpected trailing separator.");
+        }
+    } while (index < text.length);
+    try {
+        return Temporal.Duration.from(fields);
+    } catch {
+        throw invalidDuration(input, "a value is out of range.");
+    }
+}

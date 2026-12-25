@@ -10,6 +10,7 @@ import {
     validateBrackets,
 } from "./internal/pattern.js";
 import {
+    assertBoolean,
     assertOptionsObject,
     assertPlainDate,
     assertString,
@@ -48,6 +49,12 @@ export interface FormatOptions {
      * Validated but ignored for plain values.
      */
     readonly timeZone?: string;
+    /**
+     * Throw on any unescaped letter that is not a token, such as `yyyy`, and on
+     * runs such as `DDD`. Defaults to `false`, which prints them unchanged.
+     * Note that `dd` is a valid token (the narrow weekday), not the day.
+     */
+    readonly strict?: boolean;
 }
 
 const intlFormatCache: FormatterCache = new Map();
@@ -204,6 +211,75 @@ function renderToken(
     return ZONE_TOKENS[token]!(value, context);
 }
 
+// Tokens of date-fns, Luxon and others, mapped to this grammar.
+const TOKEN_HINTS: Readonly<Record<string, string>> = {
+    y: "YYYY",
+    yy: "YY",
+    yyyy: "YYYY",
+    u: "YYYY",
+    uuuu: "YYYY",
+    EEE: "ddd",
+    EEEE: "dddd",
+    T: "[T]",
+    z: "zzz",
+    zz: "zzz",
+    S: "SSS",
+    SS: "SSS",
+};
+
+// The pattern with known foreign tokens translated, when that changes anything.
+function suggestPattern(pattern: string): string | undefined {
+    // `d` means the day of the month only in grammars that spell years `y`.
+    const foreignDays = /y/.test(pattern.replace(/\[[^\]]*\]/g, ""));
+    const suggestion = pattern.replace(
+        /\[[^\]]*\]|([A-Za-z])\1*/g,
+        (run: string): string => {
+            if (run.startsWith("[")) return run;
+            if (foreignDays && (run === "d" || run === "dd")) {
+                return run.toUpperCase();
+            }
+            return TOKEN_HINTS[run] ?? run;
+        }
+    );
+    return suggestion === pattern ? undefined : suggestion;
+}
+
+function unknownToken(pattern: string, text: string): RangeError {
+    const suggestion = suggestPattern(pattern);
+    const hint =
+        suggestion === undefined
+            ? "Escape literal text with [...]."
+            : `Did you mean "${suggestion}"?`;
+    return new RangeError(
+        `Unknown format token "${text}" in "${pattern}". ${hint}`
+    );
+}
+
+// Every letter outside `[...]` must belong to exactly one well-formed token.
+function assertKnownTokens(pattern: string): void {
+    let end = 0;
+    let previous = "";
+    const literal = (to: number): void => {
+        const letters = /\p{L}+/u.exec(pattern.slice(end, to));
+        if (letters) throw unknownToken(pattern, letters[0]);
+    };
+    for (const match of pattern.matchAll(TOKEN_PATTERN)) {
+        literal(match.index);
+        const [token, escaped] = match;
+        // "DDD" tokenizes as "DD" then "D"; report it instead.
+        if (
+            escaped === undefined &&
+            match.index === end &&
+            previous[0] === token[0]
+        ) {
+            throw unknownToken(pattern, previous + token);
+        }
+        previous = escaped === undefined ? token : "";
+        end = match.index + token.length;
+    }
+    literal(pattern.length);
+}
+
 /**
  * Formats a `Temporal` value using a token pattern string.
  *
@@ -226,7 +302,9 @@ function renderToken(
  * `PlainYearMonth` accepts year, month and literal tokens only.
  *
  * Unknown letters pass through unchanged: years are `YYYY` and days `DD`, so
- * `yyyy-MM-dd` does not do what it does in date-fns or Luxon.
+ * `yyyy-MM-dd` does not do what it does in date-fns or Luxon. Pass
+ * `strict: true` to throw on them instead. That covers letters in every
+ * script, so put text such as `年` in `[...]`.
  *
  * Uses a bounded `Intl.DateTimeFormat` cache (max 64 entries) for localized
  * month, weekday, and time zone names. Numeric fields and localized date
@@ -237,10 +315,10 @@ function renderToken(
  *
  * @param value - A `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Instant`, or `PlainYearMonth`.
  * @param pattern - Format pattern string.
- * @param options - Optional `locale` (default `"en-US"`) and `timeZone` (required for `Instant`).
+ * @param options - Optional `locale` (default `"en-US"`), `timeZone` (required for `Instant`) and `strict`.
  * @returns The formatted string.
  * @throws {TypeError} If `value` is not a formattable `Temporal` value, `pattern` is not a string, or option types are invalid.
- * @throws {RangeError} If `pattern` has an unclosed `[`, if `Instant` is formatted without `options.timeZone`, if the locale or time zone is invalid, or if a token is incompatible with `value`'s type.
+ * @throws {RangeError} If `pattern` has an unclosed `[`, if `Instant` is formatted without `options.timeZone`, if the locale or time zone is invalid, if `strict` finds an unknown token, or if a token is incompatible with `value`'s type.
  * @example
  * ```ts
  * import { format } from "stellar-time/format";
@@ -261,7 +339,9 @@ export function format(
     validateBrackets(pattern, "format");
     assertOptionsObject(options);
 
-    const { locale = "en-US", timeZone } = options ?? {};
+    const { locale = "en-US", timeZone, strict = false } = options ?? {};
+    assertBoolean(strict, "options.strict");
+    if (strict) assertKnownTokens(pattern);
     assertString(locale, "options.locale");
     if (locale !== "en-US") {
         Intl.getCanonicalLocales(locale);

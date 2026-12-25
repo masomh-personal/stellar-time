@@ -8,23 +8,25 @@ import { withConsumer } from "./verify-package.mjs";
 
 // Measured gzip + ~10%, rounded up to 128 B (docs/v2-baseline.md).
 const budgets = {
-    "root: format": 2048,
+    "root: format": 2688,
     "root: compareTemporal": 512,
     "root: isLeapYear": 512,
-    "app: parse, business, format, interval": 7552,
+    "app: parse, business, format, interval": 9600,
     "module: probe": 640,
     "module: compare": 2048,
     "module: calendar": 3200,
     "module: timezone": 1920,
-    "module: format": 2432,
-    "module: parse": 4096,
-    "module: relative": 2816,
+    "module: format": 3072,
+    "module: parse": 5248,
+    "module: relative": 3328,
     "module: interop": 1024,
     "module: interval": 3712,
-    "module: business": 5376,
+    "module: business": 7040,
+    "module: availability": 3072,
     "module: recurrence": 5760,
-    "module: cron": 3840,
-    "root: namespace": 25216,
+    "module: cron": 4480,
+    "module: cron-description": 1920,
+    "root: namespace": 32896,
 };
 
 const app = `

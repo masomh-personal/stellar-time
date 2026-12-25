@@ -84,6 +84,22 @@ export const MODULE_META = {
         cookbookHref:
             "/guides/temporal-cookbook/#intervals-slas-and-recurrence",
     },
+    availability: {
+        category: "Scheduling & Recurrence",
+        accent: "amber",
+        subpath: "stellar-time/availability",
+        apiHref: "/api/functions/eachavailableslot/",
+        cookbookHref:
+            "/guides/temporal-cookbook/#intervals-slas-and-recurrence",
+    },
+    "cron-description": {
+        category: "Scheduling & Recurrence",
+        accent: "amber",
+        subpath: "stellar-time/cron-description",
+        apiHref: "/api/functions/describecron/",
+        cookbookHref:
+            "/guides/temporal-cookbook/#intervals-slas-and-recurrence",
+    },
     cron: {
         category: "Scheduling & Recurrence",
         accent: "amber",
