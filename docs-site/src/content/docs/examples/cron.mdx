@@ -32,6 +32,21 @@ Runs across DST weekend:
 - **Fast field-jumping:** `nextCronRun` and `previousCronRun` jump directly to matching months, days, hours, minutes, and seconds—sparse schedules like `0 9 29 2 *` (Feb 29) resolve in under a millisecond instead of scanning seconds.
 - **Explicit DST policy (`disambiguation`):** Configure `"compatible"` (default), `"earlier"`, `"later"`, or `"reject"` for schedules that land inside a spring-forward gap or fall-back fold.
 
+## Last day, nth weekday and `?`
+
+| Syntax                     | Meaning                         | croner 11.2.1               | cron-parser 5.12.0 |
+| -------------------------- | ------------------------------- | --------------------------- | ------------------ |
+| `L`, `15,L` (day of month) | Last day of the month           | Same                        | Same               |
+| `5L`, `FRIL`               | Last Friday                     | Same, also `5#L` and ranges | Same               |
+| `MON#1`                    | First Monday                    | Same                        | Same               |
+| `MON#1,WED#3`              | Both                            | Same                        | Throws             |
+| `?`                        | `*`, in the two day fields only | Any field                   | Any field          |
+| `W`, `LW`                  | Not supported, throws           | Supported                   | `LW` only          |
+
+Days count from Sunday = `0`, so `5` is Friday. Quartz counts from Sunday = `1`, so a Quartz `6L` is `5L` here. A bare `L` in the day-of-week field throws.
+
+See [where DST behavior differs](/guides/benchmarks/#cron-correctness): an interval job runs only the first pass of a repeated hour.
+
 <Aside type="note" title="Vixie Cron DOM/DOW Semantics">
     If either `dayOfMonth` or `dayOfWeek` starts with `*` (including stepped
     wildcards such as `*/2`), a date must match both fields. Otherwise either

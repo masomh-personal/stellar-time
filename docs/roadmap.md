@@ -1,5 +1,15 @@
 # `stellar-time` Roadmap
 
+## `v2.3.0` — Everyday dates (planned, after review of 2.2.0)
+
+Several ordinal weekdays in recurrence, `RDATE` and full recurrence sets, `formatRange`, `easterSunday` with Easter-relative and US federal holiday presets, and `listTimeZones`.
+
+Not planned: natural-language parsing, a cron job runner, wrapper classes, a bundled polyfill. `.ics` export is deferred: correct `VTIMEZONE` output needs transition rules that `Temporal` does not expose.
+
+## `v2.2.0` — Scheduling
+
+Weekly and overnight business hours with date overrides, `eachAvailableSlot`, `parseDuration`, duration balancing, strict format tokens, cron `L`, `#` and `?`, and `describeCron`.
+
 ## `v2.1.0` — General-purpose toolkit
 
 Positioned as the date and time toolkit for Temporal: month names in parsing, `PlainYearMonth` formatting, `isToday`/`isPast`/`isFuture`, week, quarter and weekday helpers, `BYSETPOS`, `require()` support, faster business-day, recurrence and cron paths, and migration guides from date-fns, Moment, Luxon and Day.js.

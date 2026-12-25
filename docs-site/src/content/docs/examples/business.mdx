@@ -33,10 +33,51 @@ Working span: 09:00:00–11:00:00 on 2026-07-06
 - **Composable holiday rules:** Mix exact `date`, `fixed`, `nthWeekday` (including `-1` for last weekday of a month), and `custom` resolvers in one frozen calendar.
 - **DST-safe SLA math (`addBusinessHours` / `businessHoursBetween`):** In this example, a ticket opened Thursday 15:00 uses 2 hours before 17:00, skips observed Friday July 3 and the weekend, and finishes the remaining 2 hours on Monday July 6 at 11:00 EDT.
 - **Working-time model:** Working time is the set of actual instants whose local date is a business day and whose wall time falls inside the working hours. A fall-back fold counts both passes; skipped local time and skipped dates count nothing.
-- **Single same-day working window:** `workingHours` intentionally enforces `start < end` on the same civil date (for example `09:00` to `17:00`). Overnight shifts or multi-shift split schedules are caller-owned policies and should be composed at the application layer.
+- **One window or a weekly schedule:** `workingHours` is one same-day window. For lunch breaks, different weekdays, overnight shifts or one-off dates, use `workingSchedule`.
 - **Navigation (`nextWorkingTime` / `previousWorkingTime`):** Find when the SLA clock starts or last ran. Both are inclusive of the input instant.
 - **Backwards deadlines (`subtractBusinessHours`):** Work back from a due time to the latest moment work can begin.
 - **Spans (`eachWorkingInterval`):** Lazily yields the contiguous half-open working intervals between two instants, clipped to the query, for timelines and utilization reports.
+
+## Business hours with lunch breaks and overnight shifts
+
+```ts
+import {
+    createBusinessCalendar,
+    eachWorkingInterval,
+} from "stellar-time/business";
+
+const day = [
+    { start: "09:00", end: "12:00" },
+    { start: "13:00", end: "17:00" },
+];
+const calendar = createBusinessCalendar({
+    workingSchedule: {
+        timeZone: "UTC",
+        weekly: { 1: day, 5: [{ start: "22:00", end: "06:00" }] },
+        overrides: [{ date: "2026-12-24", windows: [] }],
+    },
+});
+Array.from(
+    eachWorkingInterval(
+        Temporal.Instant.from("2026-06-19T00:00Z"),
+        Temporal.Instant.from("2026-06-21T00:00Z"),
+        calendar
+    ),
+    (span) => `${span.start.toPlainDateTime()} to ${span.end.toPlainDateTime()}`
+); // ["2026-06-19T22:00:00 to 2026-06-20T06:00:00"]
+```
+
+| Case                                       | Result                                                         |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| `end` earlier than `start`                 | Overnight, belonging to the date it starts on                  |
+| `00:00` to `00:00`                         | Open all day                                                   |
+| Which windows a date gets                  | Its override, else none on a holiday, else the weekly list     |
+| Weekly windows on a weekend day            | Apply; `weekendDays` only affects business-day functions       |
+| Friday 22:00 to 06:00                      | Runs into Saturday even if Saturday is a holiday or overridden |
+| Friday holiday                             | Removes Friday's window, including its Saturday part           |
+| Overlapping windows, within or across days | Throws                                                         |
+
+On a weekly calendar `calendar.workingHours` is only a summary (the outer envelope); read `calendar.workingSchedule` for the windows.
 
 ## Compared with plain Temporal
 

@@ -1,0 +1,136 @@
+{
+    "runtime": "Node v26.15.1",
+    "speed": [
+        {
+            "title": "Find the next cron run",
+            "detail": "New York time zone",
+            "lead": "3.6× faster than the next best",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 3.7324179999999956,
+                    "label": "3.7 µs"
+                },
+                {
+                    "library": "croner",
+                    "value": 15.98122000000001,
+                    "label": "16 µs"
+                },
+                {
+                    "library": "cron-parser",
+                    "value": 13.280569999999898,
+                    "label": "13 µs"
+                }
+            ]
+        },
+        {
+            "title": "Parse a date",
+            "detail": "2026-06-15",
+            "lead": "1.9× faster than the next best",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 1.0552920000000086,
+                    "label": "1.1 µs"
+                },
+                {
+                    "library": "date-fns",
+                    "value": 3.058651999999938,
+                    "label": "3.1 µs"
+                },
+                {
+                    "library": "Luxon",
+                    "value": 3.8160179999999855,
+                    "label": "3.8 µs"
+                },
+                {
+                    "library": "Day.js",
+                    "value": 1.9784199999999146,
+                    "label": "2.0 µs"
+                }
+            ]
+        },
+        {
+            "title": "Format a date",
+            "detail": "YYYY-MM-DD",
+            "lead": "1.1× faster than the next best",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 0.5800059999999121,
+                    "label": "0.6 µs"
+                },
+                {
+                    "library": "date-fns",
+                    "value": 0.9392900000000282,
+                    "label": "0.9 µs"
+                },
+                {
+                    "library": "Luxon",
+                    "value": 0.6597260000000915,
+                    "label": "0.7 µs"
+                },
+                {
+                    "library": "Day.js",
+                    "value": 0.9745299999999588,
+                    "label": "1.0 µs"
+                }
+            ]
+        }
+    ],
+    "size": [
+        {
+            "title": "Cron scheduling",
+            "detail": "find the next run",
+            "lead": "4.0× smaller with built-in Temporal",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 3515,
+                    "label": "3.5 kB",
+                    "extra": 20336,
+                    "extraLabel": "+20.3 kB polyfill"
+                },
+                {
+                    "library": "croner",
+                    "value": 14072,
+                    "label": "14.1 kB"
+                },
+                {
+                    "library": "cron-parser",
+                    "value": 32181,
+                    "label": "32.2 kB"
+                }
+            ]
+        },
+        {
+            "title": "Parsing and formatting",
+            "detail": "read and write a date",
+            "lead": "1.2× smaller with built-in Temporal",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 4236,
+                    "label": "4.2 kB",
+                    "extra": 20336,
+                    "extraLabel": "+20.3 kB polyfill"
+                },
+                {
+                    "library": "date-fns",
+                    "value": 9523,
+                    "label": "9.5 kB"
+                },
+                {
+                    "library": "Luxon",
+                    "value": 22402,
+                    "label": "22.4 kB"
+                },
+                {
+                    "library": "Day.js",
+                    "value": 5097,
+                    "label": "5.1 kB"
+                }
+            ]
+        }
+    ]
+}

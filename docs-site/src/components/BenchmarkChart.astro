@@ -1,0 +1,243 @@
+---
+import data from "../data/benchmarks.json";
+
+interface Props {
+    metric: "speed" | "size";
+}
+
+interface Row {
+    library: string;
+    value: number;
+    label: string;
+    /** The polyfill, drawn as a second segment. */
+    extra?: number;
+    extraLabel?: string;
+}
+
+interface Task {
+    title: string;
+    detail: string;
+    lead: string;
+    rows: Row[];
+}
+
+const { metric } = Astro.props;
+const tasks: Task[] = data[metric];
+const heading = {
+    speed: { title: "Speed", hint: "Time per call. Shorter is better." },
+    size: {
+        title: "Code shipped to your users",
+        hint: "Minified and gzipped. Shorter is better.",
+    },
+}[metric];
+const share = (value: number, max: number): string => (value / max).toFixed(4);
+---
+
+<figure class="chart not-content">
+    <figcaption>
+        <span class="chart-title">{heading.title}</span>
+        <span class="chart-hint">{heading.hint}</span>
+    </figcaption>
+    {tasks.map((task) => {
+        const max = Math.max(
+            ...task.rows.map((row) => row.value + (row.extra ?? 0))
+        );
+        return (
+            <section class="task" aria-label={task.title}>
+                <header>
+                    <p class="task-title">
+                        {task.title} <span>{task.detail}</span>
+                    </p>
+                    {task.lead && <p class="lead">{task.lead}</p>}
+                </header>
+                <ul>
+                    {task.rows.map((row) => (
+                        <li
+                            class:list={{
+                                ours: row.library === "stellar-time",
+                                extra: row.extra !== undefined,
+                            }}
+                        >
+                            <span class="library">{row.library}</span>
+                            <span class="track">
+                                <span
+                                    class="bar"
+                                    aria-hidden="true"
+                                    style={`--share:${share(row.value, max)}`}
+                                />
+                                {row.extra !== undefined && (
+                                    <span
+                                        class="bar polyfill"
+                                        aria-hidden="true"
+                                        style={`--share:${share(row.extra, max)}`}
+                                    />
+                                )}
+                                <span class="value">
+                                    {row.label}
+                                    {row.extraLabel && (
+                                        <small>{row.extraLabel}</small>
+                                    )}
+                                </span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        );
+    })}
+</figure>
+
+<style>
+    .chart {
+        container-type: inline-size;
+        display: grid;
+        gap: 0.9rem;
+        width: 100%;
+        margin: 1.5rem 0;
+        font-size: 0.925rem;
+    }
+
+    figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .chart-title {
+        font-family: var(--font-heading);
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--sl-color-white);
+    }
+
+    .chart-hint,
+    .task-title span,
+    small {
+        font-size: 0.85em;
+        font-weight: 400;
+        color: var(--sl-color-gray-3);
+    }
+
+    .task {
+        border: 1px solid var(--sl-color-hairline);
+        border-radius: 0.75rem;
+        background: var(--stellar-surface);
+        overflow: hidden;
+    }
+
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem 1rem;
+        padding: 0.65rem 1.1rem;
+        border-bottom: 1px solid var(--sl-color-hairline);
+    }
+
+    p,
+    ul,
+    li {
+        margin: 0;
+    }
+
+    .task-title {
+        font-family: var(--font-heading);
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--sl-color-white);
+    }
+
+    .lead {
+        padding: 0.1rem 0.65rem;
+        border-radius: 999px;
+        background: color-mix(
+            in srgb,
+            var(--stellar-brand-accent) 14%,
+            transparent
+        );
+        color: var(--stellar-brand-accent);
+        font-weight: 700;
+    }
+
+    ul {
+        display: grid;
+        gap: 0.45rem;
+        padding: 0.85rem 1.1rem;
+        list-style: none;
+    }
+
+    li {
+        display: grid;
+        grid-template-columns: 7rem 1fr;
+        align-items: center;
+        gap: 0.75rem;
+        color: var(--sl-color-gray-2);
+    }
+
+    .library {
+        text-align: end;
+    }
+
+    /* Room kept after the longest bar for its value. */
+    .track {
+        --value-room: 4.5rem;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    ul:has(.extra) .track {
+        --value-room: 11.5rem;
+    }
+
+    .bar {
+        flex: none;
+        height: 1.15rem;
+        width: calc((100% - var(--value-room)) * var(--share));
+        min-width: 3px;
+        border-radius: 0.2rem;
+        background: var(--sl-color-gray-4);
+    }
+
+    .ours {
+        font-weight: 700;
+        color: var(--stellar-brand-accent);
+    }
+
+    .ours .bar {
+        background: var(--stellar-brand-accent);
+    }
+
+    .ours .polyfill {
+        background: repeating-linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--stellar-brand-accent) 45%, transparent) 0
+                4px,
+            color-mix(in srgb, var(--stellar-brand-accent) 20%, transparent) 4px
+                8px
+        );
+    }
+
+    .value {
+        margin-inline-start: 0.6rem;
+        white-space: nowrap;
+    }
+
+    small {
+        margin-inline-start: 0.35rem;
+    }
+
+    /* Narrow screens: the library name moves above its bar. */
+    @container (max-width: 30rem) {
+        li {
+            grid-template-columns: 1fr;
+            gap: 0.1rem;
+        }
+
+        .library {
+            text-align: start;
+        }
+    }
+</style>

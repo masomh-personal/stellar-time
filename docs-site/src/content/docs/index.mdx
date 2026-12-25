@@ -1,9 +1,9 @@
 ---
 title: The date and time toolkit for Temporal
-description: Format, parse and compare Temporal dates, handle time zones and build business calendars, recurring events and cron schedules.
+description: Booking slots, business-hour deadlines, recurring events and cron on native Temporal, with everyday formatting and parsing. Zero dependencies.
 template: splash
 hero:
-    tagline: The date and time toolkit for Temporal. Everyday formatting, parsing, relative time and calendar helpers, plus business time, recurrence and cron.
+    tagline: Appointment slots, business deadlines and recurring schedules. The date and time toolkit for Temporal, with zero dependencies.
     actions:
         - text: Getting Started
           link: /guides/getting-started/
@@ -18,6 +18,7 @@ hero:
           variant: minimal
 ---
 
+import BenchmarkChart from "../../components/BenchmarkChart.astro";
 import { CardGrid, TabItem, Tabs } from "@astrojs/starlight/components";
 import BrandWordmark from "../../components/BrandWordmark.astro";
 import CatalogCard from "../../components/CatalogCard.astro";
@@ -25,7 +26,7 @@ import FeatureCard from "../../components/FeatureCard.astro";
 
 <div class="stellar-metrics">
     <a href="#complete-catalog" class="stellar-metric stellar-metric--sky">
-        <span class="stellar-metric-value">12</span>
+        <span class="stellar-metric-value">14</span>
         <span class="stellar-metric-title">Focused Modules</span>
         <span class="stellar-metric-label">
             Formatting, parsing, relative time, calendars, time zones,
@@ -70,6 +71,57 @@ import FeatureCard from "../../components/FeatureCard.astro";
         <span class="stellar-metric-cta">Quick setup →</span>
     </a>
 </div>
+
+## What it does for your business
+
+Date bugs are business bugs: a slot offered over an existing booking, a missed deadline, a job that skips when the clocks change. `stellar-time` covers that layer so your team ships the feature instead of the edge cases.
+
+<CardGrid>
+    <FeatureCard
+        title="Offer only the times you're free"
+        icon="contract"
+        accent="amber"
+    >
+        Clinics, salons, consultants and support desks: [open appointment
+        slots](/examples/availability/) from weekly hours, lunch breaks,
+        holidays, existing bookings and buffers.
+    </FeatureCard>
+    <FeatureCard
+        title="Keep your deadlines honest"
+        icon="shield"
+        accent="emerald"
+    >
+        SLAs, payroll and settlement: [business hours and
+        days](/examples/business/) that skip weekends and holidays and count
+        real elapsed time across DST.
+    </FeatureCard>
+    <FeatureCard title="Automate on a schedule" icon="bolt" accent="violet">
+        Billing runs, reminders and meetings: [cron](/examples/cron/) and
+        [RRULE](/examples/recurrence/), with a [plain English
+        explanation](/examples/cron-description/) for the people who approve
+        them.
+    </FeatureCard>
+    <FeatureCard
+        title="Take input the way people type it"
+        icon="code"
+        accent="sky"
+    >
+        `1h 30m`, month names and strict dates: [bad input
+        throws](/examples/parse/) instead of becoming a wrong record.
+    </FeatureCard>
+</CardGrid>
+
+## Fast and small
+
+<BenchmarkChart metric="speed" />
+
+<BenchmarkChart metric="size" />
+
+Three timed tasks on one machine, and size where `Temporal` is built in. [See the full results](/guides/benchmarks/#compared-with-other-libraries), including where `stellar-time` behaves differently and what the polyfill costs.
+
+## Built to be relied on
+
+Maintained by a professional software engineer ([@masomh-personal](https://github.com/masomh-personal)). Zero runtime dependencies, published from CI with npm provenance, a 99% coverage gate, and documentation examples that run on every change. [How it is verified](/guides/engineering-and-testing/).
 
 ## Quick Start
 

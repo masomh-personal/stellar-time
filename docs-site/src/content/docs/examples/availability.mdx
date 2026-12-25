@@ -1,0 +1,35 @@
+---
+title: "availability: Available Appointment Slots"
+description: Find open booking slots from weekly business hours, holidays, existing appointments, buffers and minimum notice.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../../examples/availability.ts?raw";
+
+## The Problem
+
+You need the available appointment slots for a clinic: weekly hours with a lunch break, a half day, a holiday, appointments already booked, a turnaround buffer and one hour of notice.
+
+## Complete Example
+
+<Code code={source} lang="ts" title="examples/availability.ts" />
+
+## Expected Output
+
+```text title="Output"
+Thu 24 Dec, 10:30–11:00
+Thu 24 Dec, 11:00–11:30
+Thu 24 Dec, 11:30–12:00
+Mon 28 Dec, 11:00–11:30
+Mon 28 Dec, 11:30–12:00
+```
+
+## Walkthrough & Tradeoffs
+
+- **Fixed grid:** slot starts count from each window's opening in exact elapsed time. Bookings remove slots but never shift the others: with a 09:45 appointment you get 10:30 next, not 10:40.
+- **One window per slot:** a slot never spans lunch or two windows that only touch. A day open `00:00`–`00:00` therefore offers no slot across midnight.
+- **Buffers** must be free around each slot, but may fall outside opening hours.
+- **Notice and `now`:** the clock is read only when you pass `minimumNotice` without `now`. With neither, past slots are included.
+- **DST:** skipped wall times never start a slot, and both passes through a fall-back hour are offered. After a 30-minute shift such as Lord Howe's, hourly labels move by 30 minutes until the window closes.
+- **Not a lock:** the slots are what is free when you ask. Two people can still pick the same one, so check again and lock it in your database when you save.
+- **Without a calendar:** pass `open`, a list of `ZonedInterval` values. Overlapping intervals are joined; touching ones stay separate. `busy` and `open` are read in full before the first slot, so they must be finite.

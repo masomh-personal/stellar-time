@@ -9,6 +9,9 @@ import { Aside } from "@astrojs/starlight/components";
     `format(date, "yyyy-MM-dd")` does not throw. For 15 June 2026 it returns
     `yyyy-06-M`: `stellar-time` passes unknown letters through, and `dd` is the
     narrow weekday name. Use `YYYY-MM-DD`.
+    Pass `{ strict: true }` to `format` while you migrate: it throws on `yyyy`
+    and suggests `YYYY-MM-DD`. It cannot catch `dd/MM`, because `dd` is a valid
+    token (the narrow weekday).
 </Aside>
 
 Luxon's `DateTime` is closest to `Temporal.ZonedDateTime`. Convert with `Temporal.Instant.fromEpochMilliseconds(dt.toMillis()).toZonedDateTimeISO(dt.zoneName)`. This works for IANA zones and `"UTC"`. Fixed-offset zones have names such as `UTC+5:30`, which `Temporal` rejects: pass the offset, `dt.toFormat("ZZ")` (`"+05:30"`), instead. See the [Luxon documentation](https://moment.github.io/luxon/#/) for the calls on the left.

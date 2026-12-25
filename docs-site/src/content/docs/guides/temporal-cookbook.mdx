@@ -238,3 +238,75 @@ const lastWorkday = parseRRule(
 ```
 
 </CookbookRecipe>
+
+## Scheduling Questions
+
+<CookbookRecipe
+    accent="amber"
+    subpaths={["stellar-time/availability", "stellar-time/business"]}
+    apiLinks={[
+        { label: "eachAvailableSlot() API", href: "/api/functions/eachavailableslot/" },
+        { label: "Booking Example", href: "/examples/availability/" },
+    ]}
+    useCases={["Appointment booking", "Business hours with lunch breaks"]}
+>
+    <h3 slot="heading" id="available-appointment-slots">
+        Find Available Appointment Slots
+    </h3>
+
+```ts
+import { eachAvailableSlot } from "stellar-time/availability";
+import { zonedInterval } from "stellar-time/interval";
+
+const at = (time: string) =>
+    Temporal.ZonedDateTime.from(`2026-06-15T${time}[Europe/Paris]`);
+
+const slots = eachAvailableSlot(at("00:00"), at("23:00"), {
+    open: [zonedInterval(at("09:00"), at("11:00"))],
+    busy: [zonedInterval(at("09:30"), at("10:00"))],
+    duration: { minutes: 30 },
+});
+Array.from(slots, (slot) => String(slot.start.toPlainTime()));
+// ["09:00:00", "10:00:00", "10:30:00"]
+```
+
+</CookbookRecipe>
+
+<CookbookRecipe
+    accent="emerald"
+    subpaths={["stellar-time/parse", "stellar-time/relative"]}
+    apiLinks={[{ label: "parseDuration() API", href: "/api/functions/parseduration/" }]}
+    useCases={["Timers and time tracking", "Config values such as 90 min"]}
+>
+    <h3 slot="heading" id="parse-durations">
+        Parse 1h 30m and Print It Back
+    </h3>
+
+```ts
+import { parseDuration } from "stellar-time/parse";
+import { formatDuration } from "stellar-time/relative";
+
+const value = parseDuration("90 min");
+formatDuration(value, { largestUnit: "hour" }); // "1 hour, 30 minutes"
+```
+
+</CookbookRecipe>
+
+<CookbookRecipe
+    accent="amber"
+    subpaths={["stellar-time/cron", "stellar-time/cron-description"]}
+    apiLinks={[{ label: "describeCron() API", href: "/api/functions/describecron/" }]}
+    useCases={["Schedule editors", "Admin dashboards"]}
+>
+    <h3 slot="heading" id="explain-a-cron-expression">
+        Explain a Cron Expression
+    </h3>
+
+```ts
+import { parseCron } from "stellar-time/cron";
+import { describeCron } from "stellar-time/cron-description";
+
+describeCron(parseCron("0 18 L * *")); // "At 18:00, on the last day of the month"
+```
+
+</CookbookRecipe>

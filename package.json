@@ -1,9 +1,13 @@
 {
     "name": "stellar-time",
     "version": "2.1.0",
-    "description": "The date and time toolkit for Temporal: formatting, parsing, relative time, calendars, business time, recurrence and cron. Zero dependencies.",
+    "description": "Appointment slots, business hours, recurrence, cron and everyday date helpers for Temporal. Zero dependencies.",
     "keywords": [
+        "appointment-scheduling",
+        "availability",
+        "booking",
         "business-days",
+        "business-hours",
         "calendar",
         "cron",
         "date",

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="632" viewBox="0 0 830 632" role="img" aria-label="Speed. Time per call. Shorter is better.">
+<style>text{font:14px system-ui,sans-serif;fill:#cbd5e1}.title{font-size:20px;font-weight:700;fill:#f8fafc}.task{font-size:16px;font-weight:700;fill:#f8fafc}.ours{font-weight:700;fill:#f5b971}.note{font-size:12.5px;font-weight:400;fill:#94a3b8}.panel{fill:#1c2231;stroke:#2f384d}</style>
+<rect x="0.0" y="0" width="830.0" height="632" rx="12" fill="#131722"/>
+<text x="28" y="34" class="title">Speed</text>
+<text x="28" y="56" class="note">Time per call. Shorter is better.</text>
+<rect x="12.0" y="70" width="806.0" height="146" rx="10" class="panel"/>
+<text x="28" y="98" ><tspan class="task">Find the next cron run</tspan><tspan class="note" dx="10">New York time zone</tspan></text>
+<text x="802" y="98" text-anchor="end" class="ours">3.6× faster than the next best</text>
+<text x="138" y="131" text-anchor="end" class="ours">stellar-time</text>
+<rect x="150.0" y="116" width="107.4" height="20" rx="3" fill="#f5b971"/>
+<text x="267.4" y="131" class="ours">3.7 µs</text>
+<text x="138" y="161" text-anchor="end">croner</text>
+<rect x="150.0" y="146" width="460.0" height="20" rx="3" fill="#64748b"/>
+<text x="620.0" y="161" >16 µs</text>
+<text x="138" y="191" text-anchor="end">cron-parser</text>
+<rect x="150.0" y="176" width="382.3" height="20" rx="3" fill="#64748b"/>
+<text x="542.3" y="191" >13 µs</text>
+<rect x="12.0" y="230" width="806.0" height="176" rx="10" class="panel"/>
+<text x="28" y="258" ><tspan class="task">Parse a date</tspan><tspan class="note" dx="10">2026-06-15</tspan></text>
+<text x="802" y="258" text-anchor="end" class="ours">1.9× faster than the next best</text>
+<text x="138" y="291" text-anchor="end" class="ours">stellar-time</text>
+<rect x="150.0" y="276" width="127.2" height="20" rx="3" fill="#f5b971"/>
+<text x="287.2" y="291" class="ours">1.1 µs</text>
+<text x="138" y="321" text-anchor="end">date-fns</text>
+<rect x="150.0" y="306" width="368.7" height="20" rx="3" fill="#64748b"/>
+<text x="528.7" y="321" >3.1 µs</text>
+<text x="138" y="351" text-anchor="end">Luxon</text>
+<rect x="150.0" y="336" width="460.0" height="20" rx="3" fill="#64748b"/>
+<text x="620.0" y="351" >3.8 µs</text>
+<text x="138" y="381" text-anchor="end">Day.js</text>
+<rect x="150.0" y="366" width="238.5" height="20" rx="3" fill="#64748b"/>
+<text x="398.5" y="381" >2.0 µs</text>
+<rect x="12.0" y="420" width="806.0" height="176" rx="10" class="panel"/>
+<text x="28" y="448" ><tspan class="task">Format a date</tspan><tspan class="note" dx="10">YYYY-MM-DD</tspan></text>
+<text x="802" y="448" text-anchor="end" class="ours">1.1× faster than the next best</text>
+<text x="138" y="481" text-anchor="end" class="ours">stellar-time</text>
+<rect x="150.0" y="466" width="273.8" height="20" rx="3" fill="#f5b971"/>
+<text x="433.8" y="481" class="ours">0.6 µs</text>
+<text x="138" y="511" text-anchor="end">date-fns</text>
+<rect x="150.0" y="496" width="443.4" height="20" rx="3" fill="#64748b"/>
+<text x="603.4" y="511" >0.9 µs</text>
+<text x="138" y="541" text-anchor="end">Luxon</text>
+<rect x="150.0" y="526" width="311.4" height="20" rx="3" fill="#64748b"/>
+<text x="471.4" y="541" >0.7 µs</text>
+<text x="138" y="571" text-anchor="end">Day.js</text>
+<rect x="150.0" y="556" width="460.0" height="20" rx="3" fill="#64748b"/>
+<text x="620.0" y="571" >1.0 µs</text>
+<text x="28" y="616" class="note">Node v26.15.1, one machine. Scripts are in compare/ in the repository.</text>
+</svg>
