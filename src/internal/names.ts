@@ -20,11 +20,26 @@ function formatter(
 // builds (e.g. official Bun 1.4.5) return empty month names for "iso8601".
 const ISO_NAMES_CALENDAR = "gregory";
 
+// Node's ICU aborts the process in `formatToParts` for a Scottish Gaelic short
+// month beside a year and no day. The standalone name is the same there.
+function crashes(
+    locale: string,
+    style: "long" | "short",
+    beside: "day" | "year"
+): boolean {
+    return (
+        beside === "year" &&
+        style === "short" &&
+        new Intl.Locale(locale).language === "gd"
+    );
+}
+
 /**
  * Localized month name. `source` is an ISO month number, or a date in a
  * non-ISO calendar. `beside` asks for the form used next to a day or year
  * number, falling back to the standalone name when that form is numeric or carries a
- * preposition (Catalan "de juny").
+ * preposition (Catalan "de juny"). Without `beside`, the nominative is returned
+ * even where the standalone name is the next-to-a-day form (Greek).
  */
 export function monthName(
     cache: FormatterCache,
@@ -42,16 +57,23 @@ export function monthName(
         timeZone: "UTC",
     };
     const key = `month|${locale}|${style}|${calendar}`;
-    if (beside) {
-        const part = formatter(cache, `${key}|${beside}`, locale, {
+    const besideName = (number: "day" | "year"): string | undefined => {
+        if (crashes(locale, style, number)) return undefined;
+        const part = formatter(cache, `${key}|${number}`, locale, {
             ...base,
-            [beside]: "numeric",
+            [number]: "numeric",
         })
             .formatToParts(value)
             .find(({ type }) => type === "month")?.value;
-        if (part && !/[\p{Nd}\s]/u.test(part)) return part;
+        return part && !/[\p{Nd}\s]/u.test(part) ? part : undefined;
+    };
+    if (beside) {
+        const name = besideName(beside);
+        if (name !== undefined) return name;
     }
-    return formatter(cache, key, locale, base).format(value);
+    const standalone = formatter(cache, key, locale, base).format(value);
+    if (beside || besideName("day") !== standalone) return standalone;
+    return besideName("year") ?? standalone;
 }
 
 /** Localized weekday name of an ISO day of week in `calendar`. */
