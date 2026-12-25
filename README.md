@@ -340,7 +340,7 @@ String(free[1]?.start); // "2026-06-15T11:30:00Z"
 
 The others are stronger where maturity matters. They run on older runtimes without a polyfill and have far larger ecosystems and longer track records. date-fns has many more helpers, and date-fns, Moment and Day.js ship their own locale data, where `stellar-time` relies on the runtime's `Intl`. [Moment is in maintenance mode](https://momentjs.com/docs/#/-project-status/).
 
-Migration guides: [date-fns](https://stellar-time.hamadeh.dev/guides/migrating-from-date-fns/), [Moment](https://stellar-time.hamadeh.dev/guides/migrating-from-moment/), [Luxon](https://stellar-time.hamadeh.dev/guides/migrating-from-luxon/) [Day.js](https://stellar-time.hamadeh.dev/guides/migrating-from-dayjs/) and [rrule](https://stellar-time.hamadeh.dev/guides/migrating-from-rrule/).
+Migration guides: [date-fns](https://stellar-time.hamadeh.dev/guides/migrating-from-date-fns/), [Moment](https://stellar-time.hamadeh.dev/guides/migrating-from-moment/), [Luxon](https://stellar-time.hamadeh.dev/guides/migrating-from-luxon/), [Day.js](https://stellar-time.hamadeh.dev/guides/migrating-from-dayjs/) and [rrule](https://stellar-time.hamadeh.dev/guides/migrating-from-rrule/).
 
 > **Change your format strings.** Years are `YYYY` and days are `DD`. Unknown letters pass through, so `yyyy-MM-dd` gives wrong output instead of an error. Pass `{ strict: true }` to `format` to throw and get a suggestion instead.
 
@@ -369,7 +369,7 @@ TypeScript 6 or 7 is required, with `ESNext.Temporal` (or `ESNext`) in `lib`. Ty
 
 ## Modules
 
-Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.7 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#220)).
+Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.7 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#230)).
 
 | Module                                                                                        | Use it to                                        |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |

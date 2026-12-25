@@ -294,3 +294,13 @@ Consumer bundles (Bun 1.4.5, browser, minified, gzip). Budgets are the measured 
 | root: namespace                        |       25,216 |         29,838 |     32,896 | all of the above                          |
 
 The `temporal-polyfill` cost is separate and not part of any figure here.
+
+## 2.3.0
+
+Consumer bundles from `bun run check:bundles` (Bun 1.4.5, browser, minified, gzip):
+
+| Bundle                  | 2.2.0 | 2.3.0 |
+| ----------------------- | ----: | ----: |
+| root: `format`          | 2,420 | 2,667 |
+| root: `isLeapYear`      |       |   392 |
+| named: recurrence rules |       | 6,638 |
