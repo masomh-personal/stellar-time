@@ -15,8 +15,6 @@ Lightweight solo-dev task tracker for `stellar-time`.
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
 
-- [ ] [P3] Check the README images on the npm page (added 2026-12-25)
-
 ## Waiting / Blocked
 
 - [ ] [P2] Recheck two moderate docs-only `minimatch` advisories when TypeDoc updates its `^10.2.5` range. Overriding to 11.0.13 breaks TypeDoc 0.28.20 (`mini.matchOne is not a function`). Remove the `css-what` override once SVGO and `css-select` accept ≥8.1.0 (added 2026-12-12)
@@ -27,6 +25,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P3] Checked that the images in the published npm README load (done 2026-12-25)
 - [x] [P1] Released v2.3.0: merged PR #8, published to npm; post-release npm, docs and browser checks passed on rerun after the npm attestation was briefly 404 (done 2026-12-25)
 - [x] [P1] Implement 2.3.0: `formatRange`, `listTimeZones`, `holidays`, cron `repeatedTimes`, `nthWeekdays`, recurrence sets, `eachOccurrenceInterval`, `describeRecurrence`, `calendars`, Greek months, `gd` crash fix, docs and `rrule` comparison (done 2026-12-25)
 - [x] [P1] Released v2.2.0: merged PR #7, published to npm; post-release npm, docs and browser checks passed (done 2026-12-25)
