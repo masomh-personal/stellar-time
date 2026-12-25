@@ -4,6 +4,7 @@ import { DAY_NS, NS_PER_SECOND } from "./internal/limits.js";
 import { pairWithNow } from "./internal/now.js";
 import {
     assertDuration,
+    assertNumber,
     assertOptionsObject,
     assertString,
     isPlainDate,
@@ -101,6 +102,31 @@ export interface CalendarRelativeOptions<
 export type DurationFormatStyle = "long" | "short" | "narrow" | "digital";
 
 /**
+ * Largest unit accepted by {@link DurationFormatOptions.largestUnit}, singular or plural.
+ */
+export type DurationBalanceUnit =
+    | "year"
+    | "month"
+    | "week"
+    | "day"
+    | "hour"
+    | "minute"
+    | "second"
+    | "millisecond"
+    | "microsecond"
+    | "nanosecond"
+    | "years"
+    | "months"
+    | "weeks"
+    | "days"
+    | "hours"
+    | "minutes"
+    | "seconds"
+    | "milliseconds"
+    | "microseconds"
+    | "nanoseconds";
+
+/**
  * Options for {@link formatDuration}.
  */
 export interface DurationFormatOptions {
@@ -112,6 +138,25 @@ export interface DurationFormatOptions {
      * Output length style. Defaults to `"long"`.
      */
     readonly style?: DurationFormatStyle;
+    /**
+     * Balance the duration up to this unit first, so that 5,400 seconds with
+     * `"hour"` reads "1 hour, 30 minutes".
+     */
+    readonly largestUnit?: DurationBalanceUnit;
+    /**
+     * Show at most this many consecutive units, counting from the largest
+     * nonzero one, rounding to nearest (ties away from zero). Weeks count only
+     * when present or requested. Not available with `"digital"`.
+     */
+    readonly maxUnits?: number;
+    /**
+     * Reference date, required by `Temporal` to balance to or from years,
+     * months or weeks.
+     */
+    readonly relativeTo?:
+        | Temporal.PlainDate
+        | Temporal.PlainDateTime
+        | Temporal.ZonedDateTime;
 }
 
 const UNIT_NS: Record<RelativeTimeUnit, bigint> = {
@@ -477,6 +522,90 @@ export function formatRelative(
     return formatter.format(value, unit);
 }
 
+function toDurationUnit(value: unknown): DurationUnit {
+    assertString(value, "options.largestUnit");
+    const singular = value.replace(/s$/, "");
+    const unit = DURATION_UNITS.find((candidate) => candidate === singular);
+    if (unit === undefined) {
+        throw new RangeError(
+            `Invalid largestUnit "${value}". Expected one of: ${DURATION_UNITS.join(", ")}.`
+        );
+    }
+    return unit;
+}
+
+function firstUnit(duration: Temporal.Duration): DurationUnit | undefined {
+    return DURATION_UNITS.find((unit) => duration[`${unit}s`] !== 0);
+}
+
+function roundDuration(
+    duration: Temporal.Duration,
+    largestUnit: DurationUnit,
+    smallestUnit: DurationUnit,
+    relativeTo: DurationFormatOptions["relativeTo"]
+): Temporal.Duration {
+    try {
+        return duration.round({
+            largestUnit,
+            smallestUnit,
+            roundingMode: "halfExpand",
+            ...(relativeTo === undefined ? {} : { relativeTo }),
+        });
+    } catch (error) {
+        if (relativeTo !== undefined) throw error;
+        throw new RangeError(
+            "Balancing to or from years, months or weeks requires options.relativeTo."
+        );
+    }
+}
+
+function assertRelativeTo(value: unknown): void {
+    if (
+        value !== undefined &&
+        !isPlainDate(value) &&
+        !isPlainDateTime(value) &&
+        !isZonedDateTime(value)
+    ) {
+        throw new TypeError(
+            "Expected options.relativeTo to be a Temporal.PlainDate, PlainDateTime or ZonedDateTime."
+        );
+    }
+}
+
+// Applies `largestUnit`, then drops everything below the `maxUnits`th unit.
+function balanceDuration(
+    duration: Temporal.Duration,
+    { largestUnit, maxUnits, relativeTo }: DurationFormatOptions
+): Temporal.Duration {
+    const largest =
+        largestUnit === undefined ? undefined : toDurationUnit(largestUnit);
+    const balanced =
+        largest === undefined
+            ? duration
+            : roundDuration(duration, largest, "nanosecond", relativeTo);
+    if (maxUnits === undefined) return balanced;
+    assertNumber(maxUnits, "options.maxUnits");
+    if (!Number.isSafeInteger(maxUnits) || maxUnits < 1) {
+        throw new RangeError(
+            "Expected options.maxUnits to be a positive integer."
+        );
+    }
+    const first = firstUnit(balanced);
+    if (first === undefined) return balanced;
+    const chain = DURATION_UNITS.filter(
+        (unit) =>
+            unit !== "week" ||
+            first === "week" ||
+            largest === "week" ||
+            balanced.weeks !== 0
+    );
+    const last = chain.indexOf(first) + maxUnits - 1;
+    const dropped = chain.slice(last + 1);
+    // Rounding only when it drops something keeps "2 weeks" free of relativeTo.
+    if (dropped.every((unit) => balanced[`${unit}s`] === 0)) return balanced;
+    return roundDuration(balanced, largest ?? first, chain[last]!, relativeTo);
+}
+
 /**
  * Formats a `Temporal.Duration` into a localized human-readable string using
  * `Intl.DurationFormat`, with a zero-dependency `Intl.NumberFormat` /
@@ -485,10 +614,10 @@ export function formatRelative(
  * and clock separators; exact punctuation depends on host locale data.
  *
  * @param duration - A `Temporal.Duration` instance.
- * @param options - Optional `locale` (default `"en-US"`) and `style` (`"long" | "short" | "narrow" | "digital"`, default `"long"`).
+ * @param options - Optional `locale` (default `"en-US"`), `style` (`"long" | "short" | "narrow" | "digital"`, default `"long"`), `largestUnit`, `maxUnits` and `relativeTo`. Without the last three the fields are shown as they are.
  * @returns The localized duration string (e.g., `"2 hours, 30 minutes"`).
  * @throws {TypeError} For invalid durations, invalid options objects or non-string locale or style.
- * @throws {RangeError} If `style` or `locale` is invalid.
+ * @throws {RangeError} If `style`, `locale`, `largestUnit` or `maxUnits` is invalid, `maxUnits` is combined with `"digital"`, or balancing calendar units lacks `relativeTo`.
  * @example
  * ```ts
  * import { formatDuration } from "stellar-time/relative";
@@ -497,6 +626,8 @@ export function formatRelative(
  *     locale: "en-US",
  *     style: "short",
  * }); // "2 hr, 30 min"
+ *
+ * formatDuration(Temporal.Duration.from({ seconds: 5400 }), { largestUnit: "hour" }); // "1 hour, 30 minutes"
  * ```
  */
 export function formatDuration(
@@ -515,11 +646,19 @@ export function formatDuration(
         );
     }
 
+    if (style === "digital" && options?.maxUnits !== undefined) {
+        throw new RangeError(
+            'options.maxUnits cannot be used with "digital" style.'
+        );
+    }
+    assertRelativeTo(options?.relativeTo);
+    const shown = balanceDuration(duration, options ?? {});
+
     // Node 22 lacks Intl.DurationFormat, so check at runtime.
     const DurationFormatCtor: typeof Intl.DurationFormat | undefined =
         Intl.DurationFormat;
     const hasNative = typeof DurationFormatCtor === "function";
-    const alwaysShowZeroSeconds = duration.blank && style !== "digital";
+    const alwaysShowZeroSeconds = shown.blank && style !== "digital";
     const cacheKey = `${hasNative ? (alwaysShowZeroSeconds ? "native-zero" : "native") : "fallback"}|${locale}|${style}`;
     const formatter = getOrCreateCached(durationFormatCache, cacheKey, () =>
         hasNative
@@ -532,5 +671,5 @@ export function formatDuration(
             : createFallbackDurationFormatter(locale, style)
     );
 
-    return formatter.format(duration);
+    return formatter.format(shown);
 }

@@ -82,6 +82,7 @@ export {
     type FormattableTemporal,
 } from "./format.js";
 export {
+    parseDuration,
     parseInstant,
     parseIsoDate,
     parseIsoWeekDate,
@@ -99,6 +100,7 @@ export {
     formatDuration,
     formatRelative,
     type CalendarRelativeOptions,
+    type DurationBalanceUnit,
     type DurationFormatOptions,
     type DurationFormatStyle,
     type RelativeTimeNumeric,
