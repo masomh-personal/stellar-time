@@ -4,13 +4,14 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "clean": "rm -rf .astro dist src/content/docs/api node_modules/.vite",
-        "dev": "bun run clean && astro dev",
+        "clean": "rm -rf .astro dist src/content/docs/api src/content/docs/changelog.md node_modules/.vite",
+        "changelog": "bun scripts/changelog.mjs",
+        "dev": "bun run clean && bun run changelog && astro dev",
         "typecheck": "astro check",
         "verify": "bun run typecheck && bun run build && bun run verify:links",
         "verify:links": "bun scripts/verify-site.mjs",
         "verify:lighthouse": "node scripts/lighthouse.mjs",
-        "build": "bun run clean && astro build",
+        "build": "bun run clean && bun run changelog && astro build",
         "preview": "bun run build && astro preview"
     },
     "dependencies": {

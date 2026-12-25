@@ -5,6 +5,7 @@ docs-site/node_modules/
 docs-site/.astro/
 docs-site/dist/
 docs-site/src/content/docs/api/
+docs-site/src/content/docs/changelog.md
 browser-verify/node_modules/
 browser-verify/dist/
 .DS_Store

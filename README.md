@@ -424,7 +424,7 @@ v2 keeps every v1 export but corrects some results, so read the [v2 migration gu
 
 ## Documentation
 
-[Guides](https://stellar-time.hamadeh.dev) · [API reference](https://stellar-time.hamadeh.dev/api/) · [Specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md) · [Changelog](https://github.com/masomh-personal/stellar-time/blob/main/CHANGELOG.md)
+[Guides](https://stellar-time.hamadeh.dev) · [API reference](https://stellar-time.hamadeh.dev/api/) · [Specification](https://github.com/masomh-personal/stellar-time/blob/main/docs/spec.md) · [Changelog](https://stellar-time.hamadeh.dev/changelog/)
 
 ## Contributing
 

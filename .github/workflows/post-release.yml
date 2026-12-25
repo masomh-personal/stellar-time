@@ -37,10 +37,12 @@ jobs:
                   VERSION: ${{ steps.version.outputs.value }}
               run: |
                   for attempt in $(seq 1 30); do
-                    if [ "$(npm view "stellar-time@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then exit 0; fi
+                    # Provenance attestations can appear after the version itself.
+                    if [ "$(npm view "stellar-time@$VERSION" version 2>/dev/null)" = "$VERSION" ] &&
+                      curl -fsS -o /dev/null "https://registry.npmjs.org/-/npm/v1/attestations/stellar-time@$VERSION"; then exit 0; fi
                     sleep 20
                   done
-                  echo "stellar-time@$VERSION is not on the registry after 10 minutes" >&2
+                  echo "stellar-time@$VERSION or its provenance is not on the registry after 10 minutes" >&2
                   exit 1
 
             # Registry tarball integrity, signatures and SLSA provenance, then the

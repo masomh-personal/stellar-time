@@ -255,6 +255,7 @@ export default defineConfig({
                     ],
                 },
                 { label: "API Overview", slug: "api" },
+                { label: "Changelog", slug: "changelog" },
                 typeDocSidebarGroup,
             ],
         }),

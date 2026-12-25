@@ -73,11 +73,20 @@ jobs:
               if: steps.plan.outputs.release == 'true'
               env:
                   VERSION: ${{ steps.plan.outputs.version }}
-              # The notes are this version's CHANGELOG section; generated notes are the fallback.
+              # The notes are this version's CHANGELOG section (generated notes are the
+              # fallback), followed by a link comparing with the previous release.
               run: |
                   notes="$RUNNER_TEMP/notes.md"
                   awk -v heading="## [$VERSION]" 'index($0, heading) == 1 { found = 1; next } /^## \[/ { found = 0 } found' CHANGELOG.md > "$notes"
-                  if grep -q '[^[:space:]]' "$notes"; then body=(--notes-file "$notes"); else body=(--generate-notes); fi
+                  previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+                  if grep -q '[^[:space:]]' "$notes"; then
+                      if [ -n "$previous" ]; then
+                          printf '\n**Full changelog:** %s/%s/compare/%s...v%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$VERSION" >> "$notes"
+                      fi
+                      body=(--notes-file "$notes")
+                  else
+                      body=(--generate-notes)
+                  fi
                   gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" "${body[@]}" --latest
 
             # Its own workflow so it can also be run by hand for any version.

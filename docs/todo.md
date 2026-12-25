@@ -25,6 +25,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P2] Release automation: compare links on GitHub releases, site changelog page built from `CHANGELOG.md`, test for a missing changelog section, post-release wait for provenance (done 2026-12-25)
 - [x] [P3] Checked that the images in the published npm README load (done 2026-12-25)
 - [x] [P1] Released v2.3.0: merged PR #8, published to npm; post-release npm, docs and browser checks passed on rerun after the npm attestation was briefly 404 (done 2026-12-25)
 - [x] [P1] Implement 2.3.0: `formatRange`, `listTimeZones`, `holidays`, cron `repeatedTimes`, `nthWeekdays`, recurrence sets, `eachOccurrenceInterval`, `describeRecurrence`, `calendars`, Greek months, `gd` crash fix, docs and `rrule` comparison (done 2026-12-25)
