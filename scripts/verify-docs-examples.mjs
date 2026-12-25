@@ -367,6 +367,14 @@ if (!existsSync(path.join(ROOT, "dist", "index.js"))) {
     );
 }
 
+// GitHub release notes and the site's changelog page are copied from this
+// section, so a version bump without it would publish empty notes.
+assert(
+    readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8").includes(
+        `\n## [${pkg.version}] - `
+    ),
+    `CHANGELOG.md has no section for version ${pkg.version}.`
+);
 await verifyReadmeModuleTable(expectedSlugs);
 const linkCount = verifyMarkdownLinks([
     path.join(ROOT, "README.md"),
