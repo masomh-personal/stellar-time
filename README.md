@@ -430,6 +430,8 @@ v2 keeps every v1 export but corrects some results, so read the [v2 migration gu
 
 Run `bun run verify` before sending a change. `bun run verify:ci` repeats it with the Bun version pinned in `package.json`, whose locale data can differ from yours.
 
+For a release, review the version's `CHANGELOG.md` entry. It supplies the GitHub release notes and must list at least one change before publication to npm.
+
 ## License
 
 [MIT](https://github.com/masomh-personal/stellar-time/blob/main/LICENSE)
