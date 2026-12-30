@@ -9,6 +9,19 @@ import {
 import { changes } from "./timezone.model.js";
 
 const extended = process.env.STELLAR_EXTENDED === "1";
+
+function offsetsAt(
+    wall: number,
+    lo: number,
+    hi: number,
+    before: number,
+    after: number
+): number[] {
+    if (wall < lo) return [before];
+    if (wall >= hi) return [after];
+    return [before, after];
+}
+
 for (const zone of [
     "UTC",
     "America/New_York",
@@ -25,13 +38,11 @@ for (const zone of [
     "Africa/Casablanca",
 ]) {
     test(`ICU offset changes and inverse wall mapping: ${zone}`, () => {
-        const start = extended
-            ? 1985
-            : zone === "Pacific/Apia"
-              ? 2011
-              : zone === "Asia/Kathmandu"
-                ? 1985
-                : 2024;
+        const firstYears: Record<string, number> = {
+            "Pacific/Apia": 2011,
+            "Asia/Kathmandu": 1985,
+        };
+        const start = extended ? 1985 : (firstYears[zone] ?? 2024);
         let count = 0;
         for (const { at, before, after } of changes(
             zone,
@@ -58,12 +69,9 @@ for (const zone of [
                     new Date(wall).toISOString().slice(0, -1)
                 );
                 const actual = classifyWallTime(plain, zone);
-                const offsets =
-                    wall < lo
-                        ? [before]
-                        : wall >= hi
-                          ? [after]
-                          : [before, after];
+                const offsets = offsetsAt(wall, lo, hi, before, after);
+                const transitionStatus =
+                    before < after ? "skipped" : "ambiguous";
                 expect(
                     [
                         actual.status,
@@ -72,11 +80,7 @@ for (const zone of [
                     ],
                     `${zone} ${plain}`
                 ).toEqual([
-                    offsets.length === 1
-                        ? "unique"
-                        : before < after
-                          ? "skipped"
-                          : "ambiguous",
+                    offsets.length === 1 ? "unique" : transitionStatus,
                     wall - Math.max(...offsets),
                     wall - Math.min(...offsets),
                 ]);

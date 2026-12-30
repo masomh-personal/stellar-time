@@ -501,7 +501,10 @@ export function subtract<I extends AnyInterval>(a: I, b: I): Result<I>[] {
 }
 
 function coalesce(items: Span[]): Span[] {
-    items.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+    items.sort((a, b) => {
+        if (a.start < b.start) return -1;
+        return a.start > b.start ? 1 : 0;
+    });
     const result: Span[] = [];
     for (const item of items) {
         const prev = result.at(-1);

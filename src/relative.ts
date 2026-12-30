@@ -659,7 +659,8 @@ export function formatDuration(
         Intl.DurationFormat;
     const hasNative = typeof DurationFormatCtor === "function";
     const alwaysShowZeroSeconds = shown.blank && style !== "digital";
-    const cacheKey = `${hasNative ? (alwaysShowZeroSeconds ? "native-zero" : "native") : "fallback"}|${locale}|${style}`;
+    const nativeKind = alwaysShowZeroSeconds ? "native-zero" : "native";
+    const cacheKey = `${hasNative ? nativeKind : "fallback"}|${locale}|${style}`;
     const formatter = getOrCreateCached(durationFormatCache, cacheKey, () =>
         hasNative
             ? new DurationFormatCtor(

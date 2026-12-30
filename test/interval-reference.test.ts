@@ -40,13 +40,13 @@ function runs(points: number[]): number[][] {
 
 for (const edge of ["min", "ordinary", "max"] as const) {
     const date = Temporal.PlainDate.from(
-        edge === "min"
-            ? "-271821-04-19"
-            : edge === "max"
-              ? "+275760-09-05"
-              : "2024-02-25"
+        {
+            min: "-271821-04-19",
+            ordinary: "2024-02-25",
+            max: "+275760-09-05",
+        }[edge]
     );
-    const ns = edge === "min" ? -max : edge === "max" ? max - 8n : -4n;
+    const ns = { min: -max, ordinary: -4n, max: max - 8n }[edge];
     const dates = indices.map((days) => date.add({ days }));
     const instants = indices.map((i) =>
         Temporal.Instant.fromEpochNanoseconds(ns + BigInt(i))
@@ -55,8 +55,7 @@ for (const edge of ["min", "ordinary", "max"] as const) {
         t.toZonedDateTimeISO("UTC").withCalendar("gregory")
     );
     for (const kind of ["date", "instant", "zoned"] as const) {
-        const points =
-            kind === "date" ? dates : kind === "instant" ? instants : zoned;
+        const points = { date: dates, instant: instants, zoned }[kind];
         const labels = points.map(String);
         if (edge !== "max")
             labels.push(

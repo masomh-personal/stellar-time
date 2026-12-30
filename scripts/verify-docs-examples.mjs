@@ -85,6 +85,19 @@ function extractExamples(filePath) {
     return examples;
 }
 
+function assertionFor(value, literal) {
+    if (literal.startsWith("[")) {
+        return {
+            actual: `Array.from(${value}, String)`,
+            expected: literal.slice(1, -1).split(", ").filter(Boolean),
+        };
+    }
+    if (/^\d{4}-|^\d\d:/.test(literal)) {
+        return { actual: `String(${value})`, expected: literal };
+    }
+    return { actual: value, expected: JSON.parse(literal) };
+}
+
 // Assert literal result comments on complete, top-level calls. Leave prose alone.
 function withAssertions(code) {
     const result =
@@ -92,18 +105,7 @@ function withAssertions(code) {
     return code.replace(result, (statement, binding, call, literal) => {
         const value = binding ?? call;
         const prefix = binding ? `${statement}\n` : "";
-        const temporal = /^\d{4}-|^\d\d:/.test(literal);
-        const array = literal.startsWith("[");
-        const actual = array
-            ? `Array.from(${value}, String)`
-            : temporal
-              ? `String(${value})`
-              : value;
-        const expected = array
-            ? literal.slice(1, -1).split(", ").filter(Boolean)
-            : temporal
-              ? literal
-              : JSON.parse(literal);
+        const { actual, expected } = assertionFor(value, literal);
         return `${prefix}__assert.deepEqual(${actual}, ${JSON.stringify(expected)});`;
     });
 }

@@ -50,16 +50,18 @@ function ordinal(n: number): string {
     return `${n}${suffix}`;
 }
 
+function position(n: number): string {
+    if (n > 0) return ordinal(n);
+    if (n === -1) return "last";
+    return `${ordinal(-n)} to last`;
+}
+
 // -1 is "last", -2 "2nd to last". Positive positions sort first.
 function positions(values: readonly number[]): string {
     const sorted = [...values].sort(
         (a, b) => Number(a < 0) - Number(b < 0) || (a < 0 ? b - a : a - b)
     );
-    return list(
-        sorted.map((n) =>
-            n > 0 ? ordinal(n) : n === -1 ? "last" : `${ordinal(-n)} to last`
-        )
-    );
+    return list(sorted.map(position));
 }
 
 // Wall-clock text in the rule's zone. The zone itself is not named.
@@ -111,11 +113,8 @@ function dayClause(rule: RecurrenceRule): string {
     const selectors =
         rule.nthWeekdays ?? (rule.nthWeekday ? [rule.nthWeekday] : undefined);
     if (selectors) {
-        const scope = months
-            ? ` of ${months}`
-            : frequency === "yearly"
-              ? " of the year"
-              : "";
+        const wholeYear = frequency === "yearly" ? " of the year" : "";
+        const scope = months ? ` of ${months}` : wholeYear;
         return ` on ${ordinalWeekdays(selectors)}${scope}`;
     }
 
@@ -135,11 +134,8 @@ function dayClause(rule: RecurrenceRule): string {
         return ` on ${days}${filter}${months ? `, only in ${months}` : ""}`;
     }
 
-    const scope = months
-        ? ` of ${months}`
-        : frequency === "yearly"
-          ? " of every month"
-          : "";
+    const everyMonth = frequency === "yearly" ? " of every month" : "";
+    const scope = months ? ` of ${months}` : everyMonth;
     if (weekdays) {
         const days = ` on every ${weekdays}`;
         return dayNumbers

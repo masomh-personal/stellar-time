@@ -1462,6 +1462,11 @@ export function addBusinessHours(
 // of consuming a duration. A symbol keeps caller-supplied `null` a TypeError.
 const NAVIGATE: unique symbol = Symbol("navigate");
 
+function searchLimit(reverse: boolean, navigating: boolean): bigint {
+    if (reverse) return -MAX_NS;
+    return navigating ? MAX_NS + 1n : MAX_NS;
+}
+
 function moveWorkingTime(
     start: Temporal.Instant | Temporal.ZonedDateTime,
     calendar: BusinessCalendar | undefined,
@@ -1485,11 +1490,7 @@ function moveWorkingTime(
     const ns = start.epochNanoseconds;
     if (duration !== NAVIGATE && !remainingNs) return at(ns);
     const from = reverse && duration === NAVIGATE ? ns + 1n : ns;
-    const limit = reverse
-        ? -MAX_NS
-        : duration === NAVIGATE
-          ? MAX_NS + 1n
-          : MAX_NS;
+    const limit = searchLimit(reverse, duration === NAVIGATE);
     if (remainingNs <= (reverse ? from - limit : limit - from)) {
         for (const [lo, hi] of workingSegments(from, limit, cal, true)) {
             if (duration === NAVIGATE) return at(reverse ? hi - 1n : lo);

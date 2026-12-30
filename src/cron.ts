@@ -298,12 +298,8 @@ function parseCronField(
             }
         } else {
             rangeStart = parseFieldAtom(base, min, max, names, fieldName);
-            rangeEnd =
-                slashParts.length === 2
-                    ? normalize !== undefined
-                        ? max - 1
-                        : max
-                    : rangeStart;
+            const stepEnd = normalize !== undefined ? max - 1 : max;
+            rangeEnd = slashParts.length === 2 ? stepEnd : rangeStart;
             if (rangeStart > rangeEnd) {
                 rangeEnd = max;
             }
@@ -657,7 +653,8 @@ function segmentMatch(
                 return result >= low && result <= high ? result : null;
             }
         }
-        const jump = selected ? 1 : direction === 1 ? length - day + 1 : day;
+        const toNextMonth = direction === 1 ? length - day + 1 : day;
+        const jump = selected ? 1 : toNextMonth;
         day += direction * jump;
         dayOfWeek = (dayOfWeek + 7 + direction * (jump % 7)) % 7;
         midnight += direction * jump * SECONDS_PER_DAY;
@@ -723,6 +720,16 @@ function segmentLookup(cron: CronExpression): (second: number) => Segment {
     };
 }
 
+function nearestHit(
+    actual: number | null,
+    projected: number | null,
+    forward: boolean
+): number | null {
+    if (actual === null) return projected;
+    if (projected === null) return actual;
+    return forward ? Math.min(actual, projected) : Math.max(actual, projected);
+}
+
 function searchRuns(
     cron: CronExpression,
     boundary: bigint,
@@ -736,13 +743,8 @@ function searchRuns(
     const forward = direction === 1;
     const remainder = boundary % NS_PER_SECOND;
     let cursor = Number(boundary / NS_PER_SECOND);
-    if (
-        remainder === 0n
-            ? !inclusive
-            : forward
-              ? remainder > 0n
-              : remainder < 0n
-    ) {
+    const truncatedBehind = forward ? remainder > 0n : remainder < 0n;
+    if (remainder === 0n ? !inclusive : truncatedBehind) {
         cursor += direction;
     }
     const limit = forward
@@ -787,14 +789,7 @@ function searchRuns(
                       direction,
                       -before
                   );
-        const hit =
-            actual === null
-                ? projected
-                : projected === null
-                  ? actual
-                  : forward
-                    ? Math.min(actual, projected)
-                    : Math.max(actual, projected);
+        const hit = nearestHit(actual, projected, forward);
         if (hit !== null) {
             if (
                 reject &&

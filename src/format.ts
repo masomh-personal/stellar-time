@@ -96,17 +96,20 @@ function toPlainDate(value: Dated): Temporal.PlainDate {
     return isPlainDate(value) ? value : value.toPlainDate();
 }
 
+function monthSource(
+    value: Dated | Temporal.PlainYearMonth
+): number | Temporal.PlainDate {
+    if (value.calendarId === "iso8601") return value.month;
+    if (isPlainYearMonth(value)) return value.toPlainDate({ day: 1 });
+    return toPlainDate(value);
+}
+
 function localizedMonth(
     value: Dated | Temporal.PlainYearMonth,
     { locale, withDay }: NameContext,
     style: "long" | "short"
 ): string {
-    const source =
-        value.calendarId === "iso8601"
-            ? value.month
-            : isPlainYearMonth(value)
-              ? value.toPlainDate({ day: 1 })
-              : toPlainDate(value);
+    const source = monthSource(value);
     return monthName(
         intlFormatCache,
         source,
@@ -567,13 +570,19 @@ function readFields(
     return shown ? fields : { ...defaultFields(kind), ...fields };
 }
 
+function wallClockOf(
+    value: unknown
+): Temporal.PlainDate | Temporal.PlainDateTime {
+    if (isPlainTime(value)) {
+        return new Temporal.PlainDate(2000, 1, 1).toPlainDateTime(value);
+    }
+    if (isPlainYearMonth(value)) return value.toPlainDate({ day: 1 });
+    return value as Temporal.PlainDate | Temporal.PlainDateTime;
+}
+
 // The same wall clock in UTC, so plain values ignore the host time zone.
 function epochOfPlain(value: unknown): number {
-    const wall = isPlainTime(value)
-        ? new Temporal.PlainDate(2000, 1, 1).toPlainDateTime(value)
-        : isPlainYearMonth(value)
-          ? value.toPlainDate({ day: 1 })
-          : (value as Temporal.PlainDate | Temporal.PlainDateTime);
+    const wall = wallClockOf(value);
     return wall.toZonedDateTime("UTC").epochMilliseconds;
 }
 
