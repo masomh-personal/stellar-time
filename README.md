@@ -53,6 +53,8 @@ Maintained by a professional software engineer ([@masomh-personal](https://githu
 
 ## Install
 
+> **Upgrading from 2.x?** 3.0.0 can give a different result for the same input. Read [From 2.x to 3.0](#from-2x-to-30) first.
+
 ```bash
 npm install stellar-time # or: bun add, pnpm add
 ```
@@ -418,9 +420,50 @@ Each is a subpath such as `stellar-time/format`, and also exported from `stellar
 
 ## Upgrading
 
-From 2.x: one behavior change. `formatCalendarRelative` with `unit: "day"` counts calendar dates for `PlainDateTime` and `ZonedDateTime`, so 23:00 to 01:00 the next day is "tomorrow", where it used to round to "today". The [changelog](https://stellar-time.hamadeh.dev/changelog/) shows how to keep the old count.
+### From 2.x to 3.0
 
-From 2.2 or earlier, also note that Greek output changed: `format` writes a month without a day in the nominative (`Μάρτιος 2026`).
+> **3.0.0 is a major release because the same input can now give a different result.** Semantic versioning calls that a major, so a `^2` range never picks it up. You choose when to upgrade.
+
+**Why we changed it:** rounding called Monday 23:00 to Tuesday 01:00 "today". That is wrong for reminders and bookings, and the name `formatCalendarRelative` promises calendar days.
+
+| `formatCalendarRelative` with `unit: "day"` | 2.x        | 3.0        |
+| ------------------------------------------- | ---------- | ---------- |
+| Monday 23:00 to Tuesday 01:00               | "today"    | "tomorrow" |
+| Monday 08:00 to Monday 22:00                | "tomorrow" | "today"    |
+
+**Who is affected**
+
+- Callers of `formatCalendarRelative` with `unit: "day"` on `PlainDateTime` or `ZonedDateTime` values
+- Callers of `parsePlainDate` or `parsePlainDateTime` whose pattern uses `MMMM` and also escapes `[MMMM]`, or does the same with `MMM` and `[MMM]`. 2.x wrongly read the escaped text as a month name. 3.0 reads it as those letters
+
+Everyone else needs no code changes. The public types and exports match 2.3.0.
+
+**What to do**
+
+- To keep the old day count, round the difference yourself:
+
+```ts
+import { formatCalendarRelative } from "stellar-time/relative";
+
+const now = Temporal.PlainDateTime.from("2026-06-15T23:00");
+const target = now.add({ hours: 2 });
+formatCalendarRelative(target, { now, unit: "day" }); // "tomorrow"
+
+// The 2.x result. Pass the same locale and style you use today.
+const { days } = now.until(target, {
+    largestUnit: "day",
+    smallestUnit: "day",
+    roundingMode: "halfExpand",
+});
+new Intl.RelativeTimeFormat("en-US", { numeric: "auto" }).format(days, "day"); // "today"
+```
+
+- If an affected parse pattern received month names where it escapes the token, update the input or the pattern
+- Upgrade to get the faster month-name parsing and the long-input fix. They ship only in 3.x
+
+### From 2.2 or Earlier
+
+Greek output changed: `format` writes a month without a day in the nominative (`Μάρτιος 2026`).
 
 ### From v1
 

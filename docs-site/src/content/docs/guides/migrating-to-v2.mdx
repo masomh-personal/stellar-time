@@ -7,7 +7,7 @@ description: Breaking changes, replacements and new APIs in stellar-time 2.0, wi
 
 Every snippet in this guide runs against the current release in CI, on native Temporal and on `temporal-polyfill`.
 
-Going on to 3.0? It changes one result: `formatCalendarRelative` with `unit: "day"` counts calendar dates. See the [changelog](/changelog/).
+Going on to 3.0? Two behaviors change: `formatCalendarRelative` with `unit: "day"` counts calendar dates, and an escaped `[MMMM]` or `[MMM]` is now literal text in a parse pattern that also uses that token. See the [changelog](/changelog/).
 
 ## Upgrade checklist
 
