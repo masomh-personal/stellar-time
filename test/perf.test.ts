@@ -405,6 +405,46 @@ describe("performance & algorithmic complexity guards", () => {
         }
     });
 
+    test("parse: input longer than the pattern is rejected without folding names", () => {
+        const locales = ["en-US", "fr-FR", "tr-TR", "el-GR", "ja-JP"];
+        const parse = (input: string, locale: string) => () =>
+            parsePlainDate(input, "D MMMM YYYY", { locale });
+        // Compiling a pattern folds its names, so do that before counting.
+        for (const locale of locales) {
+            expect(parse("x", locale)).toThrow(RangeError);
+        }
+        const long = "1".repeat(100_000);
+
+        using lowering = spyOn(String.prototype, "toLocaleLowerCase");
+        for (const locale of locales) {
+            expect(parse(long, locale)).toThrow(RangeError);
+        }
+
+        expect(lowering.mock.calls.length).toBe(0);
+    });
+
+    test("parse: ASCII month names fold only the captured name", () => {
+        parsePlainDate("15 June 2026", "D MMMM YYYY");
+
+        using lowering = spyOn(String.prototype, "toLocaleLowerCase");
+        parsePlainDate("15 June 2026", "D MMMM YYYY");
+
+        expect(lowering.mock.calls.length).toBe(2);
+    });
+
+    test("format: ISO month and weekday names are formatted once", () => {
+        const date = Temporal.PlainDate.from("2026-06-15");
+        format(date, "dddd D MMMM YYYY");
+
+        // Month names come from `formatToParts`, weekday names from `format`.
+        // Both build the `Date` they format, so none is built on a cache hit.
+        using dates = spyOn(Date, "UTC");
+        const result = format(date, "dddd D MMMM YYYY");
+
+        expect(result).toBe("Monday 15 June 2026");
+        expect(dates.mock.calls.length).toBe(0);
+    });
+
     test("business: holiday counting and shifts do not walk every day", () => {
         const cal = createBusinessCalendar({
             holidays: [{ kind: "fixed", month: 7, day: 4 }],

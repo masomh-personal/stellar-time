@@ -67,6 +67,9 @@ type ParseToken =
 
 type MonthNameToken = "MMMM" | "MMM";
 
+/** Regex source, or a name token to fill in per input. An object, so that no literal can pass for one. */
+type RegexPart = string | MonthNames;
+
 interface MonthNames {
     /** Case-folded name to month number. */
     readonly byName: ReadonlyMap<string, number>;
@@ -75,6 +78,8 @@ interface MonthNames {
 }
 
 interface CompiledPattern {
+    /** Longest input the pattern can match, in UTF-16 code units. */
+    readonly maxInputLength: number;
     /** The matcher for `input`; only month names make it depend on the input. */
     readonly regexFor: (input: string) => RegExp;
     readonly tokens: readonly ParseToken[];
@@ -99,26 +104,29 @@ interface ParsedFields {
 const nameFormatCache: FormatterCache = new Map();
 const compiledPatternCache = new Map<string, CompiledPattern>();
 
-const TOKEN_CAPTURE: Record<Exclude<ParseToken, MonthNameToken>, string> = {
-    YYYY: "(-?\\d{4})",
-    YY: "(\\d{2})",
-    MM: "(\\d{2})",
-    M: "(\\d{1,2})",
-    DD: "(\\d{2})",
-    D: "(\\d{1,2})",
-    HH: "(\\d{2})",
-    H: "(\\d{1,2})",
-    hh: "(\\d{2})",
-    h: "(\\d{1,2})",
-    mm: "(\\d{2})",
-    m: "(\\d{1,2})",
-    ss: "(\\d{2})",
-    s: "(\\d{1,2})",
-    SSS: "(\\d{3})",
-    SSSSSS: "(\\d{6})",
-    SSSSSSSSS: "(\\d{9})",
-    A: "(AM|PM)",
-    a: "(am|pm)",
+const TOKEN_CAPTURE: Record<
+    Exclude<ParseToken, MonthNameToken>,
+    { readonly source: string; readonly maxLength: number }
+> = {
+    YYYY: { source: "(-?\\d{4})", maxLength: 5 },
+    YY: { source: "(\\d{2})", maxLength: 2 },
+    MM: { source: "(\\d{2})", maxLength: 2 },
+    M: { source: "(\\d{1,2})", maxLength: 2 },
+    DD: { source: "(\\d{2})", maxLength: 2 },
+    D: { source: "(\\d{1,2})", maxLength: 2 },
+    HH: { source: "(\\d{2})", maxLength: 2 },
+    H: { source: "(\\d{1,2})", maxLength: 2 },
+    hh: { source: "(\\d{2})", maxLength: 2 },
+    h: { source: "(\\d{1,2})", maxLength: 2 },
+    mm: { source: "(\\d{2})", maxLength: 2 },
+    m: { source: "(\\d{1,2})", maxLength: 2 },
+    ss: { source: "(\\d{2})", maxLength: 2 },
+    s: { source: "(\\d{1,2})", maxLength: 2 },
+    SSS: { source: "(\\d{3})", maxLength: 3 },
+    SSSSSS: { source: "(\\d{6})", maxLength: 6 },
+    SSSSSSSSS: { source: "(\\d{9})", maxLength: 9 },
+    A: { source: "(AM|PM)", maxLength: 2 },
+    a: { source: "(am|pm)", maxLength: 2 },
 };
 
 const DATE_PARSE_TOKENS = new Set<ParseToken>([
@@ -149,6 +157,8 @@ const TIME_PARSE_TOKENS = new Set<ParseToken>([
 ]);
 
 const VALID_OFFSET_POLICIES = new Set(["ignore", "use", "prefer", "reject"]);
+const ASCII_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
 function escapeRegexLiteral(literal: string): string {
     return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -190,8 +200,22 @@ function monthNames(token: MonthNameToken, locale: string): MonthNames {
     return { byName, maxLength };
 }
 
+function isAscii(text: string): boolean {
+    return !/\P{ASCII}/u.test(text);
+}
+
+// Longest first, so a name wins over its own prefix. `(?!)` never matches.
+function alternation(
+    names: Iterable<string>,
+    toSource: (name: string) => string
+): string {
+    const longestFirst = [...names].sort((a, b) => b.length - a.length);
+    const sources = longestFirst.map(toSource);
+    return `(${sources.join("|") || "(?!)"})`;
+}
+
 // A regex cannot compare by locale, so list the parts of `input` that are
-// month names. Longest first; literals around them stay case-sensitive.
+// month names. Literals around them stay case-sensitive.
 function namesSource(
     input: string,
     { byName, maxLength }: MonthNames,
@@ -205,15 +229,53 @@ function namesSource(
             if (byName.has(foldCase(text, locale))) found.add(text);
         }
     }
-    const alternatives = Array.from(found, escapeRegexLiteral).sort(
-        (a, b) => b.length - a.length
+    return alternation(found, escapeRegexLiteral);
+}
+
+// The "i" flag would also ignore the case of literals.
+function anyCaseSource(name: string): string {
+    const chars = Array.from(name, (char) => {
+        const upper = char.toUpperCase();
+        return upper === char ? escapeRegexLiteral(char) : `[${char}${upper}]`;
+    });
+    return chars.join("");
+}
+
+// Replaces each month name part with its regex source, built once per token.
+function fillNames(
+    parts: readonly RegexPart[],
+    sourceOf: (names: MonthNames) => string
+): RegExp {
+    const sources = new Map<MonthNames, string>();
+    const filled = parts.map((part) => {
+        if (typeof part === "string") return part;
+        const source = sources.get(part) ?? sourceOf(part);
+        sources.set(part, source);
+        return source;
+    });
+    return new RegExp(filled.join(""));
+}
+
+// One regex for every ASCII input. Impossible for non-ASCII names, and for
+// Turkic casing, where "I" is not the capital of "i".
+function asciiNamesRegex(
+    parts: readonly RegexPart[],
+    months: CompiledPattern["months"],
+    locale: string
+): RegExp | undefined {
+    const foldedLetters = foldCase(ASCII_LETTERS, locale);
+    if (foldedLetters !== ASCII_LETTERS.toLowerCase()) return undefined;
+    const names = [...months.values()].flatMap(({ byName }) => [
+        ...byName.keys(),
+    ]);
+    if (!names.every(isAscii)) return undefined;
+    return fillNames(parts, ({ byName }) =>
+        alternation(byName.keys(), anyCaseSource)
     );
-    // `(?!)` never matches.
-    return `(${alternatives.join("|") || "(?!)"})`;
 }
 
 function buildMatcher(
-    parts: readonly (string | MonthNameToken)[],
+    parts: readonly RegexPart[],
     months: CompiledPattern["months"],
     locale: string
 ): CompiledPattern["regexFor"] {
@@ -221,18 +283,11 @@ function buildMatcher(
         const regex = new RegExp(parts.join(""));
         return () => regex;
     }
+    const asciiRegex = asciiNamesRegex(parts, months, locale);
     return (input) => {
-        const sources = new Map(
-            Array.from(months, ([token, names]) => [
-                token,
-                namesSource(input, names, locale),
-            ])
-        );
-        return new RegExp(
-            parts
-                .map((part) => sources.get(part as MonthNameToken) ?? part)
-                .join("")
-        );
+        // Non-ASCII text such as "ſ" can fold to an ASCII name.
+        if (asciiRegex && isAscii(input)) return asciiRegex;
+        return fillNames(parts, (names) => namesSource(input, names, locale));
     };
 }
 
@@ -249,14 +304,15 @@ function compilePattern(
         validateBrackets(pattern, "parse");
         const tokens: ParseToken[] = [];
         const months = new Map<MonthNameToken, MonthNames>();
-        // Regex sources, with name tokens left to fill in per input.
-        const parts: string[] = ["^"];
+        const parts: RegexPart[] = ["^"];
         let lastIndex = 0;
+        let maxInputLength = 0;
         let variableToken: ParseToken | undefined;
 
         function appendLiteral(literal: string): void {
             // Empty escapes, digits and fixed-width fields cannot delimit two variable fields.
             if (/\D/.test(literal)) variableToken = undefined;
+            maxInputLength += literal.length;
             parts.push(escapeRegexLiteral(literal));
         }
 
@@ -296,14 +352,17 @@ function compilePattern(
                         variableToken = undefined;
                     }
                     months.set(token, names);
-                    parts.push(token);
+                    maxInputLength += names.maxLength;
+                    parts.push(names);
                 } else {
                     if (token === "A" || token === "a") {
                         variableToken = undefined;
                     } else if (token.length === 1) {
                         setVariable(token);
                     }
-                    parts.push(TOKEN_CAPTURE[token]);
+                    const capture = TOKEN_CAPTURE[token];
+                    maxInputLength += capture.maxLength;
+                    parts.push(capture.source);
                 }
                 tokens.push(token);
             }
@@ -311,12 +370,12 @@ function compilePattern(
         }
 
         if (lastIndex < pattern.length) {
-            parts.push(escapeRegexLiteral(pattern.slice(lastIndex)));
+            appendLiteral(pattern.slice(lastIndex));
         }
         parts.push("$");
 
         const regexFor = buildMatcher(parts, months, locale);
-        return { regexFor, tokens, locale, months };
+        return { maxInputLength, regexFor, tokens, locale, months };
     });
 }
 
@@ -339,7 +398,9 @@ function extractFields(
     compiled: CompiledPattern,
     twoDigitYearBase: number
 ): ParsedFields {
-    const match = compiled.regexFor(input).exec(input);
+    // Longer input cannot match, so it never reaches the name comparisons.
+    const canMatch = input.length <= compiled.maxInputLength;
+    const match = canMatch ? compiled.regexFor(input).exec(input) : null;
     if (match === null) {
         throw new RangeError(
             `Input "${input}" does not match pattern "${pattern}".`
