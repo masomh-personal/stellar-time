@@ -5,11 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-31
+
+Calendar days that count the calendar, and much faster month names.
+
+### Breaking Changes
+
+- **`formatCalendarRelative` with `unit: "day"` counts calendar dates.** For `PlainDateTime` and `ZonedDateTime` it no longer rounds to the nearest day, so Monday 23:00 to Tuesday 01:00 is "tomorrow" (before: "today"). `PlainDate` targets, the `week`, `month` and `year` units and `formatRelative` are unchanged.
+    - **Migrating:** if you want the old rounded count, use `now.until(target, { largestUnit: "day", smallestUnit: "day", roundingMode: "halfExpand" })` and format its `days` with `new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day")`. `numeric: "auto"`, the default here, reproduces the old wording such as "today" and "tomorrow".
+
+### Performance
+
+- Parsing `MMMM` and `MMM` in locales whose month names are ASCII, such as `en-US`, takes about 1 µs for ASCII input (before: 10 µs on Node 26 and 46 µs on Bun 1.5, on one machine).
+- Formatted ISO month and weekday names are cached.
+
+### Fixed
+
+- Escaped month tokens are now literal: `[MMMM]` and `[MMM]` in a parse pattern match those letters, not a month name.
+- Parsing rejects input longer than the pattern can match before comparing month names. A 100,000-character input took a second or more and now takes under a millisecond.
 
 ### Maintenance
 
 - GitHub releases use the reviewed changelog entry. Publication stops before npm if it contains no change bullets.
+
+[Full Changelog](https://github.com/masomh-personal/stellar-time/compare/v2.3.0...v3.0.0)
 
 ## [2.3.0] - 2026-12-25
 
