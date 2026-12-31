@@ -7,40 +7,40 @@
 <text x="28" y="98" ><tspan class="task">Cron scheduling</tspan><tspan class="note" dx="10">find the next run</tspan></text>
 <text x="802" y="98" text-anchor="end" class="ours">3.8× smaller with built-in Temporal</text>
 <text x="138" y="131" text-anchor="end" class="ours">stellar-time</text>
-<rect x="150.0" y="116" width="52.5" height="20" rx="3" fill="#f5b971"/>
-<rect x="202.5" y="116" width="290.7" height="20" rx="3" fill="#7c5c34"/>
-<text x="503.2" y="131" class="ours">3.7 kB<tspan class="note" dx="6">+20.3 kB polyfill</tspan></text>
+<rect x="150.0" y="116" width="53.3" height="20" rx="3" fill="#f5b971"/>
+<rect x="203.3" y="116" width="291.1" height="20" rx="3" fill="#7c5c34"/>
+<text x="504.4" y="131" class="ours">3.7 kB<tspan class="note" dx="6">+20.2 kB polyfill</tspan></text>
 <text x="138" y="161" text-anchor="end">croner</text>
-<rect x="150.0" y="146" width="201.1" height="20" rx="3" fill="#64748b"/>
-<text x="361.1" y="161" >14.1 kB</text>
+<rect x="150.0" y="146" width="201.2" height="20" rx="3" fill="#64748b"/>
+<text x="361.2" y="161" >13.9 kB</text>
 <text x="138" y="191" text-anchor="end">cron-parser</text>
 <rect x="150.0" y="176" width="460.0" height="20" rx="3" fill="#64748b"/>
-<text x="620.0" y="191" >32.2 kB</text>
+<text x="620.0" y="191" >31.9 kB</text>
 <rect x="12.0" y="230" width="806.0" height="116" rx="10" class="panel"/>
 <text x="28" y="258" ><tspan class="task">Recurrence</tspan><tspan class="note" dx="10">read and expand an RRULE</tspan></text>
 <text x="802" y="258" text-anchor="end" class="ours">2.4× smaller with built-in Temporal</text>
 <text x="138" y="291" text-anchor="end" class="ours">stellar-time</text>
-<rect x="150.0" y="276" width="101.8" height="20" rx="3" fill="#f5b971"/>
-<rect x="251.8" y="276" width="358.2" height="20" rx="3" fill="#7c5c34"/>
-<text x="620.0" y="291" class="ours">5.8 kB<tspan class="note" dx="6">+20.3 kB polyfill</tspan></text>
+<rect x="150.0" y="276" width="102.3" height="20" rx="3" fill="#f5b971"/>
+<rect x="252.3" y="276" width="357.7" height="20" rx="3" fill="#7c5c34"/>
+<text x="620.0" y="291" class="ours">5.8 kB<tspan class="note" dx="6">+20.2 kB polyfill</tspan></text>
 <text x="138" y="321" text-anchor="end">rrule</text>
-<rect x="150.0" y="306" width="241.7" height="20" rx="3" fill="#64748b"/>
-<text x="401.7" y="321" >13.7 kB</text>
+<rect x="150.0" y="306" width="240.9" height="20" rx="3" fill="#64748b"/>
+<text x="400.9" y="321" >13.6 kB</text>
 <rect x="12.0" y="360" width="806.0" height="176" rx="10" class="panel"/>
 <text x="28" y="388" ><tspan class="task">Parsing and formatting</tspan><tspan class="note" dx="10">read and write a date</tspan></text>
-<text x="802" y="388" text-anchor="end" class="ours">1.1× smaller with built-in Temporal</text>
+<text x="802" y="388" text-anchor="end" class="ours"></text>
 <text x="138" y="421" text-anchor="end" class="ours">stellar-time</text>
-<rect x="150.0" y="406" width="83.0" height="20" rx="3" fill="#f5b971"/>
-<rect x="233.0" y="406" width="377.0" height="20" rx="3" fill="#7c5c34"/>
-<text x="620.0" y="421" class="ours">4.5 kB<tspan class="note" dx="6">+20.3 kB polyfill</tspan></text>
+<rect x="150.0" y="406" width="89.7" height="20" rx="3" fill="#f5b971"/>
+<rect x="239.7" y="406" width="370.3" height="20" rx="3" fill="#7c5c34"/>
+<text x="620.0" y="421" class="ours">4.9 kB<tspan class="note" dx="6">+20.2 kB polyfill</tspan></text>
 <text x="138" y="451" text-anchor="end">date-fns</text>
-<rect x="150.0" y="436" width="176.6" height="20" rx="3" fill="#64748b"/>
-<text x="336.6" y="451" >9.5 kB</text>
+<rect x="150.0" y="436" width="173.7" height="20" rx="3" fill="#64748b"/>
+<text x="333.7" y="451" >9.5 kB</text>
 <text x="138" y="481" text-anchor="end">Luxon</text>
-<rect x="150.0" y="466" width="415.3" height="20" rx="3" fill="#64748b"/>
-<text x="575.3" y="481" >22.4 kB</text>
+<rect x="150.0" y="466" width="408.9" height="20" rx="3" fill="#64748b"/>
+<text x="568.9" y="481" >22.3 kB</text>
 <text x="138" y="511" text-anchor="end">Day.js</text>
-<rect x="150.0" y="496" width="94.5" height="20" rx="3" fill="#64748b"/>
-<text x="254.5" y="511" >5.1 kB</text>
+<rect x="150.0" y="496" width="93.6" height="20" rx="3" fill="#64748b"/>
+<text x="253.6" y="511" >5.1 kB</text>
 <text x="28" y="556" class="note">The polyfill is needed only where Temporal is missing (Node 22/24, older Safari, Hermes).</text>
 </svg>

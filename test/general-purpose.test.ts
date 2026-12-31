@@ -203,6 +203,19 @@ describe("isToday, isPast, isFuture", () => {
         expect(isFuture(noon.add({ hours: 1 }), { now: noon })).toBe(true);
     });
 
+    test.each([
+        ["past Instant", zoned.subtract({ hours: 1 }).toInstant(), true],
+        ["past ZonedDateTime", zoned.subtract({ hours: 1 }), true],
+        ["future Instant", zoned.add({ hours: 1 }).toInstant(), false],
+        ["future ZonedDateTime", zoned.add({ hours: 1 }), false],
+    ])("tells a %s from its opposite", (_name, value, past) => {
+        const expected = [past, !past];
+        const result = [isPast, isFuture].map((is) =>
+            is(value, { now: zoned })
+        );
+        expect(result).toEqual(expected);
+    });
+
     test("views now in the value's zone and ignores calendars", () => {
         const now = Temporal.Instant.from("2026-06-16T02:00Z");
         const expected = true;

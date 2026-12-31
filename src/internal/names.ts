@@ -20,6 +20,15 @@ function formatter(
 // builds (e.g. official Bun 1.4.5) return empty month names for "iso8601".
 const ISO_NAMES_CALENDAR = "gregory";
 
+// `Intl` formatting is slow and ISO names are a small fixed set: 72 month and
+// 21 weekday forms per locale.
+const isoNames = new Map<string, string>();
+const ISO_NAMES_MAX_SIZE = 1_024;
+
+function isoName(key: string, create: () => string): string {
+    return getOrCreateCached(isoNames, key, create, ISO_NAMES_MAX_SIZE);
+}
+
 // Node's ICU aborts the process in `formatToParts` for a Scottish Gaelic short
 // month beside a year and no day. The standalone name is the same there.
 function crashes(
@@ -47,6 +56,22 @@ export function monthName(
     locale: string,
     style: "long" | "short",
     beside?: "day" | "year"
+): string {
+    if (typeof source !== "number") {
+        return formatMonthName(cache, source, locale, style, beside);
+    }
+    const key = `month|${locale}|${style}|${beside}|${source}`;
+    return isoName(key, () =>
+        formatMonthName(cache, source, locale, style, beside)
+    );
+}
+
+function formatMonthName(
+    cache: FormatterCache,
+    source: number | Temporal.PlainDate,
+    locale: string,
+    style: "long" | "short",
+    beside: "day" | "year" | undefined
 ): string {
     const iso = typeof source === "number";
     const calendar = iso ? ISO_NAMES_CALENDAR : source.calendarId;
@@ -85,12 +110,18 @@ export function weekdayName(
 ): string {
     const iso = date.calendarId === "iso8601";
     const calendar = iso ? ISO_NAMES_CALENDAR : date.calendarId;
-    // 2024-01-01 is a Monday (dayOfWeek === 1), so day 1..7 maps Monday..Sunday.
-    return formatter(cache, `weekday|${locale}|${style}|${calendar}`, locale, {
+    const key = `weekday|${locale}|${style}|${calendar}`;
+    const options: Intl.DateTimeFormatOptions = {
         weekday: style,
         calendar,
         timeZone: "UTC",
-    }).format(iso ? new Date(Date.UTC(2024, 0, date.dayOfWeek, 12)) : date);
+    };
+    if (!iso) return formatter(cache, key, locale, options).format(date);
+    return isoName(`${key}|${date.dayOfWeek}`, () => {
+        // 2024-01-01 is a Monday (dayOfWeek === 1), so day 1..7 maps Monday..Sunday.
+        const value = new Date(Date.UTC(2024, 0, date.dayOfWeek, 12));
+        return formatter(cache, key, locale, options).format(value);
+    });
 }
 
 /** Localized time zone name at the instant of `zdt`, or its offset. */

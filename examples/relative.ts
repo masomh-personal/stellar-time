@@ -37,3 +37,13 @@ console.log(
         locale: "en-US",
     })}`
 );
+
+// Calendar days ignore the clock: two hours apart, but on the next date.
+const lateShift = Temporal.PlainDateTime.from("2026-06-15T23:00");
+console.log(
+    `Standup: ${formatCalendarRelative(lateShift.add({ hours: 2 }), {
+        now: lateShift,
+        unit: "day",
+        locale: "en-US",
+    })}`
+);

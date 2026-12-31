@@ -304,3 +304,17 @@ Consumer bundles from `bun run check:bundles` (Bun 1.4.5, browser, minified, gzi
 | root: `format`          | 2,420 | 2,667 |
 | root: `isLeapYear`      |       |   392 |
 | named: recurrence rules |       | 6,638 |
+
+## 3.0.0
+
+Consumer bundles from `bun run check:bundles` (Bun 1.5.0, browser, minified, gzip). The 2.3.0 column is the released source rebuilt with the same Bun.
+
+| Bundle                                 |  2.3.0 |  3.0.0 |
+| -------------------------------------- | -----: | -----: |
+| root: `format`                         |  2,669 |  2,757 |
+| root: `isLeapYear`                     |    389 |    391 |
+| module: `parse`                        |  4,765 |  5,135 |
+| app: parse, business, format, interval |  9,085 |  9,479 |
+| root: namespace                        | 36,403 | 36,848 |
+
+`parse` grew for the cached month-name regex and `format` for the name cache. Every bundle is inside its budget.

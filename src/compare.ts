@@ -440,7 +440,7 @@ function sortTemporal<T extends TemporalComparable>(
  * Returns a new array containing `values` sorted in ascending order without
  * mutating the input.
  *
- * Time complexity: O(n log n).
+ * Time complexity: O(n log n). Space complexity: O(n).
  *
  * @param values - Iterable of comparable `Temporal` values of the same type.
  * @returns A new array sorted in ascending order.
@@ -465,7 +465,7 @@ export function sortAsc<T extends TemporalComparable>(
  * Returns a new array containing `values` sorted in descending order without
  * mutating the input.
  *
- * Time complexity: O(n log n).
+ * Time complexity: O(n log n). Space complexity: O(n).
  *
  * @param values - Iterable of comparable `Temporal` values of the same type.
  * @returns A new array sorted in descending order.

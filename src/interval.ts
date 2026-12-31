@@ -537,7 +537,7 @@ function collections(
 }
 
 /**
- * Coalesces overlapping or adjacent intervals in O(n log n) time.
+ * Coalesces overlapping or adjacent intervals in O(n log n) time and O(n) space.
  * @param intervals - Iterable of compatible intervals.
  * @returns Minimal sorted list of nonempty intervals.
  * @throws {TypeError} For non-iterables, malformed or mismatched types.
@@ -556,7 +556,7 @@ export function merge<I extends AnyInterval>(
 }
 
 /**
- * Finds uncovered spaces in O(n log n) time.
+ * Finds uncovered spaces in O(n log n) time and O(n) space.
  * @param intervals - Iterable of compatible intervals.
  * @param bounds - Optional enclosing interval; omit for interior gaps only.
  * @returns Sorted, nonempty gaps.
@@ -594,7 +594,8 @@ export function gaps<I extends AnyInterval>(
 }
 
 /**
- * Computes set difference by sorting and a linear sweep, O((n+m) log(n+m)).
+ * Computes set difference by sorting and a linear sweep, in O((n+m) log(n+m))
+ * time and O(n+m) space.
  * @param base - Intervals to start with.
  * @param removals - Compatible intervals to remove.
  * @returns Minimal sorted list of remaining nonempty intervals.
@@ -615,7 +616,8 @@ export function subtractAll<I extends AnyInterval>(
 }
 
 /**
- * Computes set intersection by sorting and a linear sweep, O((n+m) log(n+m)).
+ * Computes set intersection by sorting and a linear sweep, in O((n+m) log(n+m))
+ * time and O(n+m) space.
  * @param a - First iterable of intervals.
  * @param b - Second iterable of compatible intervals.
  * @returns Minimal sorted list of nonempty intersections.

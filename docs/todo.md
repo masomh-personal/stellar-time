@@ -11,6 +11,8 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Active
 
+- [ ] [P1] Release 3.0.0: owner reviews and merges the PR, CI publishes, then check npm, the docs site and the post-release run (added 2026-12-31)
+
 <!-- Add active items sorted by priority (P0 -> P3):
 - [ ] [P1] Short title — optional context (added YYYY-MM-DD)
 -->
@@ -25,6 +27,7 @@ Lightweight solo-dev task tracker for `stellar-time`.
 
 ## Completed
 
+- [x] [P1] Audit fixes for 3.0.0: faster month names and long-input rejection, calendar days in `formatCalendarRelative`, two test gaps, doc claims and complexity notes (done 2026-12-31)
 - [x] [P2] Validate the reviewed changelog entry before npm publication and use it for GitHub release notes (done 2026-12-25)
 - [x] [P2] Release automation: compare links on GitHub releases, site changelog page built from `CHANGELOG.md`, check for a missing changelog section, post-release wait for provenance (done 2026-12-25)
 - [x] [P3] Checked that the images in the published npm README load (done 2026-12-25)

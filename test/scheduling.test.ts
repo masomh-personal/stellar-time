@@ -204,6 +204,22 @@ describe("eachAvailableSlot", () => {
             expect(result).toEqual(expected);
         });
 
+        test.each([
+            ["[]", ["10:00", "10:30", "11:00", "11:30"]],
+            ["[)", ["09:30", "10:00", "10:30", "11:00", "11:30"]],
+        ] as const)(
+            "a %s booking ending at a slot start blocks it only when closed",
+            (bounds, expected) => {
+                const booked = zonedInterval(
+                    ny("2026-12-24T09:00"),
+                    ny("2026-12-24T09:30"),
+                    bounds
+                );
+                const result = slotStarts(clinic, from, to, { busy: [booked] });
+                expect(result).toEqual([...expected]);
+            }
+        );
+
         test("applies buffers, step, notice and now", () => {
             const expected = ["10:45", "11:00", "11:15", "11:30"];
             const busy = [

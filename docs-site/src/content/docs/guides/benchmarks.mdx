@@ -258,8 +258,9 @@ export const standaloneRows = [
     },
 ];
 
-<Aside type="note" title="Measured on the 2.2.0 code">
-    Run on 25 December 2026. Compare reruns on the same machine only.
+<Aside type="note" title="Module tables measured on the 2.2.0 code">
+    Run on 25 December 2026. The library comparison at the end was rerun for
+    3.0.0. Compare reruns on the same machine only.
 </Aside>
 
 Benchmarks live in `scripts/bench.mjs` and run directly against the compiled pure-ESM `dist/` output on both **Node.js v26.15.1 (V8)** and **Bun v1.4.5 (JSC)** (AMD Ryzen 7 9800X3D, native Temporal, ICU 79.1, tzdata 2026e; warmup + auto-calibrated batched samples). Times are medians (p50) of batch averages; rates are their reciprocals. Results vary between runs, especially on Node, so compare reruns on the same machine.
@@ -392,17 +393,19 @@ Luxon and Day.js take the offset in force when the code runs, so they pick the e
 
 <BenchmarkChart metric="speed" />
 
+The month-name rows read and write `15 June 2026` as `D MMMM YYYY` in `en-US`, and the script checks that all four libraries give the same result. `stellar-time` parses it fastest on Node, and ties Day.js on Bun. It is not the fastest at writing it: Luxon, date-fns and Day.js are as fast or faster on Node. Parsing is slower, at roughly 11 µs on Node and 47 µs on Bun, in locales with a non-ASCII month name (French and German among them), because those names are compared with locale-aware case folding.
+
 <BenchmarkChart metric="size" />
 
 The recurrence timing expands the same 100 New York dates with rules built beforehand, with rrule's result cache off, under a `UTC` host zone where the script checks that both return the same instants. The size chart imports a single rule; importing text-parsing sets instead is 6.9 kB for `stellar-time` and 13.7 kB for rrule (`rrulestr`).
 
 Regenerate both with `bun run charts` in `compare/`.
 
-**Where `Temporal` is missing** (Node 22 and 24, older Safari, Hermes), `temporal-polyfill` adds **20.3 kB gzip** to every `stellar-time` figure. That loses to croner, date-fns and Day.js on total size.
+**Where `Temporal` is missing** (Node 22 and 24, older Safari, Hermes), `temporal-polyfill` adds **20.2 kB gzip** to every `stellar-time` figure. That loses to croner, date-fns and Day.js on total size.
 
 ## CI Complexity Guards
 
-To prevent silent algorithmic regressions without flaking on noisy shared runners, `test/perf.test.ts` runs 12 deterministic guards (about 60 ms) on every `bun run verify`. They assert operation counts and laziness, not wall-clock time:
+To prevent silent algorithmic regressions without flaking on noisy shared runners, `test/perf.test.ts` runs deterministic guards on every `bun run verify`. They assert operation counts and laziness, not wall-clock time:
 
 - `sortAsc` / `sortDesc` over 5,000 instants (single-dispatch comparator)
 - `merge` + bounded `gaps`, `subtractAll` and `intersectAll` over 5,000 intervals
@@ -411,3 +414,7 @@ To prevent silent algorithmic regressions without flaking on noisy shared runner
 - `eachInterval` stops early and reuses each cut as the next start
 - Dense cron lookups on transition days skip the rewind window; sparse Feb 29 runs are found by field jumping
 - A hot cache key survives repeated capacity turnover; repeated parse/format patterns preserve values
+- Holiday counting and shifts do not walk every day
+- Consecutive cron runs and a year of working time query each offset transition once
+- Over-long input is rejected before any month name is compared; ASCII month names fold only the captured name
+- A pattern of many month names is scanned once; ISO month and weekday names are formatted once

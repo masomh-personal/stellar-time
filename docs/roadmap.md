@@ -1,5 +1,9 @@
 # `stellar-time` Roadmap
 
+## `v3.0.0` — Calendar days and faster month names (In Review)
+
+`formatCalendarRelative` counts calendar dates for the `day` unit (breaking). Month names parse and format much faster, over-long input is rejected at once, and the docs match the code.
+
 ## `v2.3.0` — Everyday dates and remaining backlog (Shipped)
 
 Several ordinal weekdays in recurrence, `RDATE` and full recurrence sets, `formatRange`, `easterSunday` (western and Orthodox) with Easter-relative and US federal holiday presets, and `listTimeZones`. Several business calendars in `eachAvailableSlot`, `eachOccurrenceInterval`, `describeRecurrence`, and a fix for a Node crash on Scottish Gaelic month names. Also an opt-in for cron interval jobs to run both passes of a repeated hour, and the Greek month form in `format`.
@@ -14,7 +18,7 @@ Weekly and overnight business hours with date overrides, `eachAvailableSlot`, `p
 
 Positioned as the date and time toolkit for Temporal: month names in parsing, `PlainYearMonth` formatting, `isToday`/`isPast`/`isFuture`, week, quarter and weekday helpers, `BYSETPOS`, `require()` support, faster business-day, recurrence and cron paths, and migration guides from date-fns, Moment, Luxon and Day.js.
 
-Possible for v3: strict rejection of unknown `format` tokens.
+Possible for a later major: strict rejection of unknown `format` tokens.
 
 ## `v2.0.0` — Correctness & Hardening (Shipped)
 

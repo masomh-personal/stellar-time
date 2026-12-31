@@ -22,6 +22,7 @@ These decisions supersede any conflicting v1 descriptions below.
 - `parseRfc3339Instant(input: string): Temporal.Instant` accepts a four-digit ISO date, uppercase T, required hh:mm:ss, optional 1–9 decimal digits and uppercase Z or numeric ±hh:mm (reject unknown -00:00 and leap seconds). `parseRfc9557ZonedDateTime(input: string): Temporal.ZonedDateTime` requires that profile plus a single bracketed named zone, matching offset including Z, no other annotations. `parseIsoDate(input: string): Temporal.PlainDate` accepts exactly YYYY-MM-DD. These are strict application profiles.
 - Tokens `SSSSSS` and `SSSSSSSSS` extend `SSS`: fixed 6/9 digits of fractional seconds, longest match, truncate without rounding, zero-fill omitted lower precision.
 - `formatIsoWeekDate(date: Temporal.PlainDate): string` (in `format`) and `parseIsoWeekDate(input: string): Temporal.PlainDate` (in `parse`) interchange ISO calendar dates as `YYYY-Www-D` (week years `0000..9999`, week 53 only in long years). Formatting rejects non-ISO calendars with `RangeError` rather than converting implicitly. `localeWeekSettings(locale: string): LocaleWeekSettings` (in `calendar`) returns frozen `{firstDay, weekend}` (weekend ascending, frozen) using `Intl.Locale.getWeekInfo()` or its legacy getter; throw an actionable Error if unavailable. No implicit locale defaults. ECMA-402 does not expose minimum days in the first week.
+- Since 3.0.0, `formatCalendarRelative` with `unit: "day"` compares local calendar dates and ignores the time of day, so 23:00 to 01:00 the next day is "tomorrow". The rounding below applies to `week`, `month` and `year`.
 - `formatCalendarRelative(target, options)` requires matching `PlainDate`, `PlainDateTime` or `ZonedDateTime` target and `options.now` (same calendar and zone), plus `unit: "year" | "month" | "week" | "day"` and optional `locale`, `numeric`, `style` as for `formatRelative`. Round the Temporal calendar difference with `halfExpand` in that unit; this accounts for variable month and local day lengths.
 
 ---
@@ -40,10 +41,10 @@ These decisions supersede any conflicting v1 descriptions below.
 ### v2.2 additions
 
 - `createBusinessCalendar` takes `workingSchedule` (`timeZone`, `weekly` by ISO weekday, `overrides` by ISO date) instead of `workingHours`; times are `PlainTime` or `HH:mm[:ss]`, dates `PlainDate` or `YYYY-MM-DD`. `end` before `start` is overnight and belongs to the start date; `00:00`–`00:00` is the whole day; other equal pairs throw. A date's windows are its override, else none on a holiday, else the weekly list (weekends included). Overnight remainders are not affected by the next date's holiday or override. Windows that overlap, within a list or across midnight between consecutive weekdays or an override and its neighbouring dates, throw. Weekday keys are exactly `1`–`7`. Calendars without a schedule consult holiday rules only for time inside `workingHours`. Every working-time function counts instants whose local date and time are in that union. `workingHours` on such a calendar is the outer envelope; `workingSchedule` is absent on others. `isBusinessDay` ignores the schedule.
-- `eachAvailableSlot(start, end, options)` (in `availability`) needs exactly one of `calendar` or `open`, a positive time-only `duration`, and optionally `step` (default `duration`), `busy`, `bufferBefore`, `bufferAfter`, `minimumNotice`, `now`. Slot starts are `opening + n × step` in exact time, where windows are calendar windows (touching stay separate) or `open` intervals merged on overlap; a window split by a fold keeps one grid. A slot lies inside one window and `[start, end]`; busy time may not intersect the slot widened by the buffers. The clock is read only for `minimumNotice` without `now`. Gaps never start a slot and both fold passes are offered. `busy` and `open` are read and sorted up front and must be finite; calendar windows are generated lazily and sorted per day. O(open log open + busy log busy + windows log windows + slots).
+- `eachAvailableSlot(start, end, options)` (in `availability`) needs exactly one of `calendar`, `calendars` (since 2.3) or `open`, a positive time-only `duration`, and optionally `step` (default `duration`), `busy`, `bufferBefore`, `bufferAfter`, `minimumNotice`, `now`. Slot starts are `opening + n × step` in exact time, where windows are calendar windows (touching stay separate) or `open` intervals merged on overlap; a window split by a fold keeps one grid. A slot lies inside one window and `[start, end]`; busy time may not intersect the slot widened by the buffers. The clock is read only for `minimumNotice` without `now`. Gaps never start a slot and both fold passes are offered. `busy` and `open` are read and sorted up front and must be finite; calendar windows are generated lazily and sorted per day. With `open`, time is O(open log open + busy log busy + slots). With `c` calendars, `d` days read and `w` windows per day, it is O(busy log busy + c·d·w·(c + log w) + slots), plus the holiday rules of each year read (`calendar` is `c = 1`).
 - `parseDuration` (in `parse`) accepts ISO 8601 (via `Temporal.Duration.from`) or unsigned English terms from largest to smallest unit, each once, separated by spaces, commas or nothing. It reads typed input, not `formatDuration` output, whose narrow style writes months as `m`. `m` is minutes, `mo`/`mth`/`month` months, a lone `M` throws. A decimal is allowed only on a final hour, minute or second.
 - `formatDuration` options `largestUnit`, `maxUnits`, `relativeTo` use `Duration.round` with `halfExpand`. `maxUnits` counts consecutive units from the largest nonzero one (weeks only when present or requested); it conflicts with `digital`. `relativeTo` must be a `PlainDate`, `PlainDateTime` or `ZonedDateTime`. Without these options output is unchanged.
-- `format` `strict: true` throws `RangeError` on any letter, in any script, outside `[...]` that is not part of a token, and on adjacent same-letter tokens. The default stays permissive (v3 candidate).
+- `format` `strict: true` throws `RangeError` on any letter, in any script, outside `[...]` that is not part of a token, and on adjacent same-letter tokens. The default stays permissive.
 - `parseCron` accepts `L` in day-of-month lists, `<weekday>L` and `<weekday>#1..5` in day-of-week lists, and `?` as a whole day field. `W` is rejected. `CronExpression` gains optional `lastDayOfMonth` and `nthDaysOfWeek`.
 - `describeCron(cron)` (in `cron-description`) returns an English sentence without time zone; wording is not a stable contract.
 
@@ -95,7 +96,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `isBetween(value, start, end, inclusivity = "[]")` — `inclusivity` is `"[]"` | `"[)"` | `"(]"` | `"()"`. Throws `RangeError` if `start > end` or if `inclusivity` is invalid.
 - `min(values)`, `max(values)` — Accept `Iterable<T>`; throw `RangeError` on empty iterables.
 - `clamp(value, minVal, maxVal)` — Throws `RangeError` if `minVal > maxVal`.
-- `sortAsc(values)`, `sortDesc(values)` — Return a new sorted array without mutating the input.
+- `sortAsc(values)`, `sortDesc(values)` — Return a new sorted array without mutating the input, in O(n log n) time and O(n) space.
 
 ### 3.3 `stellar-time/calendar`
 
@@ -145,7 +146,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - Millisecond: `SSS` (`000`–`999`)
     - Meridiem: `A` (`AM`/`PM`), `a` (`am`/`pm`)
     - Offset / Zone: `Z` (`+05:30` / `-05:00`), `ZZ` (`+0530` / `-0500`), `zzz` (localized short zone name via `Intl.DateTimeFormat`)
-- **Caching Constraint:** `Intl.DateTimeFormat` instances are stored in a bounded FIFO/LRU map (max 64 entries) to prevent unbounded memory growth.
+- **Caching Constraint:** `Intl.DateTimeFormat` instances are stored in a bounded LRU map (max 64 entries), and formatted ISO month and weekday names in another (max 1,024), to prevent unbounded memory growth.
 - `formatRange(start, end, options?)`: two values of one class and calendar; `start > end` is a `RangeError`. `Instant` values, and zoned values in different zones, need `timeZone`. ISO values use Gregorian names. When a time is shown and the offset differs between the ends, both are written in full, each with its zone name. Options that do not fit the value type throw. Formatters are cached (bounded).
 
 ### 3.6 `stellar-time/parse`
@@ -155,6 +156,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `parsePlainTime(input: string, pattern: string): Temporal.PlainTime`
     - `parsePlainDateTime(input: string, pattern: string, options?: ParseDateOptions): Temporal.PlainDateTime`
     - Supported tokens: `YYYY`, `YY` (resolved via `twoDigitYearBase`, default `2000` meaning `00`–`99` → `2000`–`2099`, configurable), `MM`, `M`, `DD`, `D`, `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `SSS`, `A`, `a`, and escaped `[...]`.
+    - Input longer than the pattern can ever match is rejected before month names are compared.
     - Entire `input` must match `pattern` (anchored start-to-end). Ambiguous or conflicting fields (e.g., 12-hour `hh` without `A`/`a`, or both `HH` and `hh`) throw `RangeError`.
 - Safe RFC 9557 helpers:
     - `parseZonedDateTime(input: string, options?: { offset?: "ignore" | "use" | "prefer" | "reject"; disambiguation?: "compatible" | "earlier" | "later" | "reject" }): Temporal.ZonedDateTime`
@@ -166,6 +168,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - Wraps `Intl.RelativeTimeFormat` (bounded cache, max 64 entries).
     - Supports injectable `now` (matching type or `Instant`/`ZonedDateTime`) for 100% deterministic tests.
     - Supports `locale`, `style` (`"long" | "short" | "narrow"`), `numeric` (`"always" | "auto"`), and optional explicit `unit` (`"year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second"`).
+    - Measures elapsed time, not calendar days: 23:00 to 01:00 the next day is "in 2 hours", or "today" with `unit: "day"`. `formatCalendarRelative` counts calendar days.
     - Auto-unit selection picks the largest human-readable unit based on elapsed seconds (for instants/zoned/date-time) or calendar days (for `PlainDate`).
 - `formatDuration(duration: Temporal.Duration, options?: DurationFormatOptions): string`
     - Wraps `Intl.DurationFormat` (bounded cache, max 64 entries) with `locale` and `style` (`"long" | "short" | "narrow" | "digital"`), falling back to `Intl.NumberFormat` + `Intl.ListFormat` on runtimes without `Intl.DurationFormat` (e.g., Node 22).
@@ -186,7 +189,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
     - `instantInterval(start: Temporal.Instant, end: Temporal.Instant, bounds?: IntervalBounds): InstantInterval` (defaults to `"[)"`)
     - `zonedInterval(start: Temporal.ZonedDateTime, end: Temporal.ZonedDateTime, bounds?: IntervalBounds): ZonedInterval` (defaults to `"[)"`; requires matching `timeZoneId`)
 - `InstantInterval` and `ZonedInterval` operations operate on the unified discrete nanosecond lattice (`[startNs, exclEndNs)`), guaranteeing full algebraic consistency across `"[)"` and `"[]"` mixes. All binary, collection, and point operations on `ZonedInterval` enforce matching `timeZoneId` (throwing `RangeError` on mismatch).
-- Predicates & set operations: `isEmptyInterval`, `intervalDuration`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n)), `gaps` (O(n log n) with linear cursor sweep and optional enclosing `bounds`), `subtractAll` (O((n + m) log(n + m)) two-pointer sweep), `intersectAll` (O((n + m) log(n + m)) two-pointer sweep), `clampInterval`, `splitBy`.
+- Predicates & set operations: `isEmptyInterval`, `intervalDuration`, `contains` (point or sub-interval), `overlaps`, `abuts`, `intersection`, `union`, `subtract`, `merge` (O(n log n) time, O(n) space), `gaps` (O(n log n) time and O(n) space, with linear cursor sweep and optional enclosing `bounds`), `subtractAll` (O((n + m) log(n + m)) time and O(n + m) space, two-pointer sweep), `intersectAll` (O((n + m) log(n + m)) time and O(n + m) space, two-pointer sweep), `clampInterval`, `splitBy`.
 - Lazy iterators (with eager input validation and `Generator<T, void, undefined>` return types): `eachInterval(interval, step)`, `eachDay(DateRange | ZonedInterval)` and `eachHour(InstantInterval | ZonedInterval)` (DST-safe for `ZonedInterval`).
 
 ### 3.10 `stellar-time/business`
@@ -194,6 +197,7 @@ Supported `TemporalComparable` types: `Temporal.Instant`, `Temporal.ZonedDateTim
 - `createBusinessCalendar(options?: BusinessCalendarOptions): BusinessCalendar` — Frozen calendar with forgery-proof private `WeakMap` branding, frozen immutable `weekendDays` (`ReadonlySet<DayOfWeek>`, default `[6, 7]`), holiday rules (`date`, `fixed` with strict month/day validation and standard Sat/Sun observance shifts `"none" | "nearestWeekday" | "followingMonday" | "precedingFriday"`, `nthWeekday` including `-1` for last, and `custom` resolvers) with bounded per-year caching, and `workingHours` (`start`, `end`, IANA `timeZone`).
 - Business-day operations: `isHoliday`, `holidaysInYear`, `eachHoliday`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays`, `subtractBusinessDays`, `countBusinessDays`, and lazy `eachBusinessDay` (with eager validation, O(1) holiday-free fast paths, non-ISO calendar normalization, and 4-year non-business-day termination guard).
 - DST-safe SLA math: `addBusinessHours` and `businessHoursBetween` across IANA time zones (snapping spring-forward gap boundaries to the exact transition instant to prevent window inversion).
+- Time complexity, for `h` holiday rules over `y` years: `countBusinessDays` is O(1) without rules, otherwise O(y·h). `addBusinessDays` and `subtractBusinessDays` are the same, plus single-day steps around each year boundary and over the final stretch. `addBusinessHours` and `businessHoursBetween` are O(d·w + t + y·h) for `d` days walked, `w` windows per day and `t` offset transitions.
 
 ### 3.10a `stellar-time/availability` and `stellar-time/cron-description`
 

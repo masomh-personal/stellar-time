@@ -51,7 +51,30 @@ test("leap year and Hebrew leap month use the input calendar", () => {
     );
 });
 
-test("local day ties follow 23- and 25-hour New York days", () => {
+test.each([
+    ["2026-06-15T23:00", "2026-06-16T01:00"],
+    ["2026-06-15T20:00", "2026-06-16T07:00"],
+    ["2026-06-15T08:00", "2026-06-16T20:00"],
+])("day unit counts calendar dates from %s to %s", (from, to) => {
+    const plain = {
+        now: Temporal.PlainDateTime.from(from),
+        target: Temporal.PlainDateTime.from(to),
+    };
+    const zoned = {
+        now: plain.now.toZonedDateTime("America/New_York"),
+        target: plain.target.toZonedDateTime("America/New_York"),
+    };
+    const expected = ["tomorrow", "yesterday", "tomorrow", "yesterday"];
+    const result = [
+        formatCalendarRelative(plain.target, { now: plain.now, unit: "day" }),
+        formatCalendarRelative(plain.now, { now: plain.target, unit: "day" }),
+        formatCalendarRelative(zoned.target, { now: zoned.now, unit: "day" }),
+        formatCalendarRelative(zoned.now, { now: zoned.target, unit: "day" }),
+    ];
+    expect(result).toEqual(expected);
+});
+
+test("day unit changes at local midnight on 23- and 25-hour New York days", () => {
     for (const [day, minutes] of [
         ["2024-03-10", 690],
         ["2024-11-03", 750],
@@ -60,20 +83,52 @@ test("local day ties follow 23- and 25-hour New York days", () => {
             `${day}T00:00[America/New_York]`
         );
         const half = now.add({ minutes });
-        const before = half.subtract({ nanoseconds: 1 });
-        expect(formatCalendarRelative(before, { now, unit: "day" })).toBe(
-            "today"
-        );
-        expect(formatCalendarRelative(half, { now, unit: "day" })).toBe(
-            "tomorrow"
-        );
+        const midnight = now.add({ days: 1 });
+        const lastInstant = midnight.subtract({ nanoseconds: 1 });
+        const options = { now, unit: "day" } as const;
+        expect(formatCalendarRelative(half, options)).toBe("today");
+        expect(formatCalendarRelative(lastInstant, options)).toBe("today");
+        expect(formatCalendarRelative(midnight, options)).toBe("tomorrow");
         expect(
-            formatRelative(minutes === 690 ? half : before, {
-                now,
-                unit: "day",
-            })
+            formatRelative(
+                minutes === 690 ? half : half.subtract({ nanoseconds: 1 }),
+                { now, unit: "day" }
+            )
         ).toBe(minutes === 690 ? "today" : "tomorrow");
     }
+});
+
+test("local week ties follow 167- and 169-hour New York weeks", () => {
+    for (const [day, minutes] of [
+        ["2024-03-10", 5010],
+        ["2024-11-03", 5070],
+    ] as const) {
+        const now = Temporal.ZonedDateTime.from(
+            `${day}T00:00[America/New_York]`
+        );
+        const half = now.add({ minutes });
+        const before = half.subtract({ nanoseconds: 1 });
+        const options = { now, unit: "week" } as const;
+        expect(formatCalendarRelative(before, options)).toBe("this week");
+        expect(formatCalendarRelative(half, options)).toBe("next week");
+    }
+});
+
+test("day unit still rejects mismatched calendars", () => {
+    const plain = date.toPlainDateTime();
+    const zoned = date.toZonedDateTime("UTC");
+    const comparePlain = () =>
+        formatCalendarRelative(plain, {
+            now: plain.withCalendar("hebrew"),
+            unit: "day",
+        });
+    const compareZoned = () =>
+        formatCalendarRelative(zoned, {
+            now: zoned.withCalendar("hebrew"),
+            unit: "day",
+        });
+    expect(comparePlain).toThrow(RangeError);
+    expect(compareZoned).toThrow(RangeError);
 });
 
 test("week rounding respects localized display options", () => {

@@ -5,11 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-31
+
+Calendar days now count the calendar, and month names parse much faster.
+
+**Why this is a major release:** the same input can now give a different result. Semantic versioning calls that a major, so nobody on `^2` gets it without choosing to.
+
+**Why we changed it:** rounding called Monday 23:00 to Tuesday 01:00 "today". That is wrong for reminders and bookings, and the name `formatCalendarRelative` promises calendar days.
+
+| `formatCalendarRelative` with `unit: "day"` | 2.x        | 3.0.0      |
+| ------------------------------------------- | ---------- | ---------- |
+| Monday 23:00 to Tuesday 01:00               | "today"    | "tomorrow" |
+| Monday 08:00 to Monday 22:00                | "tomorrow" | "today"    |
+
+**Who is affected**
+
+- Callers of `formatCalendarRelative` with `unit: "day"` on `PlainDateTime` or `ZonedDateTime` values
+- Callers of `parsePlainDate` or `parsePlainDateTime` whose pattern uses `MMMM` and also escapes `[MMMM]`, or does the same with `MMM` and `[MMM]`
+
+Everyone else needs no code changes. The public types and exports match 2.3.0.
+
+**What to do:** see the two changes below, including how to keep the old day count. The faster month-name parsing and the long-input fix ship only in 3.x.
+
+### Breaking Changes
+
+- **`formatCalendarRelative` with `unit: "day"` counts calendar dates.** For `PlainDateTime` and `ZonedDateTime` it no longer rounds to the nearest day. `PlainDate` targets, the `week`, `month` and `year` units and `formatRelative` are unchanged.
+    - **Migrating:** if you want the old rounded count, use `now.until(target, { largestUnit: "day", smallestUnit: "day", roundingMode: "halfExpand" })` and format its `days` with `new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day")`. `numeric: "auto"`, the default here, reproduces the old wording such as "today" and "tomorrow".
+- **Escaped month tokens are literal text.** 2.x read `[MMMM]` as a month name when the pattern also used `MMMM` (the same for `[MMM]` and `MMM`).
+    - **Migrating:** if your input has a month name where the pattern escapes the token, change the input or the pattern.
+
+### Performance
+
+- Parsing `MMMM` and `MMM` in locales whose month names are ASCII, such as `en-US`, takes about 1 µs for ASCII input (before: 10 µs on Node 26 and 46 µs on Bun 1.5, on one machine).
+- Formatted ISO month and weekday names are cached.
+
+### Fixed
+
+- Parsing rejects input longer than the pattern can match before comparing month names. A 100,000-character input took a second or more and now takes under a millisecond.
 
 ### Maintenance
 
 - GitHub releases use the reviewed changelog entry. Publication stops before npm if it contains no change bullets.
+
+[Full Changelog](https://github.com/masomh-personal/stellar-time/compare/v2.3.0...v3.0.0)
 
 ## [2.3.0] - 2026-12-25
 
