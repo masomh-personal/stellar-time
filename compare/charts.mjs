@@ -13,7 +13,7 @@ function measure(command, script) {
         execFileSync(command, [script, "--json"], {
             cwd: here,
             encoding: "utf8",
-            timeout: 180_000,
+            timeout: 600_000,
         })
     );
 }
@@ -31,6 +31,14 @@ const SPEED_TASKS = {
     },
     "parse a date": { title: "Parse a date", detail: "2026-06-15" },
     "format a date": { title: "Format a date", detail: "YYYY-MM-DD" },
+    "parse a month name": {
+        title: "Parse a month name",
+        detail: "15 June 2026",
+    },
+    "format a month name": {
+        title: "Format a month name",
+        detail: "D MMMM YYYY",
+    },
 };
 const SIZE_TASKS = [
     {
@@ -60,7 +68,8 @@ const microseconds = (us) => `${us.toFixed(us < 10 ? 1 : 0)} µs`;
 function lead(rows, word, suffix) {
     const [ours, ...others] = rows;
     const ratio = Math.min(...others.map((row) => row.value)) / ours.value;
-    return ratio > 1 ? `${ratio.toFixed(1)}× ${word} ${suffix}` : "";
+    // Under 1.05 the headline would read "1.0×".
+    return ratio >= 1.05 ? `${ratio.toFixed(1)}× ${word} ${suffix}` : "";
 }
 
 function collect() {

@@ -5,7 +5,9 @@ description: Breaking changes, replacements and new APIs in stellar-time 2.0, wi
 
 `stellar-time` 2.0.0 keeps every v1 export, import path and runtime requirement. It changes results where v1 was wrong or underspecified, rejects input v1 accepted by mistake, and adds a few APIs. Many applications upgrade without code changes. Check the list below if you use these features or have tests that pin v1 output.
 
-Every snippet in this guide runs against v2 in CI, on native Temporal and on `temporal-polyfill`.
+Every snippet in this guide runs against the current release in CI, on native Temporal and on `temporal-polyfill`.
+
+Going on to 3.0? It changes one result: `formatCalendarRelative` with `unit: "day"` counts calendar dates. See the [changelog](/changelog/).
 
 ## Upgrade checklist
 

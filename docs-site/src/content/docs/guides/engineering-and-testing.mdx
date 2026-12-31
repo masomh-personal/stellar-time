@@ -17,8 +17,8 @@ This single command executes 10 gates in sequence:
 2. **Linting (`oxlint --deny-warnings`)** — Zero warnings allowed across the repository.
 3. **Typechecking (`tsc --noEmit`)** — TypeScript 7 strict mode with `isolatedDeclarations` and `ESNext.Temporal`.
 4. **Build (`tsc -p tsconfig.build.json`)** — Clean pure-ESM `.js` + `.d.ts` emit into `dist/`.
-5. **Unit, Edge-Case & Perf Tests (`bun test`)** — 320 deterministic tests, including `test/perf.test.ts` algorithmic complexity guards. Coverage is measured separately with `bun scripts/coverage.mjs`.
-6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises all 12 subpaths and checks that the root barrel and subpaths export the same values.
+5. **Unit, Edge-Case & Perf Tests (`bun test`)** — Deterministic tests, including `test/perf.test.ts` algorithmic complexity guards. Coverage is measured separately with `bun scripts/coverage.mjs`.
+6. **Node Native Smoke Test (`node scripts/smoke-node.mjs`)** — Exercises every subpath and checks that the root barrel and subpaths export the same values.
 7. **Node Polyfill Parity (`node --import ./scripts/force-polyfill.mjs scripts/smoke-node.mjs`)** — Replaces native `Temporal` with `temporal-polyfill` and reruns the smoke test.
 8. **Emitted Size Budgets (`node scripts/check-size.mjs`)** — Gzipped limits for every exported `dist/` file.
 9. **Consumer Bundle Budgets (`bun scripts/verify-bundles.mjs`)** — Packs the tarball, installs it outside the repository and bundles single imports, a representative app, every subpath and the root namespace. Checks gzip budgets, root-versus-subpath tree-shaking parity, and that no unused module or polyfill code is included.

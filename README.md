@@ -33,11 +33,11 @@ Date bugs are business bugs. An appointment offered over an existing booking, a 
 | Show people what a schedule means            | A cron translator                           | `describeCron`                         |
 | Accept "1h 30m" from a form                  | A fragile regex                             | `parseDuration`                        |
 
-**Modern** (native `Temporal`, ES modules, TypeScript 6 and 7). **Clean** (plain functions, zero dependencies, no wrapper objects). **Fast** (quickest in every task we timed against popular libraries):
+**Modern** (native `Temporal`, ES modules, TypeScript 6 and 7). **Clean** (plain functions, zero dependencies, no wrapper objects). **Fast** (in our timings against popular libraries, quickest at cron, recurrence, date parsing and numeric date formatting):
 
-<img src="https://stellar-time.hamadeh.dev/charts/speed.svg" alt="Median time per call: stellar-time is faster than croner and cron-parser for the next cron run, faster than rrule at expanding a recurrence, and faster than date-fns, Luxon and Day.js at parsing and formatting a date." width="830" />
+<img src="https://stellar-time.hamadeh.dev/charts/speed.svg" alt="Median time per call: stellar-time is faster than croner and cron-parser for the next cron run, faster than rrule at expanding a recurrence, and faster than date-fns, Luxon and Day.js at parsing a date, parsing a month name and formatting a numeric date. At formatting a month name, Luxon, date-fns and Day.js are as fast or faster." width="830" />
 
-<img src="https://stellar-time.hamadeh.dev/charts/size.svg" alt="Bundle size: stellar-time ships the least code where Temporal is built in. Where it is missing, the polyfill adds 20.3 kB gzip." width="830" />
+<img src="https://stellar-time.hamadeh.dev/charts/size.svg" alt="Bundle size: stellar-time ships the least code where Temporal is built in. Where it is missing, the polyfill adds 20.2 kB gzip." width="830" />
 
 The honest catch: where `Temporal` is missing (Node 22 and 24, Safari 27.2 and earlier, Hermes) you also load a [polyfill](#runtime-and-typescript-support), and that makes the total bigger than date-fns, Day.js or croner. [Full results, including where behavior differs](https://stellar-time.hamadeh.dev/guides/benchmarks/#compared-with-other-libraries).
 
@@ -66,6 +66,8 @@ const date = parsePlainDate("15 October 2026", "D MMMM YYYY");
 format(date, "dddd, MMMM D, YYYY"); // "Thursday, October 15, 2026"
 formatRelative(date.add({ days: 1 }), { now: date }); // "tomorrow"
 ```
+
+`formatRelative` measures elapsed time. To count calendar days, so that 23:00 to 01:00 is "tomorrow", use `formatCalendarRelative` with `unit: "day"`.
 
 ## What you can do
 
@@ -369,7 +371,7 @@ TypeScript 6 or 7 is required, with `ESNext.Temporal` (or `ESNext`) in `lib`. Ty
 
 ## Modules
 
-Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.7 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#230)).
+Each is a subpath such as `stellar-time/format`, and also exported from `stellar-time`. From the root, `format` costs about 2.8 kB gzip and `isLeapYear` 0.4 kB ([measurements](https://github.com/masomh-personal/stellar-time/blob/main/docs/v2-baseline.md#300)).
 
 | Module                                                                                        | Use it to                                        |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -416,7 +418,9 @@ Each is a subpath such as `stellar-time/format`, and also exported from `stellar
 
 ## Upgrading
 
-From 2.2: the only output change is Greek. `format` writes a month without a day in the nominative (`Μάρτιος 2026`). Everything else is new.
+From 2.x: one behavior change. `formatCalendarRelative` with `unit: "day"` counts calendar dates for `PlainDateTime` and `ZonedDateTime`, so 23:00 to 01:00 the next day is "tomorrow", where it used to round to "today". The [changelog](https://stellar-time.hamadeh.dev/changelog/) shows how to keep the old count.
+
+From 2.2 or earlier, also note that Greek output changed: `format` writes a month without a day in the nominative (`Μάρτιος 2026`).
 
 ### From v1
 

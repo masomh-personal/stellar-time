@@ -331,6 +331,11 @@ function* slotsIn(
  * `busy` and `open` are read and sorted in full before the first slot, so they
  * must be finite. Calendar windows are generated lazily.
  *
+ * Time complexity, for `b` busy intervals and `s` slots: with `open` intervals,
+ * O(o log o + b log b + s) for `o` of them. With `c` calendars,
+ * O(b log b + c·d·w·(c + log w) + s) for `d` days read and `w` windows per day,
+ * plus the holiday rules of each year read. `calendar` is `c = 1`.
+ *
  * @param start - Inclusive lower bound of slot starts.
  * @param end - Latest instant a slot may end.
  * @param options - `calendar`, `calendars` or `open`, a `duration`, and optional `step`, `busy`, buffers, `minimumNotice` and `now`.

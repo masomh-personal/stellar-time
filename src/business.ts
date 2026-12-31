@@ -1140,6 +1140,10 @@ function yearJump(
  * Adds `days` business days to `date` (supporting positive, zero, and negative
  * safe integer values).
  *
+ * Time complexity: O(1) without holiday rules. With `h` rules, O(y·h) for the
+ * `y` years crossed, plus single-day steps around each year boundary and over
+ * the final stretch.
+ *
  * @param date - Starting `Temporal.PlainDate`.
  * @param days - Safe integer number of business days to add (negative subtracts).
  * @param calendar - Optional `BusinessCalendar`.
@@ -1205,6 +1209,8 @@ export function addBusinessDays(
 /**
  * Subtracts `days` business days from `date`.
  *
+ * Time complexity: the same as {@link addBusinessDays}.
+ *
  * @param date - Starting `Temporal.PlainDate`.
  * @param days - Safe integer number of business days to subtract.
  * @param calendar - Optional `BusinessCalendar`.
@@ -1232,6 +1238,9 @@ export function subtractBusinessDays(
 
 /**
  * Counts the number of business days in the inclusive interval `[start, end]`.
+ *
+ * Time complexity: O(1) without holiday rules, otherwise O(y·h) for `y` years
+ * in the range and `h` rules.
  *
  * @param start - Lower `Temporal.PlainDate` bound.
  * @param end - Upper `Temporal.PlainDate` bound (`start <= end`).
@@ -1426,6 +1435,10 @@ function* workingSegments(
  * DST-safe wall-clock `workingHours` windows, returning the resulting
  * `Temporal.ZonedDateTime` in `calendar.workingHours.timeZone`.
  *
+ * Time complexity: O(d·w + t + y·h) for `d` days walked to the result, `w`
+ * working windows per day, `t` offset transitions and `h` holiday rules over
+ * `y` years.
+ *
  * @param start - Starting `Temporal.Instant` or `Temporal.ZonedDateTime`.
  * @param duration - Non-negative time-only `Temporal.Duration` or `Temporal.DurationLike`.
  * @param calendar - Optional `BusinessCalendar` (defaults to Mon–Fri `09:00`–`17:00` UTC).
@@ -1614,6 +1627,10 @@ export function eachWorkingInterval(
 /**
  * Computes the exact elapsed working time between `start` and `end` (`start <= end`)
  * across business days within `calendar.workingHours`, DST-safely.
+ *
+ * Time complexity: O(d·w + t + y·h) for `d` days from `start` to `end`, `w`
+ * working windows per day, `t` offset transitions and `h` holiday rules over
+ * `y` years.
  *
  * @param start - Lower `Temporal.Instant` or `Temporal.ZonedDateTime`.
  * @param end - Upper `Temporal.Instant` or `Temporal.ZonedDateTime` (`start <= end`).

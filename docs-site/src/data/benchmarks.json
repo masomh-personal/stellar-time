@@ -4,66 +4,66 @@
         {
             "title": "Find the next cron run",
             "detail": "New York time zone",
-            "lead": "3.1× faster than the next best",
+            "lead": "3.3× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 4.100700000000017,
+                    "value": 4.103885999999989,
                     "label": "4.1 µs"
                 },
                 {
                     "library": "croner",
-                    "value": 15.690312000000064,
+                    "value": 16.006621999999993,
                     "label": "16 µs"
                 },
                 {
                     "library": "cron-parser",
-                    "value": 12.867484000000104,
-                    "label": "13 µs"
+                    "value": 13.63701600000013,
+                    "label": "14 µs"
                 }
             ]
         },
         {
             "title": "Expand a recurrence",
             "detail": "100 weekly dates, New York",
-            "lead": "33.2× faster than the next best",
+            "lead": "33.3× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 302.00379200000043,
-                    "label": "302 µs"
+                    "value": 319.74568,
+                    "label": "320 µs"
                 },
                 {
                     "library": "rrule",
-                    "value": 10035.303489999991,
-                    "label": "10035 µs"
+                    "value": 10649.053829999992,
+                    "label": "10649 µs"
                 }
             ]
         },
         {
             "title": "Parse a date",
             "detail": "2026-06-15",
-            "lead": "1.8× faster than the next best",
+            "lead": "1.9× faster than the next best",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 1.1102899999823421,
+                    "value": 1.1234919999842532,
                     "label": "1.1 µs"
                 },
                 {
                     "library": "date-fns",
-                    "value": 3.1255699999746867,
-                    "label": "3.1 µs"
+                    "value": 3.3073159999912605,
+                    "label": "3.3 µs"
                 },
                 {
                     "library": "Luxon",
-                    "value": 3.8292579999542795,
-                    "label": "3.8 µs"
+                    "value": 3.9522260000230744,
+                    "label": "4.0 µs"
                 },
                 {
                     "library": "Day.js",
-                    "value": 2.0390199999674223,
-                    "label": "2.0 µs"
+                    "value": 2.138184000039473,
+                    "label": "2.1 µs"
                 }
             ]
         },
@@ -74,22 +74,76 @@
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 0.5993860000162385,
+                    "value": 0.6010879999957979,
                     "label": "0.6 µs"
                 },
                 {
                     "library": "date-fns",
-                    "value": 0.987230000027921,
+                    "value": 1.0063300000037998,
                     "label": "1.0 µs"
                 },
                 {
                     "library": "Luxon",
-                    "value": 0.7224660000065342,
+                    "value": 0.7236479999846779,
                     "label": "0.7 µs"
                 },
                 {
                     "library": "Day.js",
-                    "value": 0.9904700000188313,
+                    "value": 1.0353100000065751,
+                    "label": "1.0 µs"
+                }
+            ]
+        },
+        {
+            "title": "Parse a month name",
+            "detail": "15 June 2026",
+            "lead": "1.7× faster than the next best",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 1.2203140000347048,
+                    "label": "1.2 µs"
+                },
+                {
+                    "library": "date-fns",
+                    "value": 3.1910940000088885,
+                    "label": "3.2 µs"
+                },
+                {
+                    "library": "Luxon",
+                    "value": 5.6452839999692515,
+                    "label": "5.6 µs"
+                },
+                {
+                    "library": "Day.js",
+                    "value": 2.013624000013806,
+                    "label": "2.0 µs"
+                }
+            ]
+        },
+        {
+            "title": "Format a month name",
+            "detail": "D MMMM YYYY",
+            "lead": "",
+            "rows": [
+                {
+                    "library": "stellar-time",
+                    "value": 1.0639920000103302,
+                    "label": "1.1 µs"
+                },
+                {
+                    "library": "date-fns",
+                    "value": 0.9942119999905117,
+                    "label": "1.0 µs"
+                },
+                {
+                    "library": "Luxon",
+                    "value": 0.47986600000876933,
+                    "label": "0.5 µs"
+                },
+                {
+                    "library": "Day.js",
+                    "value": 0.9674320000340231,
                     "label": "1.0 µs"
                 }
             ]
@@ -103,20 +157,20 @@
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 3674,
+                    "value": 3691,
                     "label": "3.7 kB",
-                    "extra": 20336,
-                    "extraLabel": "+20.3 kB polyfill"
+                    "extra": 20167,
+                    "extraLabel": "+20.2 kB polyfill"
                 },
                 {
                     "library": "croner",
-                    "value": 14072,
-                    "label": "14.1 kB"
+                    "value": 13939,
+                    "label": "13.9 kB"
                 },
                 {
                     "library": "cron-parser",
-                    "value": 32181,
-                    "label": "32.2 kB"
+                    "value": 31864,
+                    "label": "31.9 kB"
                 }
             ]
         },
@@ -127,43 +181,43 @@
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 5778,
+                    "value": 5771,
                     "label": "5.8 kB",
-                    "extra": 20336,
-                    "extraLabel": "+20.3 kB polyfill"
+                    "extra": 20167,
+                    "extraLabel": "+20.2 kB polyfill"
                 },
                 {
                     "library": "rrule",
-                    "value": 13723,
-                    "label": "13.7 kB"
+                    "value": 13584,
+                    "label": "13.6 kB"
                 }
             ]
         },
         {
             "title": "Parsing and formatting",
             "detail": "read and write a date",
-            "lead": "1.1× smaller with built-in Temporal",
+            "lead": "",
             "rows": [
                 {
                     "library": "stellar-time",
-                    "value": 4476,
-                    "label": "4.5 kB",
-                    "extra": 20336,
-                    "extraLabel": "+20.3 kB polyfill"
+                    "value": 4882,
+                    "label": "4.9 kB",
+                    "extra": 20167,
+                    "extraLabel": "+20.2 kB polyfill"
                 },
                 {
                     "library": "date-fns",
-                    "value": 9523,
+                    "value": 9461,
                     "label": "9.5 kB"
                 },
                 {
                     "library": "Luxon",
-                    "value": 22402,
-                    "label": "22.4 kB"
+                    "value": 22265,
+                    "label": "22.3 kB"
                 },
                 {
                     "library": "Day.js",
-                    "value": 5097,
+                    "value": 5099,
                     "label": "5.1 kB"
                 }
             ]

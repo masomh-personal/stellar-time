@@ -44,7 +44,12 @@ const rruleRule = new rrule.RRule(
     true
 );
 
+const english = { locale: "en-US" };
+const luxonEnglish = luxon.setLocale("en-US");
+
 const RECURRENCE = "expand 100 weekly dates";
+const MONTH_PARSE = "parse a month name";
+const MONTH_FORMAT = "format a month name";
 const suites = {
     "next cron run, New York": {
         "stellar-time": () => nextCronRun(cron, instant),
@@ -70,7 +75,40 @@ const suites = {
         luxon: () => luxon.toFormat("yyyy-MM-dd"),
         dayjs: () => day.format("YYYY-MM-DD"),
     },
+    [MONTH_PARSE]: {
+        "stellar-time": () => parsePlainDate("15 June 2026", "D MMMM YYYY"),
+        "date-fns": () => fnsParse("15 June 2026", "d MMMM yyyy", date),
+        luxon: () =>
+            DateTime.fromFormat("15 June 2026", "d MMMM yyyy", english),
+        dayjs: () => dayjs("15 June 2026", "D MMMM YYYY", true),
+    },
+    [MONTH_FORMAT]: {
+        "stellar-time": () => format(plain, "D MMMM YYYY"),
+        "date-fns": () => fnsFormat(date, "d MMMM yyyy"),
+        luxon: () => luxonEnglish.toFormat("d MMMM yyyy"),
+        dayjs: () => day.format("D MMMM YYYY"),
+    },
 };
+
+// Every library must give the same answer, or its time means nothing.
+const PARSED_DATE = {
+    "stellar-time": (result) => result.toString(),
+    "date-fns": (result) => fnsFormat(result, "yyyy-MM-dd"),
+    luxon: (result) => result.toISODate(),
+    dayjs: (result) => result.format("YYYY-MM-DD"),
+};
+
+function assertSameResults(task, cases) {
+    for (const [library, fn] of Object.entries(cases)) {
+        if (task === MONTH_PARSE) {
+            const parsed = PARSED_DATE[library](fn());
+            assert.equal(parsed, "2026-06-15", library);
+        }
+        if (task === MONTH_FORMAT) {
+            assert.equal(fn(), "15 June 2026", library);
+        }
+    }
+}
 
 let sink;
 function measure(fn) {
@@ -90,6 +128,7 @@ const runtime = process.versions.bun
 // rrule's `TZID` results follow the host time zone; they are real instants
 // only under UTC, so that suite runs there, and only if both libraries agree.
 function measureSuite(task, cases) {
+    assertSameResults(task, cases);
     const host = process.env.TZ;
     if (task === RECURRENCE) {
         process.env.TZ = "UTC";

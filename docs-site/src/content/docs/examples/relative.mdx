@@ -23,13 +23,14 @@ Reminder: tomorrow
 Build (short): 4 min, 18 sec
 Build (digital): 0:04:18
 Renewal: next month
+Standup: tomorrow
 ```
 
 ## Walkthrough & Tradeoffs
 
 - **Deterministic tests (`now`):** Inject a fixed `Instant`, `ZonedDateTime`, `PlainDate`, or `PlainDateTime` matching `target` so snapshots never flake.
 - **Natural calendar phrasing (`numeric: "auto"`):** Produces `"tomorrow"` / `"yesterday"` instead of `"in 1 day"` when desired.
-- **Elapsed vs calendar differences:** `formatRelative` measures elapsed time with fixed 30-day months. `formatCalendarRelative` uses Temporal's calendar difference in the unit you choose, so January 31 to February 28 is "next month".
+- **Elapsed vs calendar differences:** `formatRelative` measures elapsed time with fixed 24-hour days and 30-day months, so 23:00 to 01:00 the next day is "in 2 hours". `formatCalendarRelative` counts in the calendar: with `unit: "day"` only the dates matter ("tomorrow"), and `week`, `month` and `year` round Temporal's difference, so January 31 to February 28 is "next month".
 - **Node 22 compatibility:** `formatDuration` automatically falls back to `Intl.NumberFormat` + `Intl.ListFormat` when `Intl.DurationFormat` is unavailable.
 
 <Aside type="tip" title="Explicit Units">
