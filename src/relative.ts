@@ -92,7 +92,7 @@ export interface CalendarRelativeOptions<
 > extends Pick<RelativeTimeOptions, "locale" | "style" | "numeric"> {
     /** Reference with the same class, calendar and, when zoned, time zone as the target. */
     readonly now: T;
-    /** Calendar unit used for both rounding and display. */
+    /** Calendar unit to count and display. `"day"` counts dates; the others round. */
     readonly unit: "year" | "month" | "week" | "day";
 }
 
@@ -406,10 +406,13 @@ function getRelativeFormatter({
 }
 
 /**
- * Formats a calendar difference from `options.now` to `target`. Temporal rounds
- * to the nearest whole requested unit, with ties away from zero (`halfExpand`).
- * Unlike {@link formatRelative}, this uses actual calendar months and years
- * and accounts for offset changes during local days.
+ * Formats a calendar difference from `options.now` to `target`.
+ *
+ * With `unit: "day"` only the local calendar dates count, never the time of day:
+ * 23:00 to 01:00 the next day is "tomorrow". For `"week"`, `"month"` and
+ * `"year"`, Temporal rounds to the nearest whole unit, with ties away from zero
+ * (`halfExpand`), and accounts for offset changes. Unlike {@link formatRelative},
+ * this uses actual calendar days, months and years.
  *
  * @typeParam T - The target's Temporal class.
  * @param target - A `PlainDate`, `PlainDateTime` or `ZonedDateTime`.
@@ -423,8 +426,8 @@ function getRelativeFormatter({
  * ```ts
  * import { formatCalendarRelative } from "stellar-time/relative";
  *
- * const now = Temporal.ZonedDateTime.from("2024-03-10T00:00[America/New_York]");
- * const target = now.add({ minutes: 690 }); // Half of a 23-hour day.
+ * const now = Temporal.ZonedDateTime.from("2026-06-15T23:00[America/New_York]");
+ * const target = now.add({ hours: 2 }); // 01:00 on the next date.
  * formatCalendarRelative(target, { now, unit: "day" }); // "tomorrow"
  * ```
  */
@@ -457,14 +460,20 @@ export function formatCalendarRelative<T extends CalendarTarget>(
     if (isPlainDate(now) && isPlainDate(target)) {
         difference = now.until(target, rounding);
     } else if (isPlainDateTime(now) && isPlainDateTime(target)) {
-        difference = now.until(target, rounding);
+        difference =
+            unit === "day"
+                ? datesBetween(now, target)
+                : now.until(target, rounding);
     } else if (isZonedDateTime(now) && isZonedDateTime(target)) {
         if (now.timeZoneId !== target.timeZoneId) {
             throw new RangeError(
                 "Expected target and options.now to have the same time zone."
             );
         }
-        difference = now.until(target, rounding);
+        difference =
+            unit === "day"
+                ? datesBetween(now, target)
+                : now.until(target, rounding);
     } else {
         throw new TypeError(
             "Expected target and options.now to be matching Temporal.PlainDate, PlainDateTime or ZonedDateTime values."
@@ -473,14 +482,28 @@ export function formatCalendarRelative<T extends CalendarTarget>(
     return getRelativeFormatter(options).format(difference[`${unit}s`], unit);
 }
 
+// Calendar days ignore the clock. Mismatched calendars throw a `RangeError`.
+function datesBetween(
+    now: Temporal.PlainDateTime | Temporal.ZonedDateTime,
+    target: Temporal.PlainDateTime | Temporal.ZonedDateTime
+): Temporal.Duration {
+    const from = now.toPlainDate();
+    const to = target.toPlainDate();
+    return from.until(to);
+}
+
 /**
  * Formats the relative time between `target` and `now` using
  * `Intl.RelativeTimeFormat` with automatic unit selection and injectable `now`
  * for deterministic output. Instants and zoned values compare elapsed time;
  * plain values compare ISO dates or wall times regardless of calendar.
  * Rounds to nearest, ties away from zero. Days are 24 hours; months, quarters
- * and years are fixed at 30, 91 and 365 days respectively. Use
- * {@link formatCalendarRelative} for calendar units of variable length.
+ * and years are fixed at 30, 91 and 365 days respectively.
+ *
+ * This measures elapsed time, not calendar days: 23:00 to 01:00 the next day is
+ * "in 2 hours", or "today" with `unit: "day"`. Use
+ * {@link formatCalendarRelative} to count calendar days and for calendar units
+ * of variable length.
  *
  * @param target - Target `Instant`, `ZonedDateTime`, `PlainDate`, or `PlainDateTime`.
  * @param options - Optional `now`, `locale` (default `"en-US"`), `style` (default `"long"`), `numeric` (default `"auto"`), and explicit `unit`.
